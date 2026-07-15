@@ -32,6 +32,10 @@ class UnknownJobTypeError(ValueError):
     '''代表 API 傳入不在白名單內的任務類型。'''
 
 
+class ProtectedOutputExistsError(RuntimeError):
+    '''代表任務會覆蓋既存 wav，依全域規則拒絕啟動。'''
+
+
 CommandBuilder = Callable[[str, str], list[str]]
 InterruptCallback = Callable[[str], None]
 
@@ -104,6 +108,13 @@ class JobManager:
         '''啟動白名單任務；已有活動任務時回報衝突。'''
         if job_type not in JOB_TYPES:
             raise UnknownJobTypeError(f'不支援的任務類型：{job_type}')
+        if job_type == 'test_one_line':
+            smoke_output = self.root_dir / 'out' / 'test_one_line.wav'
+            if smoke_output.exists():
+                raise ProtectedOutputExistsError(
+                    'out/test_one_line.wav 已存在；為避免覆蓋，未啟動冒煙測試。'
+                    '可直接播放現有檔案，或由使用者另行移走後再試。'
+                )
         async with self._lock:
             if self._job['state'] in ACTIVE_STATES:
                 raise JobConflictError('目前有任務執行中')

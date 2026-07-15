@@ -439,6 +439,11 @@
   .readonly-grid { display: grid; grid-template-columns: minmax(150px, auto) 1fr; gap: 6px 12px; font-size: 12px; }
   .readonly-grid dt { color: var(--ink-dim); }
   .readonly-grid dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font-family: var(--font-mono); }
+  .smoke-player { margin-top: 10px; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
+  .smoke-player audio { width: min(100%, 520px); height: 34px; display: block; margin-top: 6px; }
+  details.legacy-tools > summary { cursor: pointer; color: var(--ink); font-weight: 600; }
+  details.legacy-tools > summary::marker { color: var(--accent); }
+  .legacy-body { margin-top: 12px; }
 
   /* ===== 試聽選音 ===== */
   .audition-toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
@@ -762,7 +767,32 @@
           </dl>
         </div>
       </div>
-      <div class="empty" style="margin-top:16px"><b>冒煙測試與舊版工具</b>將於下一個 Task 接上全域任務面板。</div>
+      <div class="panel" style="margin-top:16px">
+        <h3>單句冒煙測試</h3>
+        <button type="button" class="primary" id="btn-smoke-job" data-job-type="test_one_line">開始冒煙測試</button>
+        <span class="dim" style="margin-left:8px">任務完成後可直接播放 <span class="mono">out/test_one_line.wav</span>。</span>
+        <div class="smoke-player" id="smoke-player" hidden>
+          <span class="mono" id="smoke-player-state">冒煙輸出可播放</span>
+          <audio id="smoke-audio" controls preload="metadata"></audio>
+        </div>
+      </div>
+      <details class="panel legacy-tools">
+        <summary>v1／v2 保留功能</summary>
+        <div class="legacy-body">
+          <div class="page-action-bar">
+            <span class="dim">v1 使用本機 Qwen CustomVoice 與 <span class="mono">characters.csv</span>。</span>
+            <span class="spacer"></span>
+            <button type="button" id="btn-v1-job" data-job-type="v1">執行 v1</button>
+          </div>
+          <div id="characters-editor"></div>
+          <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+          <div class="page-action-bar">
+            <span class="dim">v2 使用既有 ComfyUI 單句 workflow；設定的 server 覆寫會一併傳入。</span>
+            <span class="spacer"></span>
+            <button type="button" id="btn-v2-job" data-job-type="v2">執行 v2</button>
+          </div>
+        </div>
+      </details>
     </section>
   </main>
 </div>
@@ -928,6 +958,7 @@ function acceptJobState(job) {
     refreshCheck();
     if (job.type === "voice_design") auditionState.loaded = false;
     if (job.type === "production") loadProductionPlan();
+    if (job.type === "test_one_line" && job.state === "done") refreshSmokePlayer(true);
   }
 }
 
@@ -1070,6 +1101,29 @@ document.querySelectorAll("[data-open-folder]").forEach(button => {
     }
   });
 });
+
+async function refreshSmokePlayer(showToast = false) {
+  const shell = $("#smoke-player");
+  const audio = $("#smoke-audio");
+  try {
+    const response = await fetch("/api/audio?path=out/test_one_line.wav", {
+      headers: {Range: "bytes=0-0"},
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    shell.hidden = false;
+    audio.src = "/api/audio?path=out/test_one_line.wav";
+    audio.load();
+    $("#smoke-player-state").textContent = "冒煙輸出可播放（既存檔案受不覆蓋規則保護）";
+    if (showToast) toast("冒煙輸出已可在頁面內播放。", "ok");
+  } catch (error) {
+    shell.hidden = true;
+    audio.removeAttribute("src");
+  }
+}
+
+$("#btn-smoke-job").addEventListener("click", () => startWebJob("test_one_line"));
+$("#btn-v1-job").addEventListener("click", () => startWebJob("v1"));
+$("#btn-v2-job").addEventListener("click", () => startWebJob("v2"));
 
 /* ===== CSV 通用表格工具 ===== */
 const CSV_EDITORS = new Map();
@@ -1475,6 +1529,21 @@ Object.assign(CsvEditor.prototype, {
     this.host.querySelector(`[data-row="${endRow}"][data-column="${CSS.escape(endColumn)}"]`)?.focus();
     toast(`已貼上 ${matrix.length} 列資料，儲存前請確認標紅欄位。`, "ok");
   },
+});
+
+/* ===== 舊版 characters.csv 編輯器 ===== */
+const charactersEditor = new CsvEditor({
+  name: "characters",
+  tab: "tools",
+  host: "#characters-editor",
+  labels: {
+    character_id: "character_id",
+    speaker: "speaker",
+    language: "language",
+    base_instruct: "base instruct",
+  },
+  multiline: ["base_instruct"],
+  mono: ["character_id", "speaker", "language"],
 });
 
 /* ===== 分頁切換 ===== */
@@ -2759,6 +2828,7 @@ $("#pill-comfy").addEventListener("click", () => refreshCheck(true));
 
 switchTab(location.hash.replace("#", ""));
 loadSettings().then(() => refreshCheck());
+refreshSmokePlayer();
 syncCurrentJob();
 connectJobWebSocket();
 </script>

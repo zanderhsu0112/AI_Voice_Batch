@@ -115,6 +115,22 @@ def test_csv_editor_features_are_embedded() -> None:
         '"/api/os/open-folder"',
         'configuredComfyServer || detectedComfyServer',
         'run_pipeline.py review',
+        'id="btn-smoke-job"',
+        'data-job-type="test_one_line"',
+        'id="smoke-audio"',
+        'function refreshSmokePlayer',
+        'out/test_one_line.wav',
+        'const charactersEditor = new CsvEditor',
+        'name: "characters"',
+        'id="btn-v1-job"',
+        'data-job-type="v1"',
+        'id="btn-v2-job"',
+        'data-job-type="v2"',
+        'startWebJob("test_one_line")',
+        'startWebJob("v1")',
+        'startWebJob("v2")',
+        'v1／v2 保留功能',
+        '既存檔案受不覆蓋規則保護',
     )
     for marker in expected_markers:
         assert marker in html

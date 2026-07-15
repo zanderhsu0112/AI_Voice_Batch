@@ -14,7 +14,13 @@ import run_pipeline
 from pipeline_common import build_production_filename, safe_filename_part
 
 from webui.csv_store import CsvStore, CsvValidationError, csv_store
-from webui.jobs import JobConflictError, JobManager, UnknownJobTypeError, job_manager
+from webui.jobs import (
+    JobConflictError,
+    JobManager,
+    ProtectedOutputExistsError,
+    UnknownJobTypeError,
+    job_manager,
+)
 from webui.scan import AudioScanner, audio_scanner
 from webui.security import PathSecurity, UnsafePathError, path_security
 from webui.settings import SettingsStore, SettingsValidationError, settings_store
@@ -537,7 +543,7 @@ def create_app(
             snapshot = await target_manager.start(job_type, server)
         except UnknownJobTypeError as error:
             return JSONResponse(status_code=422, content={'message': str(error)})
-        except JobConflictError as error:
+        except (JobConflictError, ProtectedOutputExistsError) as error:
             return JSONResponse(status_code=409, content={'message': str(error)})
         return JSONResponse(snapshot)
 

@@ -16,7 +16,7 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT_DIR / 'src'))
 
 from webui.app import create_app
-from webui.jobs import JobConflictError, JobManager
+from webui.jobs import JobConflictError, JobManager, ProtectedOutputExistsError
 
 
 def _python_command(source: str) -> list[str]:
@@ -31,12 +31,39 @@ def test_default_commands_use_unbuffered_mode_and_progress_flag(tmp_path: Path) 
     voice = manager._default_command('voice_design', '127.0.0.1:8188')
     production = manager._default_command('production', '')
     review = manager._default_command('review', '')
+    smoke = manager._default_command('test_one_line', '')
+    v1 = manager._default_command('v1', '')
+    v2 = manager._default_command('v2', '127.0.0.1:8188')
 
     assert voice[:2] == [sys.executable, '-u']
     assert '--progress-json' in voice
     assert voice[-2:] == ['--server', '127.0.0.1:8188']
     assert '--progress-json' in production
     assert review[-1] == 'review'
+    assert smoke[-1].endswith('test_one_line.py')
+    assert v1[-1].endswith('batch_generate.py')
+    assert v2[-3].endswith('batch_generate_comfy.py')
+    assert v2[-2:] == ['--server', '127.0.0.1:8188']
+
+
+def test_smoke_job_never_overwrites_existing_wav(tmp_path: Path) -> None:
+    '''冒煙輸出已存在時必須拒絕啟動，保留原始位元內容。'''
+    output = tmp_path / 'out' / 'test_one_line.wav'
+    output.parent.mkdir(parents=True)
+    output.write_bytes(b'original-wav')
+    manager = JobManager(tmp_path)
+
+    async def scenario() -> None:
+        '''確認保護錯誤在建立子行程前發生。'''
+        try:
+            await manager.start('test_one_line')
+        except ProtectedOutputExistsError as error:
+            assert '避免覆蓋' in str(error)
+        else:
+            raise AssertionError('既存冒煙 wav 不應允許啟動')
+
+    asyncio.run(scenario())
+    assert output.read_bytes() == b'original-wav'
 
 
 def test_job_streams_progress_keeps_ring_and_rejects_concurrency(tmp_path: Path) -> None:
