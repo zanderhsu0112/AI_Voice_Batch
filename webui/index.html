@@ -496,6 +496,11 @@
     border-left: 3px solid var(--accent); background: rgba(240,166,60,.05);
   }
   .candidate-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(245px, 1fr)); gap: 10px; }
+  .candidate-window-bar {
+    grid-column: 1 / -1; display: flex; align-items: center; justify-content: center;
+    gap: 8px; padding: 6px; color: var(--ink-dim); font: 11px var(--font-mono);
+    border: 1px dashed var(--line); border-radius: var(--radius);
+  }
   .candidate-card {
     min-width: 0; padding: 10px; border: 1px solid var(--line);
     border-radius: var(--radius); background: var(--bg); cursor: pointer;
@@ -2310,6 +2315,8 @@ const auditionState = {
   revision: 0, saveQueue: Promise.resolve(), playingPath: "", audioPath: "",
   pendingSeek: null,
 };
+const CANDIDATE_VIRTUAL_THRESHOLD = 200;
+const CANDIDATE_WINDOW_SIZE = 60;
 const auditionPlayer = new Audio();
 auditionPlayer.preload = "metadata";
 
@@ -2399,6 +2406,18 @@ function positionOnSavedSelection() {
   auditionState.candidateIndex = candidateIndex;
 }
 
+function auditionCandidateWindow(candidates) {
+  if (candidates.length <= CANDIDATE_VIRTUAL_THRESHOLD) {
+    return {start: 0, end: candidates.length, virtual: false};
+  }
+  const start = Math.floor(auditionState.candidateIndex / CANDIDATE_WINDOW_SIZE) * CANDIDATE_WINDOW_SIZE;
+  return {
+    start,
+    end: Math.min(candidates.length, start + CANDIDATE_WINDOW_SIZE),
+    virtual: true,
+  };
+}
+
 function renderAudition() {
   $("#audition-loading").hidden = true;
   const hasCandidates = auditionState.groups.some(group => group.candidate_count > 0);
@@ -2426,7 +2445,15 @@ function renderAudition() {
       ${escapeHtml(item.voice_id)} / sample${String(item.sample_number).padStart(2, "0")}
     </button>`).join("");
   $("#audition-text").textContent = sample?.audition_text || "此 sample 沒有可用的 audition_text。";
-  $("#audition-candidates").innerHTML = (sample?.candidates || []).map((candidate, index) => {
+  const candidates = sample?.candidates || [];
+  const candidateWindow = auditionCandidateWindow(candidates);
+  const windowBar = candidateWindow.virtual ? `<div class="candidate-window-bar">
+    <button type="button" data-candidate-window="prev" ${candidateWindow.start === 0 ? "disabled" : ""}>上一窗</button>
+    <span>虛擬清單：${candidateWindow.start + 1}–${candidateWindow.end} / ${candidates.length}</span>
+    <button type="button" data-candidate-window="next" ${candidateWindow.end >= candidates.length ? "disabled" : ""}>下一窗</button>
+  </div>` : "";
+  $("#audition-candidates").innerHTML = windowBar + candidates.slice(candidateWindow.start, candidateWindow.end).map((candidate, localIndex) => {
+    const index = candidateWindow.start + localIndex;
     const pinNames = Object.entries(auditionState.pins).filter(([, path]) => path === candidate.path).map(([name]) => name);
     return `<article class="candidate-card${index === auditionState.candidateIndex ? " focused" : ""}${candidate.path === selectedPath ? " selected" : ""}${candidate.path === auditionState.playingPath ? " playing" : ""}"
         data-candidate-index="${index}" data-candidate-path="${escapeAttr(candidate.path)}" tabindex="0" aria-label="候選 ${candidate.candidate_number}">
@@ -2767,6 +2794,18 @@ $("#audition-samples").addEventListener("click", event => {
 });
 
 $("#audition-candidates").addEventListener("click", event => {
+  const windowButton = event.target.closest("[data-candidate-window]");
+  if (windowButton) {
+    const candidates = currentAuditionSample()?.candidates || [];
+    const direction = windowButton.dataset.candidateWindow === "next" ? 1 : -1;
+    auditionState.candidateIndex = Math.max(
+      0,
+      Math.min(candidates.length - 1, auditionState.candidateIndex + direction * CANDIDATE_WINDOW_SIZE),
+    );
+    renderAudition();
+    $("#audition-candidates").scrollIntoView({block: "start"});
+    return;
+  }
   const card = event.target.closest("[data-candidate-index]");
   if (!card) return;
   auditionState.candidateIndex = Number(card.dataset.candidateIndex);

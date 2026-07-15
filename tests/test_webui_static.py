@@ -188,6 +188,44 @@ def test_visual_contract_and_finished_empty_states() -> None:
     assert '成品掃描失敗' in html
 
 
+def test_performance_contract_uses_virtual_window_lazy_waveforms_and_page_cache() -> None:
+    '''T5.3 必須限制大型候選 DOM，並以懶載入、loaded 快取及手動刷新控成本。'''
+    html = INDEX_HTML.read_text(encoding='utf-8')
+
+    assert 'const CANDIDATE_VIRTUAL_THRESHOLD = 200' in html
+    assert 'const CANDIDATE_WINDOW_SIZE = 60' in html
+    assert 'function auditionCandidateWindow' in html
+    assert 'candidates.slice(candidateWindow.start, candidateWindow.end)' in html
+    assert 'data-candidate-window="prev"' in html
+    assert 'data-candidate-window="next"' in html
+    assert 'new IntersectionObserver' in html
+    assert 'auditionState.loaded && !force' in html
+    assert 'productionAuditionState.loaded && !force' in html
+    assert 'loadAudition(true)' in html
+    assert 'loadProductionAudition(true)' in html
+
+    function_source = 'function auditionCandidateWindow' + html.split(
+        'function auditionCandidateWindow', 1
+    )[1].split('\n\nfunction renderAudition', 1)[0]
+    node_source = f'''
+const CANDIDATE_VIRTUAL_THRESHOLD = 200;
+const CANDIDATE_WINDOW_SIZE = 60;
+const auditionState = {{candidateIndex: 0}};
+{function_source}
+let result = auditionCandidateWindow(Array(200));
+if (result.virtual || result.start !== 0 || result.end !== 200) process.exit(1);
+result = auditionCandidateWindow(Array(201));
+if (!result.virtual || result.start !== 0 || result.end !== 60) process.exit(2);
+auditionState.candidateIndex = 200;
+result = auditionCandidateWindow(Array(201));
+if (!result.virtual || result.start !== 180 || result.end !== 201) process.exit(3);
+'''
+    result = subprocess.run(
+        ['node', '-'], input=node_source.encode('utf-8'), capture_output=True, check=False
+    )
+    assert result.returncode == 0, result.stderr.decode('utf-8', errors='replace')
+
+
 def test_embedded_javascript_has_valid_syntax() -> None:
     '''把單檔內嵌程式交給 Node 語法檢查，避免瀏覽器載入後整頁失效。'''
     html = INDEX_HTML.read_text(encoding='utf-8')
