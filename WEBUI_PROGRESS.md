@@ -48,6 +48,7 @@
 | T5.1 | ✅ 自動驗收完成 | Codex | 2026-07-15 | 九項 design tokens、系統字體/等寬資料、全控制項焦點框、reduced-motion、繁中空/錯誤狀態總校；補齊成品試聽角色/關鍵字/dup 篩選、逐 take 波形/播放/中繼資料，完整回歸 60 passed；視覺待 Phase 5 人工驗收 |
 | T5.2 | ✅ 自動驗收完成 | Codex | 2026-07-15 | 頂部入口與全站 `?` 快捷鍵總表、Alt+1～8 分頁導覽、Ctrl+S、Esc，以及試聽 Space/方向鍵/Enter/A/B 完整列示；輸入控制項不攔截單鍵，完整回歸 60 passed；鍵盤操作待 Phase 5 人工驗收 |
 | T5.3 | ✅ 自動驗收完成 | Codex | 2026-07-15 | 候選 >200 時每窗只渲染 60 張並保留全域索引/鍵盤跨窗/上一窗下一窗；波形維持 IntersectionObserver 懶載入；候選與成品分頁 loaded 快取、只由手動重新整理強制掃描；200/201 邊界 Node 行為通過，完整回歸 61 passed |
+| T5.4 | ⏳ 人工協作驗收中 | Codex / 使用者 | 2026-07-15 | 自動關卡 61 passed、CLI check/status/help、無外網/無 tmp 通過；既有冒煙 wav 已同目錄改名封存且 hash preserved，新冒煙任務 returncode 0、Range 206；等待 §8 瀏覽器生成/鍵盤/取消/斷網項目 |
 
 ## 已知偏差
 | 編號 | 位置 | 描述 | 分級 | 處置 |
@@ -56,6 +57,7 @@
 | V0-A02 | `src/run_pipeline.py` | 輸出與 manifest 統計使用規格外的 `info` 狀態，前端亦無對應樣式 | A | 已改為 `pass`；V0.3 API 與 V0.4 CLI 重測通過 |
 | P2-A01 | `webui/index.html` 試聽選音 | 候選波形原先只有顯示與播放鍵，沒有可拖曳的 seek 操作面，T2.3 人工驗收不過 | A | 已加入波形 pointer 拖曳、`currentTime` 定位、播放游標與時間顯示；前端/Range 7 passed、全套 41 passed，2026-07-15 人工重測通過 |
 | P5-A01 | `webui/index.html` 成品試聽 | §3.6 成品試聽仍為 Phase 2 佔位頁，無法執行 §8 E2E 第 6 項逐 take 比對 | A | T5.1 補齊 `/api/scan/production` UI、角色/關鍵字/dup 篩選、波形、行內播放、路徑/時長/取樣率/聲道/hash/重複標記；相關測試 13 passed、完整回歸 60 passed |
+| P5-A02 | `run_webui.bat` | 桌面雙擊環境找不到 PATH 內的 conda 時仍繼續使用系統 Python，造成 v1 缺 pandas，且錯誤顯示為埠衝突 | A | 依序尋找 PATH 與 LOCALAPPDATA/USERPROFILE/ProgramData 的 Anaconda/Miniconda activate.bat；啟用或依賴失敗立即停止並顯示中文指引；本機 fallback 實測進入 qwen3-tts，契約測試通過 |
 
 ## V0 自動驗證摘要
 
