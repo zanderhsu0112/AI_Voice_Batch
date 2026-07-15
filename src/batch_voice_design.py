@@ -34,6 +34,50 @@ MANIFEST_CSV = LOG_DIR / "voice_design_manifest.csv"
 ERRORS_CSV = LOG_DIR / "errors.csv"
 DEFAULT_MAX_NEW_TOKENS = 64
 DEFAULT_MAX_DURATION_SECONDS = 20.0
+PROGRESS_PREFIX = "@@PROGRESS "
+
+
+def emit_progress(enabled: bool, event: str, **payload: Any) -> None:
+    """旗標開啟時輸出一行機器可讀進度，不影響既有人類輸出。"""
+    if not enabled:
+        return
+    message = {"event": event, **payload}
+    print(PROGRESS_PREFIX + json.dumps(message, ensure_ascii=False, separators=(",", ":")))
+
+
+def progress_output_path(path: Path) -> str:
+    """將進度事件的輸出路徑正規化成專案相對 POSIX 路徑。"""
+    try:
+        return path.relative_to(ROOT_DIR).as_posix()
+    except ValueError:
+        return path.as_posix()
+
+
+def report_candidate_progress(
+    progress: dict[str, Any],
+    row: dict[str, Any],
+    output_path: Path,
+    *,
+    status: str = "",
+    error: Exception | None = None,
+) -> None:
+    """為一個候選遞增 index，並且只輸出一筆完成或失敗事件。"""
+    progress["index"] += 1
+    common = {
+        "index": progress["index"],
+        "total": progress["total"],
+        "character_id": str(row.get("character_id", "")),
+        "output_path": progress_output_path(output_path),
+    }
+    if error is not None:
+        progress["failed"] += 1
+        emit_progress(progress["enabled"], "item_error", **common, error=str(error))
+        return
+    if status == "skipped_exists":
+        progress["skipped"] += 1
+    else:
+        progress["generated"] += 1
+    emit_progress(progress["enabled"], "item_done", **common, status=status)
 
 
 def load_voice_design() -> list[dict[str, Any]]:
@@ -250,13 +294,13 @@ def save_comfy_audio_as_wav(server: str, output_files: list[dict[str, str]], out
     return f"{subfolder}/{source_name}" if subfolder else source_name
 
 
-def generate_candidate(server: str, workflow_template: dict[str, Any], row: dict[str, Any], candidate_number: int) -> None:
+def generate_candidate(server: str, workflow_template: dict[str, Any], row: dict[str, Any], candidate_number: int) -> str:
     """依單列 voice_design 設定產生一個候選音色。"""
     output_path = build_output_path(row, candidate_number)
     if output_path.exists():
         print(f"略過已存在音檔：{output_path}")
         write_manifest(row, candidate_number, output_path, "", "skipped_exists")
-        return
+        return "skipped_exists"
 
     filename_prefix = output_path.stem
     workflow = replace_workflow_fields(
@@ -275,23 +319,34 @@ def generate_candidate(server: str, workflow_template: dict[str, Any], row: dict
     source_output = save_comfy_audio_as_wav(server, extract_output_files(history), output_path)
     print(f"完成候選音色：{output_path}")
     write_manifest(row, candidate_number, output_path, source_output or prompt_id, "generated_comfy")
+    return "generated"
 
 
-def generate_row(server: str, workflow_template: dict[str, Any], row: dict[str, Any]) -> None:
+def generate_row(
+    server: str,
+    workflow_template: dict[str, Any],
+    row: dict[str, Any],
+    progress: dict[str, Any] | None = None,
+) -> None:
     """依 audition_count 連續產生同一角色的多個候選音色。"""
     for candidate_number in range(1, int(row["audition_count"]) + 1):
         output_path = build_output_path(row, candidate_number)
         try:
-            generate_candidate(server, workflow_template, row, candidate_number)
+            status = generate_candidate(server, workflow_template, row, candidate_number)
+            if progress is not None:
+                report_candidate_progress(progress, row, output_path, status=status)
         except Exception as error:
             print(f"失敗：{row.get('voice_id', '')} candidate{candidate_number:02d}，已寫入 logs/errors.csv")
             write_error(row, candidate_number, output_path, error)
+            if progress is not None:
+                report_candidate_progress(progress, row, output_path, error=error)
 
 
 def parse_args() -> argparse.Namespace:
     """解析命令列參數。"""
     parser = argparse.ArgumentParser(description="第一階段：Qwen3-TTS Voice Design 候選音色批次生成")
     parser.add_argument("--server", default=DEFAULT_SERVER, help="ComfyUI server，預設 127.0.0.1:8188")
+    parser.add_argument("--progress-json", action="store_true", help="額外輸出 Web UI 使用的機器可讀進度")
     return parser.parse_args()
 
 
@@ -309,8 +364,24 @@ def main() -> None:
         write_error({}, "", "", error)
         return
 
+    progress = {
+        "enabled": args.progress_json,
+        "index": 0,
+        "total": sum(int(row["audition_count"]) for row in voice_design),
+        "generated": 0,
+        "skipped": 0,
+        "failed": 0,
+    }
+    emit_progress(progress["enabled"], "run_start", total=progress["total"])
     for row in voice_design:
-        generate_row(args.server, workflow_template, row)
+        generate_row(args.server, workflow_template, row, progress)
+    emit_progress(
+        progress["enabled"],
+        "run_summary",
+        generated=progress["generated"],
+        skipped=progress["skipped"],
+        failed=progress["failed"],
+    )
 
 
 if __name__ == "__main__":

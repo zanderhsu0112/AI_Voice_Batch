@@ -38,6 +38,50 @@ ERRORS_CSV = LOG_DIR / "errors.csv"
 COMFY_INPUT_DIR = Path.home() / "Documents" / "ComfyUI" / "input"
 DEFAULT_MAX_NEW_TOKENS = 64
 DEFAULT_MAX_DURATION_SECONDS = 30.0
+PROGRESS_PREFIX = "@@PROGRESS "
+
+
+def emit_progress(enabled: bool, event: str, **payload: Any) -> None:
+    """旗標開啟時輸出一行機器可讀進度，不影響既有人類輸出。"""
+    if not enabled:
+        return
+    message = {"event": event, **payload}
+    print(PROGRESS_PREFIX + json.dumps(message, ensure_ascii=False, separators=(",", ":")))
+
+
+def progress_output_path(path: Path) -> str:
+    """將進度事件的輸出路徑正規化成專案相對 POSIX 路徑。"""
+    try:
+        return path.relative_to(ROOT_DIR).as_posix()
+    except ValueError:
+        return path.as_posix()
+
+
+def report_take_progress(
+    progress: dict[str, Any],
+    line: dict[str, Any],
+    output_path: Path,
+    *,
+    status: str = "",
+    error: Exception | None = None,
+) -> None:
+    """為一個正式 take 遞增 index，並且只輸出一筆完成或失敗事件。"""
+    progress["index"] += 1
+    common = {
+        "index": progress["index"],
+        "total": progress["total"],
+        "character_id": str(line.get("character_id", "")),
+        "output_path": progress_output_path(output_path),
+    }
+    if error is not None:
+        progress["failed"] += 1
+        emit_progress(progress["enabled"], "item_error", **common, error=str(error))
+        return
+    if status == "skipped_exists":
+        progress["skipped"] += 1
+    else:
+        progress["generated"] += 1
+    emit_progress(progress["enabled"], "item_done", **common, status=status)
 
 
 def load_script() -> list[dict[str, Any]]:
@@ -308,13 +352,13 @@ def generate_take(
     line: dict[str, Any],
     profile: dict[str, Any],
     take_number: int,
-) -> None:
+) -> str:
     """依單句台詞與角色 profile 產生一個正式 take。"""
     output_path = build_output_path(line, take_number)
     if output_path.exists():
         print(f"略過已存在音檔：{output_path}")
         write_manifest(line, profile, take_number, output_path, "", "skipped_exists")
-        return
+        return "skipped_exists"
 
     workflow = replace_workflow_fields(
         workflow_template,
@@ -334,9 +378,16 @@ def generate_take(
     source_output = save_comfy_audio_as_wav(server, extract_output_files(history), output_path)
     print(f"完成正式 take：{output_path}")
     write_manifest(line, profile, take_number, output_path, source_output or prompt_id, "generated_comfy")
+    return "generated"
 
 
-def generate_line(server: str, workflow_template: dict[str, Any], profiles: list[dict[str, Any]], line: dict[str, Any]) -> None:
+def generate_line(
+    server: str,
+    workflow_template: dict[str, Any],
+    profiles: list[dict[str, Any]],
+    line: dict[str, Any],
+    progress: dict[str, Any] | None = None,
+) -> None:
     """依 script.csv 的一列台詞，使用角色 profile 產生多個 take。"""
     character_id = str(line["character_id"]).strip()
     profile: dict[str, Any] = {}
@@ -346,21 +397,34 @@ def generate_line(server: str, workflow_template: dict[str, Any], profiles: list
         output_path = OUT_DIR / safe_filename_part(character_id)
         print(f"失敗：{line.get('line_id', '')} 找不到 voice profile，已寫入 logs/errors.csv")
         write_error(line, profile, "", output_path, error)
+        if progress is not None:
+            for take_number in range(1, int(line["take_count"]) + 1):
+                report_take_progress(
+                    progress,
+                    line,
+                    build_output_path(line, take_number),
+                    error=error,
+                )
         return
 
     for take_number in range(1, int(line["take_count"]) + 1):
         output_path = build_output_path(line, take_number)
         try:
-            generate_take(server, workflow_template, line, profile, take_number)
+            status = generate_take(server, workflow_template, line, profile, take_number)
+            if progress is not None:
+                report_take_progress(progress, line, output_path, status=status)
         except Exception as error:
             print(f"失敗：{line.get('line_id', '')} take{take_number:02d}，已寫入 logs/errors.csv")
             write_error(line, profile, take_number, output_path, error)
+            if progress is not None:
+                report_take_progress(progress, line, output_path, error=error)
 
 
 def parse_args() -> argparse.Namespace:
     """解析命令列參數。"""
     parser = argparse.ArgumentParser(description="第二階段：Qwen3-TTS Reference Voice 正式台詞批次生成")
     parser.add_argument("--server", default=DEFAULT_SERVER, help="ComfyUI server，預設 127.0.0.1:8188")
+    parser.add_argument("--progress-json", action="store_true", help="額外輸出 Web UI 使用的機器可讀進度")
     return parser.parse_args()
 
 
@@ -379,8 +443,24 @@ def main() -> None:
         write_error({}, {}, "", "", error)
         return
 
+    progress = {
+        "enabled": args.progress_json,
+        "index": 0,
+        "total": sum(int(line["take_count"]) for line in script),
+        "generated": 0,
+        "skipped": 0,
+        "failed": 0,
+    }
+    emit_progress(progress["enabled"], "run_start", total=progress["total"])
     for line in script:
-        generate_line(args.server, workflow_template, profiles, line)
+        generate_line(args.server, workflow_template, profiles, line, progress)
+    emit_progress(
+        progress["enabled"],
+        "run_summary",
+        generated=progress["generated"],
+        skipped=progress["skipped"],
+        failed=progress["failed"],
+    )
 
 
 if __name__ == "__main__":

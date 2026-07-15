@@ -33,6 +33,8 @@
 | T2.5 | ✅ 自動驗收完成 | Codex | 2026-07-15 | ensure/apply 可匯入函式、兩個 selection API、套用確認與逐角色結果；現有人工值 preserved=1/changed=false，缺檔整批不寫，CLI 結果一致；全套 41 passed |
 | Phase 2 | ✅ 完成 | Codex / 使用者 | 2026-07-15 | T2.1～T2.5 自動驗收 41 passed；瀏覽器播放、波形拖曳、鍵盤、A/B、即時寫回與套用選音均人工通過，獅鷲獸定案 candidate06 |
 
+| T3.1 | ✅ 完成 | Codex | 2026-07-15 | 兩支 batch 新增預設關閉的 `--progress-json`；每個 candidate/take 恰一筆 item 事件，缺 profile 依 take 回錯；關閉旗標人類輸出一致，全套 43 passed |
+
 ## 已知偏差
 | 編號 | 位置 | 描述 | 分級 | 處置 |
 |---|---|---|---|---|
