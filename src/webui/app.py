@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse
 import run_pipeline
 
 from webui.csv_store import CsvStore, CsvValidationError, csv_store
+from webui.scan import AudioScanner, audio_scanner
 
 
 # 專案根目錄與前端單檔頁面位置。
@@ -124,7 +125,10 @@ def recent_errors(limit: int = 5) -> list[dict[str, str]]:
     ]
 
 
-def create_app(store: CsvStore | None = None) -> FastAPI:
+def create_app(
+    store: CsvStore | None = None,
+    scanner: AudioScanner | None = None,
+) -> FastAPI:
     """組裝 FastAPI 應用：靜態頁與 API 路由。"""
     app = FastAPI(title="AI_Voice_Batch Web 控制台", docs_url=None, redoc_url=None)
 
@@ -195,5 +199,17 @@ def create_app(store: CsvStore | None = None) -> FastAPI:
         if name == 'voice_profiles':
             payload['row_meta'] = profile_path_metadata(target_store.root_dir, saved_rows)
         return JSONResponse(payload)
+
+    @app.get('/api/scan/candidates')
+    def api_scan_candidates(with_hash: bool = Query(default=False)) -> JSONResponse:
+        '''掃描候選音檔；with_hash 會補算尚未快取的 sha256。'''
+        target_scanner = scanner or audio_scanner
+        return JSONResponse(target_scanner.scan_candidates(with_hash=with_hash))
+
+    @app.get('/api/scan/production')
+    def api_scan_production(with_hash: bool = Query(default=False)) -> JSONResponse:
+        '''掃描正式成品；with_hash 會補算尚未快取的 sha256。'''
+        target_scanner = scanner or audio_scanner
+        return JSONResponse(target_scanner.scan_production(with_hash=with_hash))
 
     return app

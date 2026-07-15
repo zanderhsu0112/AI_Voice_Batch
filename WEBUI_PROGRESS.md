@@ -24,6 +24,7 @@
 | T1.6 | ✅ 完成 | Codex | 2026-07-15 | 角色檔案表、逐列路徑檢查、紅/綠徽章與行內播放器位置；實際舊 profile 3/3 缺檔正確、pytest 20 passed（串流依 T2.3） |
 | Phase 1 | ✅ 完成 | Codex / 使用者 | 2026-07-15 | T1.1–T1.6 自動與人工驗收均通過 |
 | T2.1 | ✅ 完成 | Codex | 2026-07-15 | 抽出 pipeline_common；固定 seed、batch alias、現行候選與全部 production manifest 檔名回歸 5 passed |
+| T2.2 | ✅ 完成 | Codex | 2026-07-15 | scan.py、候選/成品 API、soundfile metadata、hash 快取與 dup；實掃 30 候選/9 成品，第二次 0.0245s < 第一次 0.1131s |
 
 ## 已知偏差
 | 編號 | 位置 | 描述 | 分級 | 處置 |
