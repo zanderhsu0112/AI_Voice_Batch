@@ -406,9 +406,21 @@
     border-radius: 999px; color: var(--warn); font-size: 10px;
   }
   .pin-badge { color: var(--accent); border-color: rgba(240,166,60,.55); }
-  .waveform {
-    display: block; width: 100%; height: 54px; border: 1px solid var(--line);
-    border-radius: 4px; background: #11151A;
+  .waveform-shell {
+    position: relative; height: 54px; overflow: hidden; border: 1px solid var(--line);
+    border-radius: 4px; background: #11151A; cursor: ew-resize; touch-action: none;
+  }
+  .waveform-shell:hover, .waveform-shell.dragging { border-color: var(--accent); }
+  .waveform { display: block; width: 100%; height: 100%; }
+  .waveform-playhead {
+    position: absolute; z-index: 2; top: 0; bottom: 0; left: 0; width: 1px;
+    background: var(--accent); box-shadow: 0 0 5px rgba(240,166,60,.7);
+    pointer-events: none; transform: translateX(-1px);
+  }
+  .waveform-time {
+    position: absolute; z-index: 3; right: 4px; bottom: 2px; padding: 0 3px;
+    color: var(--ink-dim); background: rgba(17,21,26,.78); pointer-events: none;
+    font: 9px var(--font-mono);
   }
   .candidate-meta {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 8px;
@@ -1466,7 +1478,8 @@ $("#btn-production-generate").addEventListener("click", async () => {
 const auditionState = {
   groups: [], selectionRows: [], characterIndex: 0, sampleIndex: 0, candidateIndex: 0,
   pins: {A: null, B: null}, loaded: false, loading: false, saveTimer: null,
-  revision: 0, saveQueue: Promise.resolve(), playingPath: "",
+  revision: 0, saveQueue: Promise.resolve(), playingPath: "", audioPath: "",
+  pendingSeek: null,
 };
 const auditionPlayer = new Audio();
 auditionPlayer.preload = "metadata";
@@ -1587,14 +1600,17 @@ function renderAudition() {
   $("#audition-candidates").innerHTML = (sample?.candidates || []).map((candidate, index) => {
     const pinNames = Object.entries(auditionState.pins).filter(([, path]) => path === candidate.path).map(([name]) => name);
     return `<article class="candidate-card${index === auditionState.candidateIndex ? " focused" : ""}${candidate.path === selectedPath ? " selected" : ""}${candidate.path === auditionState.playingPath ? " playing" : ""}"
-        data-candidate-index="${index}" tabindex="0" aria-label="候選 ${candidate.candidate_number}">
+        data-candidate-index="${index}" data-candidate-path="${escapeAttr(candidate.path)}" tabindex="0" aria-label="候選 ${candidate.candidate_number}">
       <div class="candidate-card-head">
         <button type="button" class="play-button" data-play-path="${escapeAttr(candidate.path)}" aria-label="播放候選">▶</button>
         <span class="name mono">candidate${String(candidate.candidate_number).padStart(2, "0")}</span>
         ${pinNames.map(name => `<span class="pin-badge">${name}</span>`).join("")}
         ${candidate.duplicate ? `<span class="duplicate-badge">重複 ×${candidate.duplicate_count}</span>` : ""}
       </div>
-      <canvas class="waveform" data-wave-path="${escapeAttr(candidate.path)}" aria-label="音訊波形"></canvas>
+      <div class="waveform-shell" data-seek-path="${escapeAttr(candidate.path)}" title="點擊或拖曳以調整播放位置" role="slider" tabindex="0" aria-label="播放進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <canvas class="waveform" data-wave-path="${escapeAttr(candidate.path)}" aria-label="音訊波形"></canvas>
+        <span class="waveform-playhead"></span><span class="waveform-time">0:00 / ${formatAuditionTime(candidate.duration)}</span>
+      </div>
       <div class="candidate-meta">
         <span>${Number(candidate.duration).toFixed(2)} sec</span>
         <span>${candidate.sample_rate} Hz</span>
@@ -1607,6 +1623,13 @@ function renderAudition() {
   renderAuditionFinal(group.character_id);
   renderAuditionPins();
   observeAuditionWaveforms();
+  updateAuditionPlayheads();
+}
+
+function formatAuditionTime(seconds) {
+  const value = Number.isFinite(Number(seconds)) ? Math.max(0, Number(seconds)) : 0;
+  const minutes = Math.floor(value / 60);
+  return `${minutes}:${String(Math.floor(value % 60)).padStart(2, "0")}`;
 }
 
 function renderAuditionFinal(characterId) {
@@ -1742,6 +1765,7 @@ async function playAuditionCandidate(candidate = currentAuditionCandidate()) {
     return;
   }
   if (auditionPlayer.src !== new URL(source, location.href).href) auditionPlayer.src = source;
+  auditionState.audioPath = candidate.path;
   auditionState.playingPath = candidate.path;
   updateAuditionPlaybackClasses();
   try {
@@ -1761,13 +1785,77 @@ function updateAuditionPlaybackClasses() {
     const button = card.querySelector(".play-button");
     if (button) button.textContent = playing ? "❚❚" : "▶";
   });
+  updateAuditionPlayheads();
 }
 
 auditionPlayer.addEventListener("pause", updateAuditionPlaybackClasses);
+auditionPlayer.addEventListener("timeupdate", updateAuditionPlayheads);
+auditionPlayer.addEventListener("seeked", updateAuditionPlayheads);
+auditionPlayer.addEventListener("loadedmetadata", applyPendingAuditionSeek);
+let auditionAnimationFrame = 0;
+auditionPlayer.addEventListener("play", () => {
+  cancelAnimationFrame(auditionAnimationFrame);
+  const animate = () => {
+    updateAuditionPlayheads();
+    if (!auditionPlayer.paused) auditionAnimationFrame = requestAnimationFrame(animate);
+  };
+  animate();
+});
 auditionPlayer.addEventListener("ended", () => {
   auditionState.playingPath = "";
   updateAuditionPlaybackClasses();
 });
+
+function updateAuditionPlayheads() {
+  document.querySelectorAll("[data-seek-path]").forEach(shell => {
+    const item = itemForPath(shell.dataset.seekPath);
+    const active = shell.dataset.seekPath === auditionState.audioPath;
+    const duration = active && Number.isFinite(auditionPlayer.duration)
+      ? auditionPlayer.duration
+      : Number(item?.duration || 0);
+    const current = active ? Math.min(Number(auditionPlayer.currentTime || 0), duration) : 0;
+    const ratio = duration > 0 ? current / duration : 0;
+    shell.querySelector(".waveform-playhead").style.left = `${ratio * 100}%`;
+    shell.querySelector(".waveform-time").textContent = `${formatAuditionTime(current)} / ${formatAuditionTime(duration)}`;
+    shell.setAttribute("aria-valuenow", String(Math.round(ratio * 100)));
+  });
+}
+
+function applyPendingAuditionSeek() {
+  const pending = auditionState.pendingSeek;
+  if (!pending || pending.path !== auditionState.audioPath) return;
+  const item = itemForPath(pending.path);
+  const duration = Number.isFinite(auditionPlayer.duration) ? auditionPlayer.duration : Number(item?.duration || 0);
+  auditionPlayer.currentTime = Math.min(Math.max(0, pending.ratio * duration), Math.max(0, duration - 0.01));
+  auditionState.pendingSeek = null;
+  updateAuditionPlayheads();
+  if (pending.autoplay) {
+    auditionState.playingPath = pending.path;
+    auditionPlayer.play().catch(error => toast(`播放失敗：${error.message}`, "err"));
+  }
+}
+
+function seekAuditionFromPointer(shell, event) {
+  const path = shell.dataset.seekPath;
+  const item = itemForPath(path);
+  if (!item) return;
+  const bounds = shell.getBoundingClientRect();
+  const ratio = Math.min(1, Math.max(0, (event.clientX - bounds.left) / Math.max(1, bounds.width)));
+  const autoplay = !auditionPlayer.paused;
+  focusAuditionPath(path);
+  document.querySelectorAll(".candidate-card").forEach(card => {
+    card.classList.toggle("focused", card.dataset.candidatePath === path);
+  });
+  auditionState.pendingSeek = {path, ratio, autoplay};
+  auditionState.audioPath = path;
+  const source = new URL(`/api/audio?path=${encodeURIComponent(path)}`, location.href).href;
+  if (auditionPlayer.src !== source) {
+    auditionPlayer.src = source;
+    auditionPlayer.load();
+  } else if (auditionPlayer.readyState >= 1) {
+    applyPendingAuditionSeek();
+  }
+}
 
 function auditionPin(slot, replace = false) {
   const candidate = currentAuditionCandidate();
@@ -1853,9 +1941,36 @@ $("#audition-candidates").addEventListener("click", event => {
   const card = event.target.closest("[data-candidate-index]");
   if (!card) return;
   auditionState.candidateIndex = Number(card.dataset.candidateIndex);
+  if (event.target.closest(".waveform-shell")) return;
   if (event.target.closest("[data-play-path]")) playAuditionCandidate();
   else renderAudition();
 });
+
+$("#audition-candidates").addEventListener("pointerdown", event => {
+  const shell = event.target.closest(".waveform-shell");
+  if (!shell) return;
+  event.preventDefault();
+  shell.dataset.seeking = "true";
+  shell.classList.add("dragging");
+  shell.setPointerCapture(event.pointerId);
+  seekAuditionFromPointer(shell, event);
+});
+
+$("#audition-candidates").addEventListener("pointermove", event => {
+  const shell = event.target.closest(".waveform-shell");
+  if (shell?.dataset.seeking === "true") seekAuditionFromPointer(shell, event);
+});
+
+function finishAuditionPointerSeek(event) {
+  const shell = event.target.closest(".waveform-shell");
+  if (!shell?.dataset.seeking) return;
+  delete shell.dataset.seeking;
+  shell.classList.remove("dragging");
+  if (shell.hasPointerCapture(event.pointerId)) shell.releasePointerCapture(event.pointerId);
+}
+
+$("#audition-candidates").addEventListener("pointerup", finishAuditionPointerSeek);
+$("#audition-candidates").addEventListener("pointercancel", finishAuditionPointerSeek);
 
 $("#audition-candidates").addEventListener("focusin", event => {
   const card = event.target.closest("[data-candidate-index]");

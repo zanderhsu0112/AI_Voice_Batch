@@ -38,6 +38,7 @@
 |---|---|---|---|---|
 | V0-A01 | `src/webui/__init__.py` | 新增 Python 檔只有中文註解，缺中文 docstring | A | 已補模組 docstring；V0.2 靜態重測通過 |
 | V0-A02 | `src/run_pipeline.py` | 輸出與 manifest 統計使用規格外的 `info` 狀態，前端亦無對應樣式 | A | 已改為 `pass`；V0.3 API 與 V0.4 CLI 重測通過 |
+| P2-A01 | `webui/index.html` 試聽選音 | 候選波形原先只有顯示與播放鍵，沒有可拖曳的 seek 操作面，T2.3 人工驗收不過 | A | 已加入波形 pointer 拖曳、`currentTime` 定位、播放游標與時間顯示；前端/Range 7 passed、全套 41 passed，待人工重測 |
 
 ## V0 自動驗證摘要
 
