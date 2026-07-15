@@ -37,6 +37,8 @@
 
 | T3.2 | ✅ 完成 | Codex | 2026-07-15 | jobs.py 單一併發、python -u 逐行串流、2000 行 ring、progress 解析、REST/WS、CTRL_BREAK→terminate、Comfy interrupt、tmp 清理；取消測試 <4s 且可立即重啟，全套 49 passed |
 
+| T3.3 | ✅ 自動驗收完成 | Codex | 2026-07-15 | 全域任務抽屜、LED 進度、三項統計、2000 行日誌、暫停自動捲動、WS 重連/REST 對齊、取消確認；voice-design/production/review 已接上，全套 50 passed；小量真實生成待人工協作 |
+
 ## 已知偏差
 | 編號 | 位置 | 描述 | 分級 | 處置 |
 |---|---|---|---|---|

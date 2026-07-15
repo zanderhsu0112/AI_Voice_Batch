@@ -67,6 +67,20 @@ def test_csv_editor_features_are_embedded() -> None:
         'function renderSelectionResults',
         '套用選音會更新 voice_profiles.csv',
         'payload.failed',
+        'id="job-drawer"',
+        'id="job-meter"',
+        'id="job-log"',
+        'id="job-pause-scroll"',
+        'id="btn-cancel-job"',
+        'new WebSocket',
+        'function connectJobWebSocket',
+        'function mergeLiveJobProgress',
+        '"/api/jobs/current"',
+        '"/api/jobs/current/cancel"',
+        'startWebJob("voice_design")',
+        'startWebJob("production")',
+        'startWebJob("review")',
+        '會先中斷 ComfyUI，再停止子行程',
     )
     for marker in expected_markers:
         assert marker in html

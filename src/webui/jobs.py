@@ -245,13 +245,39 @@ class JobManager:
             try:
                 payload = json.loads(line.removeprefix(PROGRESS_PREFIX))
                 if isinstance(payload, dict):
-                    self._job['progress'] = payload
+                    self._merge_progress(payload)
                     self._publish({'type': 'progress', 'progress': payload})
                     return
             except (json.JSONDecodeError, TypeError):
                 pass
         self._logs.append(line)
         self._publish({'type': 'log', 'line': line})
+
+    def _merge_progress(self, payload: dict[str, Any]) -> None:
+        '''累積逐項統計，讓 REST 快照可在 WebSocket 重連後完整對齊。'''
+        event = str(payload.get('event') or '')
+        if event == 'run_start':
+            self._job['progress'] = {
+                'event': event,
+                'index': 0,
+                'total': int(payload.get('total') or 0),
+                'generated': 0,
+                'skipped': 0,
+                'failed': 0,
+            }
+            return
+        current = dict(self._job.get('progress') or {})
+        current.update(payload)
+        if event == 'item_done':
+            if payload.get('status') == 'skipped_exists':
+                current['skipped'] = int(current.get('skipped') or 0) + 1
+            else:
+                current['generated'] = int(current.get('generated') or 0) + 1
+        elif event == 'item_error':
+            current['failed'] = int(current.get('failed') or 0) + 1
+        elif event == 'run_summary':
+            current['index'] = int(current.get('total') or current.get('index') or 0)
+        self._job['progress'] = current
 
     def subscribe(self) -> asyncio.Queue[dict[str, Any]]:
         '''新增一個 WebSocket 訂閱佇列。'''

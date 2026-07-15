@@ -73,12 +73,37 @@ def test_job_streams_progress_keeps_ring_and_rejects_concurrency(tmp_path: Path)
     result, messages = asyncio.run(scenario())
 
     assert result['state'] == 'done'
-    assert result['progress'] == {'event': 'run_start', 'total': 1}
+    assert result['progress'] == {
+        'event': 'run_start',
+        'index': 0,
+        'total': 1,
+        'generated': 0,
+        'skipped': 0,
+        'failed': 0,
+    }
     assert result['logs'] == ['@@PROGRESS not-json', 'third', 'fourth']
     assert any(message['type'] == 'progress' for message in messages)
     assert any(message['type'] == 'log' for message in messages)
     assert messages[-1]['type'] == 'state'
     assert messages[-1]['job']['state'] == 'done'
+
+
+def test_progress_snapshot_accumulates_for_reconnect(tmp_path: Path) -> None:
+    '''逐項事件需累積成 REST 可還原的 index 與三種統計。'''
+    manager = JobManager(tmp_path)
+    manager._consume_line('@@PROGRESS {"event":"run_start","total":3}')
+    manager._consume_line('@@PROGRESS {"event":"item_done","index":1,"total":3,"status":"generated"}')
+    manager._consume_line('@@PROGRESS {"event":"item_done","index":2,"total":3,"status":"skipped_exists"}')
+    manager._consume_line('@@PROGRESS {"event":"item_error","index":3,"total":3,"error":"mock"}')
+    manager._consume_line('@@PROGRESS {"event":"run_summary","generated":1,"skipped":1,"failed":1}')
+
+    progress = manager.current()['progress']
+
+    assert progress['index'] == 3
+    assert progress['total'] == 3
+    assert progress['generated'] == 1
+    assert progress['skipped'] == 1
+    assert progress['failed'] == 1
 
 
 def test_cancel_cleans_temp_and_allows_immediate_restart(tmp_path: Path) -> None:

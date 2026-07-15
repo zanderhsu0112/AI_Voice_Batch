@@ -249,6 +249,47 @@
   .toast.warn { border-left-color: var(--warn); }
   .toast.err { border-left-color: var(--err); }
 
+  /* ===== 全域任務面板 ===== */
+  #job-backdrop {
+    position: fixed; inset: 0; z-index: 180; background: rgba(0,0,0,.55);
+    opacity: 0; pointer-events: none; transition: opacity 120ms;
+  }
+  #job-backdrop.open { opacity: 1; pointer-events: auto; }
+  #job-drawer {
+    position: fixed; z-index: 181; top: 0; right: 0; bottom: 0; width: min(460px, 94vw);
+    display: flex; flex-direction: column; padding: 16px; background: var(--panel);
+    border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgba(0,0,0,.45);
+    transform: translateX(102%); transition: transform 120ms;
+  }
+  #job-drawer.open { transform: translateX(0); }
+  .job-drawer-head { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+  .job-drawer-head h2 { flex: 1; margin: 0; font-size: 15px; }
+  .job-state-line { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .job-state-led { width: 9px; height: 9px; border-radius: 50%; background: var(--ink-dim); }
+  .job-state-led.running, .job-state-led.cancelling { background: var(--accent); box-shadow: 0 0 6px rgba(240,166,60,.6); }
+  .job-state-led.done { background: var(--ok); }
+  .job-state-led.failed { background: var(--err); }
+  .job-state-led.cancelled { background: var(--warn); }
+  .job-meter { display: flex; gap: 3px; margin: 8px 0 4px; }
+  .job-meter span { flex: 1; height: 8px; border-radius: 1px; background: var(--line); }
+  .job-meter span.on { background: var(--accent); box-shadow: 0 0 4px rgba(240,166,60,.4); }
+  .job-progress-label { display: flex; justify-content: space-between; color: var(--ink-dim); font: 11px var(--font-mono); }
+  .job-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin: 12px 0; }
+  .job-stat { padding: 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
+  .job-stat b { display: block; font: 18px var(--font-mono); }
+  .job-stat span { color: var(--ink-dim); font-size: 10px; }
+  .job-stat.generated b { color: var(--ok); }
+  .job-stat.skipped b { color: var(--warn); }
+  .job-stat.failed b { color: var(--err); }
+  #job-log {
+    flex: 1; min-height: 160px; overflow: auto; margin: 0; padding: 10px;
+    border: 1px solid var(--line); border-radius: var(--radius); background: #101419;
+    color: var(--ink-dim); font: 11px/1.55 var(--font-mono); white-space: pre-wrap; word-break: break-all;
+  }
+  .job-drawer-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+  .job-drawer-actions label { color: var(--ink-dim); font-size: 11px; }
+  .job-drawer-actions .spacer { flex: 1; }
+
   .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 16px; }
   .toolbar .spacer { flex: 1; }
   .dim { color: var(--ink-dim); }
@@ -487,7 +528,7 @@
       <button class="pill" id="pill-comfy" title="點擊重新偵測 ComfyUI（8000 / 8188 / 8189 / 8190）">
         <span class="led"></span><span id="pill-comfy-text">偵測中…</span>
       </button>
-      <button class="pill" id="pill-job" title="全域任務面板將於 Phase 3 實作">
+      <button class="pill" id="pill-job" title="開啟全域任務面板">
         <span class="led"></span><span id="pill-job-text">閒置</span>
       </button>
     </header>
@@ -523,7 +564,7 @@
       <div class="page-action-bar">
         <span class="warning-note">拖曳列可重排；sample 編號會跟著列序改變，既有 wav 不會重新命名。</span>
         <span class="spacer"></span>
-        <button type="button" class="primary" id="btn-voice-design-generate">開始生成</button>
+        <button type="button" class="primary" id="btn-voice-design-generate" data-job-type="voice_design">開始生成</button>
       </div>
       <div class="panel"><div id="voice-design-editor"></div></div>
     </section>
@@ -591,7 +632,7 @@
       <div class="page-action-bar">
         <span class="dim">角色可自由輸入；沒有 voice profile 時會以黃色標記。</span>
         <span class="spacer"></span>
-        <button type="button" class="primary" id="btn-production-generate">開始生成</button>
+        <button type="button" class="primary" id="btn-production-generate" data-job-type="production">開始生成</button>
       </div>
       <div class="panel">
         <h3>line_id 產生器</h3>
@@ -627,12 +668,43 @@
     <section class="page" id="page-tools">
       <h2>設定與工具</h2>
       <p class="sub">連線設定、冒煙測試與 v1 / v2 舊版工具</p>
-      <div class="empty"><b>此分頁將於 Phase 4 實作</b>目前請先使用既有 bat 腳本。</div>
+      <div class="panel">
+        <h3>靜態試聽頁</h3>
+        <button type="button" id="btn-review-job" data-job-type="review">重建靜態試聽頁</button>
+        <span class="dim" style="margin-left:8px">執行既有 <span class="mono">run_pipeline.py review</span>，結果顯示於全域任務面板。</span>
+      </div>
+      <div class="empty"><b>其他工具將於 Phase 4 實作</b>連線設定、開啟資料夾、冒煙測試與 v1 / v2 會在此補齊。</div>
     </section>
   </main>
 </div>
 
 <div id="toasts"></div>
+
+<div id="job-backdrop"></div>
+<aside id="job-drawer" aria-hidden="true" aria-label="全域任務面板">
+  <div class="job-drawer-head">
+    <h2>全域任務面板</h2>
+    <button type="button" id="btn-close-job-drawer" aria-label="關閉任務面板">✕</button>
+  </div>
+  <div class="job-state-line">
+    <span class="job-state-led idle" id="job-state-led"></span>
+    <b id="job-type-label">尚無任務</b>
+    <span class="mono dim" id="job-state-label">idle</span>
+  </div>
+  <div class="job-meter" id="job-meter"></div>
+  <div class="job-progress-label"><span id="job-progress-count">0 / 0</span><span id="job-progress-percent">0%</span></div>
+  <div class="job-stats">
+    <div class="job-stat generated"><b id="job-stat-generated">0</b><span>已生成</span></div>
+    <div class="job-stat skipped"><b id="job-stat-skipped">0</b><span>已略過</span></div>
+    <div class="job-stat failed"><b id="job-stat-failed">0</b><span>失敗</span></div>
+  </div>
+  <pre id="job-log">尚無任務日誌。</pre>
+  <div class="job-drawer-actions">
+    <label><input type="checkbox" id="job-pause-scroll"> 暫停自動捲動</label>
+    <span class="spacer"></span>
+    <button type="button" class="danger" id="btn-cancel-job" disabled>取消任務</button>
+  </div>
+</aside>
 
 <dialog id="audition-shortcuts-dialog">
   <h2>試聽選音快捷鍵</h2>
@@ -673,6 +745,174 @@ function escapeAttr(text) {
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   })[char]);
 }
+
+/* ===== 全域任務面板 ===== */
+const JOB_LABELS = {
+  voice_design: "音色設計", production: "正式台詞生成", v1: "v1 批次生成",
+  v2: "v2 ComfyUI 生成", test_one_line: "單句冒煙測試", review: "重建靜態試聽頁",
+};
+const ACTIVE_JOB_STATES = new Set(["running", "cancelling"]);
+let jobSnapshot = {
+  id: "", type: "", state: "idle", progress: {}, logs: [], error: "",
+};
+let jobSocket = null;
+let jobReconnectTimer = null;
+let detectedComfyServer = "";
+
+function openJobDrawer() {
+  $("#job-drawer").classList.add("open");
+  $("#job-backdrop").classList.add("open");
+  $("#job-drawer").setAttribute("aria-hidden", "false");
+}
+
+function closeJobDrawer() {
+  $("#job-drawer").classList.remove("open");
+  $("#job-backdrop").classList.remove("open");
+  $("#job-drawer").setAttribute("aria-hidden", "true");
+}
+
+function mergeLiveJobProgress(payload) {
+  if (payload.event === "run_start") {
+    jobSnapshot.progress = {
+      event: payload.event, index: 0, total: Number(payload.total || 0),
+      generated: 0, skipped: 0, failed: 0,
+    };
+    return;
+  }
+  const progress = {...(jobSnapshot.progress || {}), ...payload};
+  if (payload.event === "item_done") {
+    if (payload.status === "skipped_exists") progress.skipped = Number(jobSnapshot.progress?.skipped || 0) + 1;
+    else progress.generated = Number(jobSnapshot.progress?.generated || 0) + 1;
+  } else if (payload.event === "item_error") {
+    progress.failed = Number(jobSnapshot.progress?.failed || 0) + 1;
+  } else if (payload.event === "run_summary") {
+    progress.index = Number(progress.total || progress.index || 0);
+  }
+  jobSnapshot.progress = progress;
+}
+
+function renderJobPanel() {
+  const progress = jobSnapshot.progress || {};
+  const total = Number(progress.total || 0);
+  const index = Math.min(total || Number(progress.index || 0), Number(progress.index || 0));
+  const percent = total > 0 ? Math.min(100, Math.round(index * 100 / total)) : 0;
+  const active = ACTIVE_JOB_STATES.has(jobSnapshot.state);
+  const stateLabel = jobSnapshot.state || "idle";
+
+  $("#job-type-label").textContent = JOB_LABELS[jobSnapshot.type] || (jobSnapshot.type || "尚無任務");
+  $("#job-state-label").textContent = stateLabel;
+  $("#job-state-led").className = `job-state-led ${stateLabel}`;
+  $("#job-progress-count").textContent = `${index} / ${total}`;
+  $("#job-progress-percent").textContent = total ? `${percent}%` : (active ? "執行中" : "0%");
+  $("#job-stat-generated").textContent = Number(progress.generated || 0);
+  $("#job-stat-skipped").textContent = Number(progress.skipped || 0);
+  $("#job-stat-failed").textContent = Number(progress.failed || 0);
+  $("#job-meter").innerHTML = Array.from({length: 20}, (_, indexValue) =>
+    `<span class="${indexValue < Math.round(percent / 5) ? "on" : ""}"></span>`
+  ).join("");
+
+  const log = $("#job-log");
+  const lines = jobSnapshot.logs || [];
+  log.textContent = lines.length ? lines.join("\n") : (jobSnapshot.error || "尚無任務日誌。");
+  if (!$("#job-pause-scroll").checked) log.scrollTop = log.scrollHeight;
+  $("#btn-cancel-job").disabled = !active || jobSnapshot.state === "cancelling";
+  document.querySelectorAll("[data-job-type]").forEach(button => { button.disabled = active; });
+
+  const pill = $("#pill-job");
+  pill.classList.toggle("busy", active);
+  pill.classList.toggle("on", jobSnapshot.state === "done");
+  $("#pill-job-text").textContent = active
+    ? `${JOB_LABELS[jobSnapshot.type] || jobSnapshot.type} ${total ? percent + "%" : "執行中"}`
+    : ({done: "完成", failed: "失敗", cancelled: "已取消"}[jobSnapshot.state] || "閒置");
+}
+
+function acceptJobState(job) {
+  const previousState = jobSnapshot.state;
+  const previousId = jobSnapshot.id;
+  jobSnapshot = {...job, progress: job.progress || {}, logs: job.logs || []};
+  renderJobPanel();
+  if (previousId === job.id && ACTIVE_JOB_STATES.has(previousState) && !ACTIVE_JOB_STATES.has(job.state)) {
+    if (job.state === "done") toast(`${JOB_LABELS[job.type] || job.type}已完成。`, "ok");
+    else if (job.state === "cancelled") toast("任務已取消。", "warn");
+    else if (job.state === "failed") toast(`任務失敗：${job.error || "請查看日誌"}`, "err", 6500);
+    refreshCheck();
+    if (job.type === "voice_design") auditionState.loaded = false;
+  }
+}
+
+function acceptJobMessage(message) {
+  if (message.type === "state") {
+    acceptJobState(message.job);
+  } else if (message.type === "log") {
+    jobSnapshot.logs = [...(jobSnapshot.logs || []), message.line].slice(-2000);
+    renderJobPanel();
+  } else if (message.type === "progress") {
+    mergeLiveJobProgress(message.progress || {});
+    renderJobPanel();
+  }
+}
+
+async function syncCurrentJob() {
+  try {
+    const response = await fetch("/api/jobs/current");
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    acceptJobState(await response.json());
+  } catch (error) {
+    $("#pill-job-text").textContent = "任務狀態離線";
+  }
+}
+
+function connectJobWebSocket() {
+  clearTimeout(jobReconnectTimer);
+  const protocol = location.protocol === "https:" ? "wss:" : "ws:";
+  jobSocket = new WebSocket(`${protocol}//${location.host}/ws/jobs`);
+  jobSocket.addEventListener("message", event => {
+    try {
+      acceptJobMessage(JSON.parse(event.data));
+    } catch (error) {
+      toast(`任務訊息解析失敗：${error.message}`, "err");
+    }
+  });
+  jobSocket.addEventListener("close", () => {
+    jobReconnectTimer = setTimeout(() => {
+      syncCurrentJob();
+      connectJobWebSocket();
+    }, 1500);
+  });
+}
+
+async function startWebJob(type) {
+  openJobDrawer();
+  try {
+    const response = await fetch("/api/jobs", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({type, server: detectedComfyServer}),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+    acceptJobState(payload);
+  } catch (error) {
+    toast(`無法啟動任務：${error.message}`, "err", 6000);
+    await syncCurrentJob();
+  }
+}
+
+$("#btn-close-job-drawer").addEventListener("click", closeJobDrawer);
+$("#job-backdrop").addEventListener("click", closeJobDrawer);
+$("#pill-job").addEventListener("click", openJobDrawer);
+$("#btn-cancel-job").addEventListener("click", async () => {
+  if (!confirm("確定取消目前任務？會先中斷 ComfyUI，再停止子行程。")) return;
+  $("#btn-cancel-job").disabled = true;
+  try {
+    const response = await fetch("/api/jobs/current/cancel", {method: "POST"});
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    acceptJobState(await response.json());
+  } catch (error) {
+    toast(`取消任務失敗：${error.message}`, "err", 6000);
+  }
+});
+$("#btn-review-job").addEventListener("click", () => startWebJob("review"));
 
 /* ===== CSV 通用表格工具 ===== */
 const CSV_EDITORS = new Map();
@@ -1117,6 +1357,7 @@ function renderCheck(report) {
 
   // 頂部 ComfyUI 膠囊
   const comfy = report.sections.find(s => s.id === "comfyui");
+  detectedComfyServer = comfy?.server || "";
   const pill = $("#pill-comfy");
   const ok = comfy && comfy.items.every(i => i.status === "pass");
   pill.classList.toggle("on", !!ok);
@@ -1316,7 +1557,7 @@ $("#btn-voice-design-generate").addEventListener("click", async () => {
     voiceDesignEditor.focusIssue(issues[0]);
     return;
   }
-  toast("音色設計已儲存；任務執行與即時進度將於 Phase 3 接上。", "warn", 5500);
+  await startWebJob("voice_design");
 });
 
 /* ===== 台詞生成分頁 ===== */
@@ -1471,7 +1712,7 @@ $("#btn-production-generate").addEventListener("click", async () => {
     scriptEditor.focusIssue(issues[0]);
     return;
   }
-  toast("台詞表已儲存；生成前預估與任務執行將於 Phase 3 接上。", "warn", 5500);
+  await startWebJob("production");
 });
 
 /* ===== 試聽選音分頁 ===== */
@@ -2166,10 +2407,11 @@ $("#profiles-editor").addEventListener("click", async event => {
 
 $("#btn-refresh").addEventListener("click", () => refreshCheck(true));
 $("#pill-comfy").addEventListener("click", () => refreshCheck(true));
-$("#pill-job").addEventListener("click", () => toast("全域任務面板將於 Phase 3 提供。", "warn"));
 
 switchTab(location.hash.replace("#", ""));
 refreshCheck();
+syncCurrentJob();
+connectJobWebSocket();
 </script>
 </body>
 </html>
