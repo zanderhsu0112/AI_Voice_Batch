@@ -1740,3 +1740,7 @@ Traceback (most recent call last):
     raise ComfyUIError(f""HTTP {error.code} {path}: {detail}"") from error
 comfy_client.ComfyUIError: HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}
 "
+2026-07-15T17:39:29,webui,,,,,,,子行程結束碼：1,"NoneType: None
+"
+2026-07-15T17:39:51,webui,,,,,,,子行程結束碼：1,"NoneType: None
+"
