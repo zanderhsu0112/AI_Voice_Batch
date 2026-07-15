@@ -425,6 +425,21 @@
   .log-traceback pre { max-height: 320px; overflow: auto; margin: 8px 0 0; color: var(--ink-dim); font: 11px/1.5 var(--font-mono); white-space: pre-wrap; word-break: break-all; }
   .log-pager { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 10px; color: var(--ink-dim); font: 11px var(--font-mono); }
 
+  /* ===== 設定與工具 ===== */
+  .tool-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; }
+  .tool-grid .panel { margin-bottom: 0; }
+  .setting-field { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; }
+  .setting-field label { flex: 1; min-width: 210px; color: var(--ink-dim); font-size: 11px; }
+  .setting-field input {
+    display: block; width: 100%; margin-top: 3px; padding: 7px 8px;
+    color: var(--ink); background: var(--bg); border: 1px solid var(--line);
+    border-radius: 4px; font: 12px var(--font-mono);
+  }
+  .folder-actions { display: flex; gap: 7px; flex-wrap: wrap; }
+  .readonly-grid { display: grid; grid-template-columns: minmax(150px, auto) 1fr; gap: 6px 12px; font-size: 12px; }
+  .readonly-grid dt { color: var(--ink-dim); }
+  .readonly-grid dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font-family: var(--font-mono); }
+
   /* ===== 試聽選音 ===== */
   .audition-toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
   .audition-toolbar .spacer { flex: 1; }
@@ -712,12 +727,42 @@
     <section class="page" id="page-tools">
       <h2>設定與工具</h2>
       <p class="sub">連線設定、冒煙測試與 v1 / v2 舊版工具</p>
-      <div class="panel">
-        <h3>靜態試聽頁</h3>
-        <button type="button" id="btn-review-job" data-job-type="review">重建靜態試聽頁</button>
-        <span class="dim" style="margin-left:8px">執行既有 <span class="mono">run_pipeline.py review</span>，結果顯示於全域任務面板。</span>
+      <div class="tool-grid">
+        <div class="panel">
+          <h3>ComfyUI 連線</h3>
+          <div class="setting-field">
+            <label>伺服器位址覆寫（留空＝自動偵測）<input id="settings-server" placeholder="127.0.0.1:8188" autocomplete="off"></label>
+            <button type="button" class="primary" id="btn-save-settings">儲存設定</button>
+            <button type="button" id="btn-settings-redetect">重新偵測</button>
+          </div>
+          <p class="dim" id="settings-save-state">載入設定中…</p>
+        </div>
+        <div class="panel">
+          <h3>開啟資料夾</h3>
+          <div class="folder-actions">
+            <button type="button" data-open-folder="out">開啟 out</button>
+            <button type="button" data-open-folder="data">開啟 data</button>
+            <button type="button" data-open-folder="logs">開啟 logs</button>
+          </div>
+          <p class="dim">只允許開啟專案白名單內的本機資料夾。</p>
+        </div>
+        <div class="panel">
+          <h3>靜態試聽頁</h3>
+          <button type="button" id="btn-review-job" data-job-type="review">重建靜態試聽頁</button>
+          <p class="dim">執行既有 <span class="mono">run_pipeline.py review</span>，結果顯示於全域任務面板。</p>
+        </div>
+        <div class="panel">
+          <h3>唯讀資訊</h3>
+          <dl class="readonly-grid">
+            <dt>專案根路徑</dt><dd id="info-project-root">—</dd>
+            <dt>ComfyUI input</dt><dd id="info-comfy-input">—</dd>
+            <dt>max_new_tokens</dt><dd id="info-max-tokens">64</dd>
+            <dt>階段①音長上限</dt><dd id="info-design-duration">20s</dd>
+            <dt>階段②音長上限</dt><dd id="info-production-duration">30s</dd>
+          </dl>
+        </div>
       </div>
-      <div class="empty"><b>其他工具將於 Phase 4 實作</b>連線設定、開啟資料夾、冒煙測試與 v1 / v2 會在此補齊。</div>
+      <div class="empty" style="margin-top:16px"><b>冒煙測試與舊版工具</b>將於下一個 Task 接上全域任務面板。</div>
     </section>
   </main>
 </div>
@@ -802,6 +847,7 @@ let jobSnapshot = {
 let jobSocket = null;
 let jobReconnectTimer = null;
 let detectedComfyServer = "";
+let configuredComfyServer = "";
 
 function openJobDrawer() {
   $("#job-drawer").classList.add("open");
@@ -932,7 +978,7 @@ async function startWebJob(type) {
     const response = await fetch("/api/jobs", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({type, server: detectedComfyServer}),
+      body: JSON.stringify({type, server: configuredComfyServer || detectedComfyServer}),
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
@@ -958,6 +1004,72 @@ $("#btn-cancel-job").addEventListener("click", async () => {
   }
 });
 $("#btn-review-job").addEventListener("click", () => startWebJob("review"));
+
+/* ===== 設定與工具 ===== */
+async function loadSettings() {
+  try {
+    const response = await fetch("/api/settings");
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+    configuredComfyServer = String(payload.server || "");
+    $("#settings-server").value = configuredComfyServer;
+    $("#settings-save-state").textContent = configuredComfyServer
+      ? `目前固定使用 ${configuredComfyServer}`
+      : "目前使用 8000 / 8188 / 8189 / 8190 自動偵測。";
+    const info = payload.info || {};
+    $("#info-project-root").textContent = info.project_root || "—";
+    $("#info-comfy-input").textContent = info.comfy_input_dir || "—";
+    $("#info-max-tokens").textContent = String(info.max_new_tokens ?? 64);
+    $("#info-design-duration").textContent = `${info.voice_design_max_seconds ?? 20}s`;
+    $("#info-production-duration").textContent = `${info.production_max_seconds ?? 30}s`;
+  } catch (error) {
+    $("#settings-save-state").textContent = `設定載入失敗：${error.message}`;
+    toast(`設定載入失敗：${error.message}`, "err", 6000);
+  }
+}
+
+$("#btn-save-settings").addEventListener("click", async () => {
+  const button = $("#btn-save-settings");
+  button.disabled = true;
+  try {
+    const response = await fetch("/api/settings", {
+      method: "PUT",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({server: $("#settings-server").value.trim()}),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+    configuredComfyServer = String(payload.server || "");
+    $("#settings-save-state").textContent = configuredComfyServer
+      ? `已固定使用 ${configuredComfyServer}`
+      : "已改回自動偵測。";
+    toast("已儲存連線設定。", "ok");
+    await refreshCheck(true);
+  } catch (error) {
+    $("#settings-save-state").textContent = `儲存失敗：${error.message}`;
+    toast(`儲存設定失敗：${error.message}`, "err", 6000);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$("#btn-settings-redetect").addEventListener("click", () => refreshCheck(true));
+document.querySelectorAll("[data-open-folder]").forEach(button => {
+  button.addEventListener("click", async () => {
+    try {
+      const response = await fetch("/api/os/open-folder", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({path: button.dataset.openFolder}),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+      toast(`已開啟 ${button.dataset.openFolder} 資料夾。`, "ok");
+    } catch (error) {
+      toast(`開啟資料夾失敗：${error.message}`, "err", 6000);
+    }
+  });
+});
 
 /* ===== CSV 通用表格工具 ===== */
 const CSV_EDITORS = new Map();
@@ -1641,7 +1753,10 @@ async function refreshCheck(showToast = false) {
   checking = true;
   $("#pill-comfy-text").textContent = "偵測中…";
   try {
-    const res = await fetch("/api/check");
+    const checkUrl = configuredComfyServer
+      ? `/api/check?server=${encodeURIComponent(configuredComfyServer)}`
+      : "/api/check";
+    const res = await fetch(checkUrl);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     renderCheck(await res.json());
     if (showToast) toast("已重新整理健康檢查", "ok");
@@ -2643,7 +2758,7 @@ $("#btn-refresh").addEventListener("click", () => refreshCheck(true));
 $("#pill-comfy").addEventListener("click", () => refreshCheck(true));
 
 switchTab(location.hash.replace("#", ""));
-refreshCheck();
+loadSettings().then(() => refreshCheck());
 syncCurrentJob();
 connectJobWebSocket();
 </script>

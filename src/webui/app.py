@@ -3,8 +3,9 @@ from __future__ import annotations
 import asyncio
 import csv
 import mimetypes
+import os
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Callable, Iterator
 
 from fastapi import FastAPI, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
@@ -16,6 +17,7 @@ from webui.csv_store import CsvStore, CsvValidationError, csv_store
 from webui.jobs import JobConflictError, JobManager, UnknownJobTypeError, job_manager
 from webui.scan import AudioScanner, audio_scanner
 from webui.security import PathSecurity, UnsafePathError, path_security
+from webui.settings import SettingsStore, SettingsValidationError, settings_store
 
 
 # 專案根目錄與前端單檔頁面位置。
@@ -297,6 +299,8 @@ def create_app(
     scanner: AudioScanner | None = None,
     path_guard: PathSecurity | None = None,
     manager: JobManager | None = None,
+    config_store: SettingsStore | None = None,
+    folder_opener: Callable[[Path], None] | None = None,
 ) -> FastAPI:
     """組裝 FastAPI 應用：靜態頁與 API 路由。"""
     app = FastAPI(title="AI_Voice_Batch Web 控制台", docs_url=None, redoc_url=None)
@@ -475,6 +479,53 @@ def create_app(
                 content={'message': f'讀取紀錄失敗：{error}'},
             )
         return JSONResponse(payload)
+
+    @app.get('/api/settings')
+    def api_get_settings() -> JSONResponse:
+        '''讀取 server 覆寫與工具頁需要的唯讀本機資訊。'''
+        target_store = store or csv_store
+        target_config = config_store or settings_store
+        try:
+            payload: dict[str, Any] = target_config.read()
+        except SettingsValidationError as error:
+            return JSONResponse(status_code=500, content={'message': str(error)})
+        payload['info'] = {
+            'project_root': str(target_store.root_dir),
+            'comfy_input_dir': str(Path.home() / 'Documents' / 'ComfyUI' / 'input'),
+            'max_new_tokens': 64,
+            'voice_design_max_seconds': 20,
+            'production_max_seconds': 30,
+        }
+        return JSONResponse(payload)
+
+    @app.put('/api/settings')
+    def api_put_settings(payload: dict[str, Any]) -> JSONResponse:
+        '''驗證並原子保存 Web 控制台設定。'''
+        target_config = config_store or settings_store
+        try:
+            saved = target_config.write(payload)
+        except SettingsValidationError as error:
+            return JSONResponse(status_code=422, content={'message': str(error)})
+        return JSONResponse(saved)
+
+    @app.post('/api/os/open-folder')
+    def api_open_folder(payload: dict[str, Any]) -> JSONResponse:
+        '''只允許以檔案總管開啟 out、data、logs 白名單內資料夾。'''
+        guard = path_guard or path_security
+        try:
+            folder = guard.resolve(str(payload.get('path') or ''))
+            if not folder.is_dir():
+                raise UnsafePathError('指定路徑不是資料夾')
+            opener = folder_opener or (lambda path: os.startfile(str(path)))
+            opener(folder)
+        except UnsafePathError as error:
+            return JSONResponse(status_code=400, content={'message': str(error)})
+        except OSError as error:
+            return JSONResponse(
+                status_code=500,
+                content={'message': f'無法開啟資料夾：{error}'},
+            )
+        return JSONResponse({'opened': True, 'path': str(folder)})
 
     @app.post('/api/jobs')
     async def api_start_job(payload: dict[str, Any]) -> JSONResponse:

@@ -101,6 +101,20 @@ def test_csv_editor_features_are_embedded() -> None:
         '複製 traceback',
         'navigator.clipboard.writeText',
         '`/api/logs/',
+        'id="settings-server"',
+        'id="btn-save-settings"',
+        'id="btn-settings-redetect"',
+        'data-open-folder="out"',
+        'data-open-folder="data"',
+        'data-open-folder="logs"',
+        'id="info-project-root"',
+        'id="info-comfy-input"',
+        'id="info-max-tokens"',
+        'function loadSettings',
+        '"/api/settings"',
+        '"/api/os/open-folder"',
+        'configuredComfyServer || detectedComfyServer',
+        'run_pipeline.py review',
     )
     for marker in expected_markers:
         assert marker in html
