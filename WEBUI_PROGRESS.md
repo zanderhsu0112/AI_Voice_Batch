@@ -58,7 +58,7 @@
 | U1.1 | ✅ 完成 | Claude Code | 2026-07-15 | 候選卡「設為正式音色」確認框（ref_text 預填、進階摺疊 profile_id/language）；Enter 改開確認框；`apply_selection` 支援 character_ids 子集、`/api/selection/apply` 接受可選 character_id；新增 2 項 pytest（子集只動目標角色、缺檔他角色不阻擋），全套 63 passed；CLI 全表行為回歸不變 |
 | U1.2 | ✅ 完成 | Claude Code | 2026-07-15 | toast 支援動作按鈕；voice_design／production 完成 Toast 附「前往選音／前往成品試聽」、定音 Toast 附「去寫台詞」；訊號條每段可點且選音段直達該角色候選區；五個流程頁頂加 ①～④ 位置指示（可點跳轉）；JS 語法與靜態測試通過 |
 | U1.3 | ✅ 完成 | Claude Code | 2026-07-15 | settings 增 expert_mode／last_defaults（驗證＋原子寫入、舊檔補預設值，新增 pytest）；候選數／take 數／情緒 chips 記憶上次值；新列自動帶入上一列角色與情緒；line_id 儲存與生成時自動補齊（前綴規則保留可手動）；引導層文案去 selection／profile／apply／manifest 與 CSV 檔名（殘留者皆為程式識別字）；64 passed |
-| U1.4 | ⬜ 待辦 | — | — | 就地錯誤與重試失敗（errors 篩選 API 補 line_id/voice_id） |
+| U1.4 | ✅ 完成 | Claude Code | 2026-07-16 | `/api/logs` 增 line_id／voice_id 篩選（voice_id 對 manifest 用原生欄、對 errors 用 line_id 欄承載）；plan 增 `lines[]` 逐列彙總；台詞表新增「狀態」欄（草稿→待生成→✓N takes→⚠，⚠ 點擊行內展開最近錯誤）；音色設計表「錯誤」欄同機制；「重試失敗」按鈕（部分成品存在且有洞時顯示，副文案說明 skip）；新增 3 項 pytest，全套 66 passed；實測 S01_001 命中 15 筆歷史錯誤 |
 | U1.5 | ⬜ 待辦 | — | — | 微交互準則落地（單一播放、復原 Toast、送出時驗證、主色唯一） |
 | U2.1 | ⬜ 待辦 | — | — | 導覽遷移：3 工作區＋工具抽屜、Alt 快捷改版 |
 | U2.2 | ⬜ 待辦 | — | — | 總覽改版：角色卡片牆、阻斷橫幅、check 入抽屜 |

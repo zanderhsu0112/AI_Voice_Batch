@@ -87,6 +87,50 @@ def test_errors_first_page_is_fast_and_traceback_is_complete(tmp_path: Path) -> 
     assert payload['rows'][0]['traceback'] == traceback
 
 
+def test_errors_can_filter_by_line_id_and_voice_id(tmp_path: Path) -> None:
+    '''U1.4：errors 需支援 line_id 與 voice_id 篩選，供列上就地錯誤查詢。'''
+    rows = [
+        {
+            'created_at': '2026-07-15T14:00:00', 'stage': 'production',
+            'line_id': 'S01_001', 'character_id': 'AKI', 'error': 'take 失敗',
+        },
+        {
+            'created_at': '2026-07-15T14:01:00', 'stage': 'production',
+            'line_id': 'S01_002', 'character_id': 'AKI', 'error': '另一句失敗',
+        },
+        {
+            # errors.csv 的 voice_design 錯誤沿用 line_id 欄位存 voice_id。
+            'created_at': '2026-07-15T14:02:00', 'stage': 'voice_design',
+            'line_id': 'V01', 'character_id': '獅鷲獸', 'error': '候選失敗',
+        },
+    ]
+    _write_log(tmp_path / 'logs' / 'errors.csv', rows)
+    client = _client(tmp_path)
+
+    by_line = client.get('/api/logs/errors', params={'line_id': 'S01_001'}).json()
+    assert by_line['total'] == 1
+    assert by_line['rows'][0]['error'] == 'take 失敗'
+
+    by_voice = client.get('/api/logs/errors', params={'voice_id': 'V01'}).json()
+    assert by_voice['total'] == 1
+    assert by_voice['rows'][0]['error'] == '候選失敗'
+
+
+def test_manifest_voice_id_filter_uses_native_column(tmp_path: Path) -> None:
+    '''voice_design_manifest 具原生 voice_id 欄位時，voice_id 篩選要用它。'''
+    rows = [
+        {'created_at': '2026-07-15T14:00:00', 'voice_id': '1', 'character_id': '甲', 'status': 'generated'},
+        {'created_at': '2026-07-15T14:01:00', 'voice_id': '2', 'character_id': '乙', 'status': 'generated'},
+    ]
+    _write_log(tmp_path / 'logs' / 'voice_design_manifest.csv', rows)
+
+    payload = _client(tmp_path).get(
+        '/api/logs/voice_design_manifest', params={'voice_id': '2'},
+    ).json()
+    assert payload['total'] == 1
+    assert payload['rows'][0]['character_id'] == '乙'
+
+
 def test_logs_api_rejects_unknown_name_and_caps_limit(tmp_path: Path) -> None:
     '''未知檔名不得形成任意路徑，超大分頁亦由 Query 驗證拒絕。'''
     client = _client(tmp_path)

@@ -49,6 +49,8 @@ def query_log_rows(
     query: str = '',
     sort_by: str = '',
     sort_dir: str = 'asc',
+    line_id: str = '',
+    voice_id: str = '',
 ) -> dict[str, Any]:
     """讀取白名單紀錄，於伺服器端篩選、排序並只回傳指定分頁。"""
     if name not in LOG_FILES:
@@ -85,6 +87,20 @@ def query_log_rows(
         rows = [
             row for row in rows
             if any(text_filter in value.casefold() for value in row.values())
+        ]
+    line_filter = line_id.strip().casefold()
+    if line_filter:
+        rows = [
+            row for row in rows
+            if row.get('line_id', '').strip().casefold() == line_filter
+        ]
+    voice_filter = voice_id.strip().casefold()
+    if voice_filter:
+        # errors.csv 沿用 line_id 欄位存 voice_design 的 voice_id；manifest 則有獨立 voice_id 欄。
+        voice_column = 'voice_id' if 'voice_id' in columns else 'line_id'
+        rows = [
+            row for row in rows
+            if row.get(voice_column, '').strip().casefold() == voice_filter
         ]
     if sort_by and sort_by in columns:
         rows.sort(
@@ -189,12 +205,14 @@ def build_production_plan(
     missing_profiles: list[str] = []
     missing_profile_takes = 0
     items: list[dict[str, Any]] = []
+    lines: list[dict[str, Any]] = []
     for row in script_rows:
         character_id = str(row.get('character_id') or '').strip()
         take_count = int(str(row.get('take_count') or '0'))
         missing_profile = character_id not in profile_characters
         if missing_profile and character_id not in missing_profiles:
             missing_profiles.append(character_id)
+        line_exists = 0
         for take_number in range(1, take_count + 1):
             output_path = (
                 root
@@ -206,6 +224,7 @@ def build_production_plan(
             exists = output_path.is_file()
             total += 1
             skipped_exists += int(exists)
+            line_exists += int(exists)
             missing_profile_takes += int(missing_profile)
             items.append(
                 {
@@ -217,6 +236,17 @@ def build_production_plan(
                     'missing_profile': missing_profile,
                 }
             )
+        # v1.1：逐列彙總，供台詞列狀態欄顯示 ✓N takes／缺 N／未定音。
+        lines.append(
+            {
+                'line_id': str(row.get('line_id') or ''),
+                'character_id': character_id,
+                'take_count': take_count,
+                'exists': line_exists,
+                'pending': take_count - line_exists,
+                'missing_profile': missing_profile,
+            }
+        )
     return {
         'total': total,
         'skipped_exists': skipped_exists,
@@ -225,6 +255,7 @@ def build_production_plan(
         'missing_profile_takes': missing_profile_takes,
         'missing_profiles': missing_profiles,
         'items': items,
+        'lines': lines,
     }
 
 
@@ -472,6 +503,8 @@ def create_app(
         q: str = Query(default=''),
         sort_by: str = Query(default=''),
         sort_dir: str = Query(default='asc'),
+        line_id: str = Query(default=''),
+        voice_id: str = Query(default=''),
     ) -> JSONResponse:
         '''伺服器端查詢 manifest 與 errors，避免前端一次載入完整檔案。'''
         target_store = store or csv_store
@@ -479,6 +512,7 @@ def create_app(
             payload = query_log_rows(
                 target_store.root_dir, name, offset, limit,
                 character_id, status, q, sort_by, sort_dir,
+                line_id, voice_id,
             )
         except KeyError as error:
             return JSONResponse(status_code=404, content={'message': str(error)})

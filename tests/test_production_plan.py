@@ -67,6 +67,17 @@ def test_production_plan_counts_existing_and_missing_profile(tmp_path: Path) -> 
     assert payload['missing_profile_takes'] == 1
     assert payload['missing_profiles'] == ['B']
     assert sum(item['exists'] for item in payload['items']) == 1
+    # v1.1：lines[] 逐列彙總供台詞列狀態欄使用。
+    assert payload['lines'] == [
+        {
+            'line_id': 'L1', 'character_id': 'A', 'take_count': 2,
+            'exists': 1, 'pending': 1, 'missing_profile': False,
+        },
+        {
+            'line_id': 'L2', 'character_id': 'B', 'take_count': 1,
+            'exists': 0, 'pending': 1, 'missing_profile': True,
+        },
+    ]
 
 
 def test_plan_skip_count_matches_batch_manifest(tmp_path: Path, monkeypatch) -> None:

@@ -270,6 +270,20 @@
   }
   .flow-steps .arrow { color: var(--ink-dim); font-size: 10px; }
 
+  /* ===== 列上就地錯誤（U1.4）===== */
+  .line-error-button {
+    padding: 3px 8px; font-size: 11px; font-family: var(--font-mono);
+    color: var(--err); border-color: rgba(229,72,77,.5);
+  }
+  .line-error-button:hover { border-color: var(--err); }
+  .inline-error-row td {
+    padding: 10px 12px !important;
+    background: rgba(229,72,77,.05);
+    border-left: 3px solid var(--err);
+  }
+  .inline-error-meta { color: var(--ink-dim); font: 11px var(--font-mono); margin-bottom: 4px; }
+  .inline-error-text { color: var(--err); font: 12px/1.5 var(--font-mono); word-break: break-all; white-space: pre-wrap; }
+
   /* ===== 全域任務面板 ===== */
   #job-backdrop {
     position: fixed; inset: 0; z-index: 180; background: rgba(0,0,0,.55);
@@ -740,6 +754,8 @@
       <div class="page-action-bar">
         <span class="dim">角色可自由輸入；尚未定音的角色會以黃色標記。</span>
         <span class="spacer"></span>
+        <span class="dim" id="retry-hint" hidden>重跑整批：已存在的成品自動略過，只補失敗與缺漏</span>
+        <button type="button" id="btn-retry-failed" data-job-type="production" hidden>重試失敗</button>
         <button type="button" class="primary" id="btn-production-generate" data-job-type="production">開始生成</button>
       </div>
       <div class="panel">
@@ -2148,6 +2164,14 @@ function voiceDesignRowClass(row, rowIndex, editor) {
   return `voice-group-${voiceDesignMetadata(editor.rows)[rowIndex].groupIndex % 3}`;
 }
 
+function voiceDesignErrorBadge(row, rowIndex, editor) {
+  // errors.csv 的 line_id 欄在 voice_design 階段承載 voice_id（既有寫入格式）。
+  const voiceId = voiceDesignMetadata(editor.rows)[rowIndex].voice_id;
+  if (!voiceId || !productionPlanState.errorIds.has(voiceId)) return '<span class="dim mono">—</span>';
+  return `<button type="button" class="line-error-button" data-voice-error="${escapeAttr(voiceId)}"
+    title="這個音色曾有生成失敗紀錄；點擊查看最近一筆錯誤">⚠ 曾失敗</button>`;
+}
+
 const voiceDesignEditor = new CsvEditor({
   name: "voice_design",
   tab: "voice-design",
@@ -2170,7 +2194,17 @@ const voiceDesignEditor = new CsvEditor({
   computedColumns: [
     {key: "sample", label: "sample", render: voiceDesignSamplePreview},
     {key: "filename", label: "輸出檔名預覽", render: voiceDesignFilenamePreview},
+    {key: "error", label: "錯誤", render: voiceDesignErrorBadge},
   ],
+  afterLoad: async editor => {
+    await loadRecentErrorIds();
+    editor.refreshDerived();
+  },
+});
+
+$("#voice-design-editor").addEventListener("click", event => {
+  const button = event.target.closest("[data-voice-error]");
+  if (button) toggleInlineError(button, {voice_id: button.dataset.voiceError});
 });
 
 $("#btn-voice-design-generate").addEventListener("click", async () => {
@@ -2263,13 +2297,84 @@ function updateScriptDerived(editor) {
   renderEmotionChips(editor);
 }
 
+/* ===== 就地錯誤與逐列狀態（U1.4）===== */
+const productionPlanState = {lines: new Map(), errorIds: new Set()};
+
+async function loadRecentErrorIds() {
+  // 取最近錯誤的編號集合（errors.csv 的 line_id 欄同時承載 voice_design 的 voice_id）。
+  try {
+    const response = await fetch("/api/logs/errors?limit=300&sort_by=created_at&sort_dir=desc");
+    if (!response.ok) return;
+    const payload = await response.json();
+    productionPlanState.errorIds = new Set(
+      (payload.rows || []).map(row => String(row.line_id || "").trim()).filter(Boolean)
+    );
+  } catch (error) {
+    // 錯誤標記屬輔助資訊，查詢失敗時安靜略過。
+  }
+}
+
+async function toggleInlineError(button, params) {
+  const anchorRow = button.closest("tr");
+  if (!anchorRow) return;
+  const next = anchorRow.nextElementSibling;
+  if (next?.classList.contains("inline-error-row")) {
+    next.remove();
+    return;
+  }
+  anchorRow.closest("tbody")?.querySelectorAll(".inline-error-row").forEach(el => el.remove());
+  const detailRow = document.createElement("tr");
+  detailRow.className = "inline-error-row";
+  const cell = document.createElement("td");
+  cell.colSpan = anchorRow.children.length;
+  cell.textContent = "查詢最近錯誤中…";
+  detailRow.appendChild(cell);
+  anchorRow.after(detailRow);
+  try {
+    const query = new URLSearchParams({...params, limit: "1", sort_by: "created_at", sort_dir: "desc"});
+    const response = await fetch(`/api/logs/errors?${query}`);
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+    const row = (payload.rows || [])[0];
+    if (!row) {
+      cell.textContent = "找不到這一列的錯誤紀錄；可能尚未生成或錯誤已超出查詢範圍。";
+      return;
+    }
+    cell.innerHTML = `
+      <div class="inline-error-meta">${escapeHtml(row.created_at || "")}　${escapeHtml(row.stage || "")}${row.take ? `　take ${escapeHtml(row.take)}` : ""}</div>
+      <div class="inline-error-text">${escapeHtml(row.error || "（無錯誤訊息）")}</div>
+      <div class="dim" style="margin-top:4px">完整 traceback 可到「紀錄」頁展開複製。</div>`;
+  } catch (error) {
+    cell.textContent = `查詢錯誤失敗：${error.message}`;
+  }
+}
+
+function renderScriptStatus(row) {
+  const lineId = String(row.line_id || "").trim();
+  const character = String(row.character_id || "").trim();
+  if (!character || !String(row.text || "").trim()) {
+    return '<span class="profile-badge">草稿（缺必填）</span>';
+  }
+  const plan = lineId ? productionPlanState.lines.get(lineId) : null;
+  if (!plan) return '<span class="dim mono">尚未預估</span>';
+  if (plan.missing_profile) return '<span class="profile-badge warn">角色未定音</span>';
+  if (plan.take_count > 0 && plan.exists >= plan.take_count) {
+    return `<span class="profile-badge ok">✓ ${plan.exists} takes</span>`;
+  }
+  if (productionPlanState.errorIds.has(lineId)) {
+    return `<button type="button" class="line-error-button" data-line-error="${escapeAttr(lineId)}"
+      title="已生成 ${plan.exists}/${plan.take_count}，曾有失敗紀錄；點擊查看最近一筆錯誤">⚠ ${plan.exists}/${plan.take_count}</button>`;
+  }
+  return `<span class="profile-badge">待生成 ${plan.pending}</span>`;
+}
+
 let productionPlanLoading = false;
 async function loadProductionPlan() {
   if (productionPlanLoading) return null;
   productionPlanLoading = true;
   $("#production-plan-detail").textContent = "載入預估中…";
   try {
-    const response = await fetch("/api/production/plan");
+    const [response] = await Promise.all([fetch("/api/production/plan"), loadRecentErrorIds()]);
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.message || payload.errors?.[0]?.message || `HTTP ${response.status}`);
     $("#plan-total").textContent = payload.total;
@@ -2279,6 +2384,14 @@ async function loadProductionPlan() {
     $("#production-plan-detail").textContent = missing.length
       ? `待處理 ${payload.pending} take；尚未定音：${missing.join("、")}`
       : `待處理 ${payload.pending} take；所有角色都已定音。`;
+    productionPlanState.lines = new Map(
+      (payload.lines || []).map(line => [String(line.line_id || ""), line])
+    );
+    // 只有「部分成品已存在、又有洞可補」時才顯示重試失敗。
+    const retryable = payload.pending > 0 && payload.skipped_exists > 0;
+    $("#btn-retry-failed").hidden = !retryable;
+    $("#retry-hint").hidden = !retryable;
+    if (scriptEditor.columns.length) scriptEditor.refreshDerived();
     return payload;
   } catch (error) {
     $("#production-plan-detail").textContent = `預估失敗：${error.message}`;
@@ -2348,7 +2461,13 @@ const scriptEditor = new CsvEditor({
   },
   computedColumns: [
     {key: "profile", label: "定音狀態", render: renderScriptProfileBadge},
+    {key: "status", label: "狀態", render: renderScriptStatus},
   ],
+});
+
+$("#script-editor").addEventListener("click", event => {
+  const button = event.target.closest("[data-line-error]");
+  if (button) toggleInlineError(button, {line_id: button.dataset.lineError});
 });
 
 $("#emotion-chips").addEventListener("click", event => {
@@ -2410,6 +2529,24 @@ $("#btn-production-generate").addEventListener("click", async () => {
     ...(Number.isInteger(lastTake) && lastTake > 0 ? {take_count: lastTake} : {}),
     emotions: Array.from(new Set([...usedEmotions, ...uiDefaults.emotions])),
   });
+  await startWebJob("production");
+});
+
+$("#btn-retry-failed").addEventListener("click", async () => {
+  if (!scriptEditor.columns.length) await scriptEditor.load();
+  if (scriptEditor.dirty && !(await scriptEditor.save())) return;
+  const issues = scriptEditor.validateRows();
+  if (issues.length) {
+    scriptEditor.focusIssue(issues[0]);
+    return;
+  }
+  const plan = await loadProductionPlan();
+  if (!plan) return;
+  if (!plan.pending) {
+    toast("沒有待補的 take，全部成品都已存在。", "warn");
+    return;
+  }
+  // 重試＝重跑整批；既有成品由 skip-exists 規則自動略過，效果等於只補洞。
   await startWebJob("production");
 });
 
