@@ -1,0 +1,275 @@
+'''提供 Web 控制台五張 CSV 的驗證、備份與原子寫入。'''
+
+from __future__ import annotations
+
+import csv
+import os
+import shutil
+import uuid
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Callable, Mapping, Sequence
+
+
+# 備份數量依規格固定為每張表最近三十份。
+BACKUP_LIMIT = 30
+
+
+@dataclass(frozen=True)
+class CsvValidationIssue:
+    '''描述一個可直接回傳前端的儲存格驗證錯誤。'''
+
+    row: int
+    column: str
+    message: str
+
+    def as_dict(self) -> dict[str, Any]:
+        '''轉成 FastAPI 可序列化的字典。'''
+        return {'row': self.row, 'column': self.column, 'message': self.message}
+
+
+class CsvValidationError(ValueError):
+    '''代表 CSV 資料不符合欄位或逐列驗證規則。'''
+
+    def __init__(self, issues: Sequence[CsvValidationIssue]) -> None:
+        self.issues = list(issues)
+        message = self.issues[0].message if self.issues else 'CSV 資料驗證失敗'
+        super().__init__(message)
+
+
+RowValidator = Callable[[list[dict[str, str]]], list[CsvValidationIssue]]
+
+
+@dataclass(frozen=True)
+class CsvSchema:
+    '''定義一張可由 Web 控制台編輯的 CSV。'''
+
+    columns: tuple[str, ...]
+    validator: RowValidator
+
+
+def _required(row: Mapping[str, str], row_number: int, columns: Sequence[str]) -> list[CsvValidationIssue]:
+    '''檢查指定欄位不可為空。'''
+    return [
+        CsvValidationIssue(row_number, column, f'{column} 不可為空')
+        for column in columns
+        if not row.get(column, '').strip()
+    ]
+
+
+def _positive_integer(row: Mapping[str, str], row_number: int, column: str) -> list[CsvValidationIssue]:
+    '''檢查欄位為大於零的整數。'''
+    value = row.get(column, '').strip()
+    if not value:
+        return [CsvValidationIssue(row_number, column, f'{column} 不可為空')]
+    try:
+        number = int(value)
+    except ValueError:
+        return [CsvValidationIssue(row_number, column, f'{column} 必須是正整數')]
+    if number < 1:
+        return [CsvValidationIssue(row_number, column, f'{column} 必須大於 0')]
+    return []
+
+
+def _unique(rows: Sequence[Mapping[str, str]], column: str) -> list[CsvValidationIssue]:
+    '''檢查非空欄位值不得重複。'''
+    seen: dict[str, int] = {}
+    issues: list[CsvValidationIssue] = []
+    for row_number, row in enumerate(rows, start=1):
+        value = row.get(column, '').strip()
+        if not value:
+            continue
+        if value in seen:
+            issues.append(CsvValidationIssue(row_number, column, f'{column} 與第 {seen[value]} 列重複'))
+        else:
+            seen[value] = row_number
+    return issues
+
+
+def _validate_voice_design(rows: list[dict[str, str]]) -> list[CsvValidationIssue]:
+    '''驗證音色設計表，前三欄允許沿用上一列。'''
+    issues: list[CsvValidationIssue] = []
+    inherited = {'voice_id': '', 'character_id': '', 'voice_design_prompt': ''}
+    for row_number, row in enumerate(rows, start=1):
+        for column in inherited:
+            value = row.get(column, '').strip()
+            if value:
+                inherited[column] = value
+            elif not inherited[column]:
+                issues.append(CsvValidationIssue(row_number, column, f'{column} 不可為空，且沒有前一列可沿用'))
+        issues.extend(_required(row, row_number, ('audition_text',)))
+        issues.extend(_positive_integer(row, row_number, 'audition_count'))
+    return issues
+
+
+def _validate_voice_selection(rows: list[dict[str, str]]) -> list[CsvValidationIssue]:
+    '''驗證選音表；尚未選音時只允許候選路徑留空。'''
+    issues: list[CsvValidationIssue] = []
+    for row_number, row in enumerate(rows, start=1):
+        issues.extend(_required(row, row_number, ('character_id', 'ref_text', 'language', 'profile_id')))
+    issues.extend(_unique(rows, 'character_id'))
+    return issues
+
+
+def _validate_voice_profiles(rows: list[dict[str, str]]) -> list[CsvValidationIssue]:
+    '''驗證角色檔案表，但不因 reference wav 缺檔阻止儲存。'''
+    issues: list[CsvValidationIssue] = []
+    required = ('character_id', 'profile_id', 'ref_audio_path', 'ref_text', 'language')
+    for row_number, row in enumerate(rows, start=1):
+        issues.extend(_required(row, row_number, required))
+    issues.extend(_unique(rows, 'character_id'))
+    return issues
+
+
+def _validate_script(rows: list[dict[str, str]]) -> list[CsvValidationIssue]:
+    '''驗證正式台詞表與 take 數量。'''
+    issues: list[CsvValidationIssue] = []
+    for row_number, row in enumerate(rows, start=1):
+        issues.extend(_required(row, row_number, ('line_id', 'character_id', 'text')))
+        issues.extend(_positive_integer(row, row_number, 'take_count'))
+    issues.extend(_unique(rows, 'line_id'))
+    return issues
+
+
+def _validate_characters(rows: list[dict[str, str]]) -> list[CsvValidationIssue]:
+    '''驗證舊版角色與內建音色對照表。'''
+    issues: list[CsvValidationIssue] = []
+    for row_number, row in enumerate(rows, start=1):
+        issues.extend(_required(row, row_number, ('character_id', 'speaker', 'language')))
+    issues.extend(_unique(rows, 'character_id'))
+    return issues
+
+
+SCHEMAS: dict[str, CsvSchema] = {
+    'voice_design': CsvSchema(
+        ('voice_id', 'character_id', 'voice_design_prompt', 'audition_text', 'audition_count'),
+        _validate_voice_design,
+    ),
+    'voice_selection': CsvSchema(
+        ('character_id', 'selected_candidate_path', 'ref_text', 'language', 'profile_id'),
+        _validate_voice_selection,
+    ),
+    'voice_profiles': CsvSchema(
+        ('character_id', 'profile_id', 'ref_audio_path', 'ref_text', 'language'),
+        _validate_voice_profiles,
+    ),
+    'script': CsvSchema(
+        ('line_id', 'character_id', 'text', 'emotion', 'take_count'),
+        _validate_script,
+    ),
+    'characters': CsvSchema(
+        ('character_id', 'speaker', 'language', 'base_instruct'),
+        _validate_characters,
+    ),
+}
+
+
+class CsvStore:
+    '''管理指定專案根目錄下的 Web UI CSV 資料。'''
+
+    def __init__(self, root_dir: Path, backup_limit: int = BACKUP_LIMIT) -> None:
+        self.root_dir = Path(root_dir).resolve()
+        self.data_dir = self.root_dir / 'data'
+        self.backup_dir = self.data_dir / 'backups'
+        self.backup_limit = backup_limit
+
+    def schema(self, name: str) -> CsvSchema:
+        '''取得白名單內資料表 schema。'''
+        try:
+            return SCHEMAS[name]
+        except KeyError as error:
+            raise KeyError(f'不支援的 CSV：{name}') from error
+
+    def path(self, name: str) -> Path:
+        '''取得白名單內資料表路徑。'''
+        self.schema(name)
+        return self.data_dir / f'{name}.csv'
+
+    def validate(self, name: str, rows: Sequence[Mapping[str, Any]]) -> list[dict[str, str]]:
+        '''把輸入正規化成固定欄序，並在失敗時一次回報所有錯誤。'''
+        schema = self.schema(name)
+        clean_rows: list[dict[str, str]] = []
+        structural_issues: list[CsvValidationIssue] = []
+        for row_number, row in enumerate(rows, start=1):
+            if not isinstance(row, Mapping):
+                structural_issues.append(CsvValidationIssue(row_number, '__row__', '每一列必須是物件'))
+                continue
+            clean_rows.append(
+                {
+                    column: '' if row.get(column) is None else str(row.get(column, ''))
+                    for column in schema.columns
+                }
+            )
+
+        issues = [*structural_issues, *schema.validator(clean_rows)]
+        if issues:
+            raise CsvValidationError(issues)
+        return clean_rows
+
+    def read(self, name: str) -> list[dict[str, str]]:
+        '''以 UTF-8 BOM 相容模式讀取並驗證一張 CSV。'''
+        schema = self.schema(name)
+        csv_path = self.path(name)
+        with csv_path.open('r', encoding='utf-8-sig', newline='') as file:
+            reader = csv.DictReader(file)
+            fieldnames = tuple(reader.fieldnames or ())
+            missing = [column for column in schema.columns if column not in fieldnames]
+            if missing:
+                raise CsvValidationError(
+                    [CsvValidationIssue(0, column, f'CSV 缺少欄位：{column}') for column in missing]
+                )
+            rows = [{column: row.get(column, '') or '' for column in schema.columns} for row in reader]
+        return self.validate(name, rows)
+
+    def write(self, name: str, rows: Sequence[Mapping[str, Any]]) -> list[dict[str, str]]:
+        '''驗證後先備份，再以同目錄暫存檔原子替換正式 CSV。'''
+        schema = self.schema(name)
+        clean_rows = self.validate(name, rows)
+        csv_path = self.path(name)
+        self.data_dir.mkdir(parents=True, exist_ok=True)
+
+        if csv_path.exists():
+            self._backup(name, csv_path)
+
+        temporary = self.data_dir / f'.{name}.{uuid.uuid4().hex}.tmp'
+        try:
+            with temporary.open('w', encoding='utf-8-sig', newline='') as file:
+                writer = csv.DictWriter(file, fieldnames=schema.columns, extrasaction='ignore')
+                writer.writeheader()
+                writer.writerows(clean_rows)
+                file.flush()
+                os.fsync(file.fileno())
+            os.replace(temporary, csv_path)
+        finally:
+            if temporary.exists():
+                temporary.unlink()
+        return clean_rows
+
+    def _backup(self, name: str, csv_path: Path) -> Path:
+        '''建立不覆寫的時間戳備份，並清除超過上限的舊檔。'''
+        self.backup_dir.mkdir(parents=True, exist_ok=True)
+        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+        backup_path = self.backup_dir / f'{name}.{timestamp}.csv'
+        counter = 1
+        while backup_path.exists():
+            backup_path = self.backup_dir / f'{name}.{timestamp}_{counter:02d}.csv'
+            counter += 1
+        shutil.copy2(csv_path, backup_path)
+        self._rotate_backups(name)
+        return backup_path
+
+    def _rotate_backups(self, name: str) -> None:
+        '''每張表只保留依修改時間排序的最近備份。'''
+        backups = sorted(
+            self.backup_dir.glob(f'{name}.*.csv'),
+            key=lambda path: (path.stat().st_mtime_ns, path.name),
+            reverse=True,
+        )
+        for old_backup in backups[self.backup_limit :]:
+            old_backup.unlink()
+
+
+# 實際 API 共用的專案根目錄儲存實例。
+ROOT_DIR = Path(__file__).resolve().parents[2]
+csv_store = CsvStore(ROOT_DIR)
