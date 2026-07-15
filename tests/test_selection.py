@@ -194,6 +194,69 @@ def test_selection_api_ensure_and_apply_success(tmp_path: Path) -> None:
     assert list(store.backup_dir.glob('voice_profiles.*.csv'))
 
 
+def test_apply_selection_subset_only_affects_target_character(tmp_path: Path) -> None:
+    '''指定 character_ids 子集時，其他角色（含缺檔者）不得影響或被影響。'''
+    store = CsvStore(tmp_path)
+    store.write('voice_design', [_design('A'), _design('B')])
+    store.write(
+        'voice_selection',
+        [_selection('A', 'out/missing.wav'), _selection('B', 'out/valid.wav')],
+    )
+    store.write('voice_profiles', [_profile()])
+    valid = tmp_path / 'out' / 'valid.wav'
+    valid.parent.mkdir(parents=True)
+    valid.write_bytes(b'RIFF-valid')
+
+    result = run_pipeline.apply_selection(
+        store.path('voice_design'),
+        store.path('voice_selection'),
+        store.path('voice_profiles'),
+        tmp_path,
+        write=True,
+        ensure=False,
+        character_ids={'B'},
+    )
+
+    assert result['ok'] is True
+    assert result['applied'] == 1
+    assert [item['character_id'] for item in result['results']] == ['B']
+    profiles = {row['character_id']: row for row in store.read('voice_profiles')}
+    assert profiles['B']['ref_audio_path'] == 'out/valid.wav'
+    assert 'A' not in profiles
+    assert profiles['OLD'] == _profile()
+
+
+def test_selection_api_apply_single_character(tmp_path: Path) -> None:
+    '''一步定音 API 帶 character_id 時只套用該角色，缺檔的其他角色不阻擋。'''
+    store = CsvStore(tmp_path)
+    store.write('voice_design', [_design('A'), _design('B', '乙試音')])
+    store.write(
+        'voice_selection',
+        [_selection('A', 'out/missing.wav'), _selection('B', 'out/b.wav')],
+    )
+    store.write('voice_profiles', [_profile()])
+    valid = tmp_path / 'out' / 'b.wav'
+    valid.parent.mkdir(parents=True, exist_ok=True)
+    valid.write_bytes(b'RIFF-b')
+    selection_before = store.read('voice_selection')
+    client = TestClient(create_app(store=store))
+
+    response = client.post('/api/selection/apply', json={'character_id': 'B'})
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload['ok'] is True
+    assert payload['written'] is True
+    assert payload['applied'] == 1
+    assert payload['character_id'] == 'B'
+    assert [item['character_id'] for item in payload['results']] == ['B']
+    profiles = {row['character_id']: row for row in store.read('voice_profiles')}
+    assert profiles['B']['ref_audio_path'] == 'out/b.wav'
+    assert 'A' not in profiles
+    # 其他角色的選音列必須原封不動保留。
+    assert store.read('voice_selection') == selection_before
+
+
 def test_selection_api_missing_candidate_does_not_write_profiles(tmp_path: Path) -> None:
     '''Web apply 遇到缺檔要回逐角色失敗，且不得建立 profile 備份。'''
     store = CsvStore(tmp_path)

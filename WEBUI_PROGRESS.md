@@ -55,7 +55,7 @@
 ## v1.1 UX 改版任務（規格：WEBUI_UX_TASKS.md；分支 ux-v1.1）
 | Task | 狀態 | 執行者 | 日期 | 備註 |
 |---|---|---|---|---|
-| U1.1 | ⬜ 待辦 | — | — | 一步定音（selection 寫入＋單角色 apply；後端 §3 apply character_id 參數） |
+| U1.1 | ✅ 完成 | Claude Code | 2026-07-15 | 候選卡「設為正式音色」確認框（ref_text 預填、進階摺疊 profile_id/language）；Enter 改開確認框；`apply_selection` 支援 character_ids 子集、`/api/selection/apply` 接受可選 character_id；新增 2 項 pytest（子集只動目標角色、缺檔他角色不阻擋），全套 63 passed；CLI 全表行為回歸不變 |
 | U1.2 | ⬜ 待辦 | — | — | 下一步引導（訊號條可點、Toast 附前往下一步、流程位置指示） |
 | U1.3 | ⬜ 待辦 | — | — | 預設值記憶與名詞減負（line_id 自動、settings last_defaults／expert_mode） |
 | U1.4 | ⬜ 待辦 | — | — | 就地錯誤與重試失敗（errors 篩選 API 補 line_id/voice_id） |

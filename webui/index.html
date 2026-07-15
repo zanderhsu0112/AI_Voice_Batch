@@ -573,6 +573,18 @@
   dialog::backdrop { background: rgba(0,0,0,.72); }
   .shortcut-grid { display: grid; grid-template-columns: 80px 1fr; gap: 7px 14px; }
   .shortcut-grid kbd { color: var(--accent); font-family: var(--font-mono); }
+  .finalize-button { width: 100%; margin-top: 8px; }
+  .finalize-button.current { color: var(--ok); border-color: rgba(70,179,126,.5); }
+  .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  #finalize-dialog { width: min(520px, 92vw); }
+  #finalize-dialog .final-fields { margin-top: 12px; }
+  #finalize-dialog details { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; }
+  #finalize-dialog details > summary { cursor: pointer; color: var(--ink-dim); font-size: 12px; }
+  #finalize-dialog details .final-fields { margin-top: 8px; }
+  .finalize-target {
+    padding: 8px 10px; border-left: 3px solid var(--accent);
+    background: rgba(240,166,60,.05); font: 12px var(--font-mono); word-break: break-all;
+  }
   @media (max-width: 1100px) {
     .audition-layout { grid-template-columns: 160px minmax(320px, 1fr); }
     .audition-final { position: static; grid-column: 1 / -1; }
@@ -870,12 +882,38 @@
     <kbd>Space</kbd><span>播放或暫停目前候選</span>
     <kbd>← / →</kbd><span>切換候選</span>
     <kbd>↑ / ↓</kbd><span>切換 sample 群</span>
-    <kbd>Enter</kbd><span>選為目前角色定案並立即寫回</span>
+    <kbd>Enter</kbd><span>開啟「設為正式音色」確認框（確認即定音）</span>
     <kbd>A / B</kbd><span>釘選目前候選；再次按下可播放比較</span>
     <kbd>?</kbd><span>開啟本說明</span>
     <kbd>Esc</kbd><span>關閉說明</span>
   </div>
   <div style="text-align:right;margin-top:16px"><button type="button" id="btn-close-audition-shortcuts">關閉</button></div>
+</dialog>
+
+<dialog id="finalize-dialog" aria-label="設為正式音色">
+  <h2>設為正式音色</h2>
+  <p class="dim" style="margin:4px 0 10px">確認後會把這個候選定為角色的正式音色，之後的台詞都用它來生成。</p>
+  <div class="finalize-target" id="finalize-target"></div>
+  <div class="final-fields">
+    <label>這段音檔說的文字（可修改，需與音檔內容一致）
+      <textarea id="finalize-ref-text"></textarea>
+    </label>
+    <details id="finalize-advanced">
+      <summary>進階設定（通常不需修改）</summary>
+      <div class="final-fields">
+        <label>profile_id
+          <input class="mono" id="finalize-profile-id">
+        </label>
+        <label>language
+          <input class="mono" id="finalize-language" value="Chinese">
+        </label>
+      </div>
+    </details>
+  </div>
+  <div class="dialog-actions">
+    <button type="button" id="btn-finalize-cancel">取消</button>
+    <button type="button" class="primary" id="btn-finalize-confirm">定音</button>
+  </div>
 </dialog>
 
 <dialog id="global-shortcuts-dialog">
@@ -888,7 +926,7 @@
     <kbd>Space</kbd><span>試聽選音：播放／暫停目前候選</span>
     <kbd>← / →</kbd><span>試聽選音：切換候選</span>
     <kbd>↑ / ↓</kbd><span>試聽選音：切換 sample 群</span>
-    <kbd>Enter</kbd><span>試聽選音：選定候選；紀錄頁：套用目前篩選</span>
+    <kbd>Enter</kbd><span>試聽選音：開啟定音確認框；紀錄頁：套用目前篩選</span>
     <kbd>A / B</kbd><span>試聽選音：釘選或播放兩張比較卡</span>
   </div>
   <p class="dim">在輸入框、文字區或下拉選單內輸入時，單鍵快捷鍵不會攔截文字。</p>
@@ -1665,6 +1703,7 @@ document.addEventListener("keydown", event => {
   if (event.key === "Escape") {
     if ($("#global-shortcuts-dialog").open) $("#global-shortcuts-dialog").close();
     else if ($("#audition-shortcuts-dialog").open) $("#audition-shortcuts-dialog").close();
+    else if ($("#finalize-dialog").open) $("#finalize-dialog").close();
     else closeJobDrawer();
   }
 });
@@ -2474,6 +2513,9 @@ function renderAudition() {
         <span>${candidate.frames} frames</span>
         <span class="hash" title="${escapeAttr(candidate.sha256)}">sha256 ${escapeHtml(candidate.hash12 || "尚無 hash")}</span>
       </div>
+      <button type="button" class="finalize-button${candidate.path === selectedPath ? " current" : ""}" data-finalize-path="${escapeAttr(candidate.path)}">
+        ${candidate.path === selectedPath ? "✓ 目前正式音色" : "設為正式音色"}
+      </button>
     </article>`;
   }).join("");
   renderAuditionFinal(group.character_id);
@@ -2559,21 +2601,69 @@ function queueSelectionSave(showToast = false, propagate = false) {
   return propagate ? operation : auditionState.saveQueue;
 }
 
-async function selectFocusedCandidate() {
+/* ===== 一步定音（U1.1）===== */
+const finalizeState = {path: "", characterId: ""};
+
+function openFinalizeDialog() {
   const group = currentAuditionCharacter();
   const sample = currentAuditionSample();
   const candidate = currentAuditionCandidate();
   if (!group || !sample || !candidate) return;
   const existing = selectionFor(group.character_id);
-  updateSelectionRow({
-    selected_candidate_path: candidate.path,
-    ref_text: sample.audition_text || existing?.ref_text || "",
-    language: existing?.language || "Chinese",
-    profile_id: existing?.profile_id || `${group.character_id}_PROFILE_001`,
-  });
-  renderAudition();
-  await queueSelectionSave(true);
+  finalizeState.path = candidate.path;
+  finalizeState.characterId = group.character_id;
+  $("#finalize-target").textContent =
+    `${group.character_id} ← candidate${String(candidate.candidate_number).padStart(2, "0")}（${sample.voice_id} / sample${String(sample.sample_number).padStart(2, "0")}）`;
+  $("#finalize-ref-text").value = sample.audition_text || existing?.ref_text || "";
+  $("#finalize-profile-id").value = existing?.profile_id || `${group.character_id}_PROFILE_001`;
+  $("#finalize-language").value = existing?.language || "Chinese";
+  $("#finalize-advanced").open = false;
+  const dialog = $("#finalize-dialog");
+  if (!dialog.open) dialog.showModal();
+  $("#btn-finalize-confirm").focus();
 }
+
+async function confirmFinalize() {
+  const button = $("#btn-finalize-confirm");
+  button.disabled = true;
+  button.textContent = "定音中…";
+  try {
+    updateSelectionRow({
+      selected_candidate_path: finalizeState.path,
+      ref_text: $("#finalize-ref-text").value,
+      language: $("#finalize-language").value.trim() || "Chinese",
+      profile_id: $("#finalize-profile-id").value.trim() || `${finalizeState.characterId}_PROFILE_001`,
+    });
+    clearTimeout(auditionState.saveTimer);
+    await queueSelectionSave(false, true);
+    const response = await fetch("/api/selection/apply", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({character_id: finalizeState.characterId}),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(payload.errors?.[0]?.message || payload.message || `HTTP ${response.status}`);
+    }
+    if (!payload.ok || !payload.applied) {
+      const reason = (payload.results || []).find(item => item.status !== "applied")?.message || "沒有可套用的選音";
+      throw new Error(reason);
+    }
+    $("#finalize-dialog").close();
+    renderAudition();
+    toast(`已將候選定為「${finalizeState.characterId}」的正式音色。`, "ok");
+    if (profilesEditor.columns.length && !profilesEditor.dirty) await profilesEditor.load();
+    refreshCheck();
+  } catch (error) {
+    toast(`定音失敗：${error.message}`, "err", 6500);
+  } finally {
+    button.disabled = false;
+    button.textContent = "定音";
+  }
+}
+
+$("#btn-finalize-confirm").addEventListener("click", confirmFinalize);
+$("#btn-finalize-cancel").addEventListener("click", () => $("#finalize-dialog").close());
 
 function setAuditionCharacter(index) {
   auditionState.characterIndex = Math.max(0, Math.min(index, auditionState.groups.length - 1));
@@ -2810,6 +2900,11 @@ $("#audition-candidates").addEventListener("click", event => {
   if (!card) return;
   auditionState.candidateIndex = Number(card.dataset.candidateIndex);
   if (event.target.closest(".waveform-shell")) return;
+  if (event.target.closest("[data-finalize-path]")) {
+    renderAudition();
+    openFinalizeDialog();
+    return;
+  }
   if (event.target.closest("[data-play-path]")) playAuditionCandidate();
   else renderAudition();
 });
@@ -2915,7 +3010,7 @@ $("#btn-apply-selection").addEventListener("click", async () => {
 document.addEventListener("keydown", event => {
   if (currentTab !== "audition" || event.ctrlKey || event.metaKey || event.altKey) return;
   if (["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName) || event.target.isContentEditable) return;
-  if ($("#audition-shortcuts-dialog").open) return;
+  if ($("#audition-shortcuts-dialog").open || $("#finalize-dialog").open) return;
   const key = event.key.toLowerCase();
   if (event.key === " " || ["arrowleft", "arrowright", "arrowup", "arrowdown", "enter", "a", "b"].includes(key)) {
     event.preventDefault();
@@ -2925,7 +3020,7 @@ document.addEventListener("keydown", event => {
   else if (key === "arrowright") moveAuditionCandidate(1);
   else if (key === "arrowup") moveAuditionSample(-1);
   else if (key === "arrowdown") moveAuditionSample(1);
-  else if (key === "enter") selectFocusedCandidate();
+  else if (key === "enter") openFinalizeDialog();
   else if (key === "a" || key === "b") auditionPin(key.toUpperCase(), event.shiftKey);
 });
 

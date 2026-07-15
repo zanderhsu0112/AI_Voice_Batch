@@ -405,9 +405,10 @@ def create_app(
         return JSONResponse(result)
 
     @app.post('/api/selection/apply')
-    def api_selection_apply() -> JSONResponse:
-        '''先確保選音表，再驗證全部候選；全數通過才原子更新 profiles。'''
+    def api_selection_apply(payload: dict[str, Any] | None = None) -> JSONResponse:
+        '''先確保選音表，再驗證候選；可用 character_id 只套用單一角色（一步定音）。'''
         target_store = store or csv_store
+        character_id = str((payload or {}).get('character_id') or '').strip()
         ensure_result = run_pipeline.ensure_voice_selection(
             target_store.path('voice_design'),
             target_store.path('voice_selection'),
@@ -431,7 +432,9 @@ def create_app(
             write=False,
             ensure=False,
             announce=False,
+            character_ids={character_id} if character_id else None,
         )
+        result['character_id'] = character_id
         if result['ok'] and result['applied']:
             try:
                 result['profile_rows'] = target_store.write('voice_profiles', result['profile_rows'])

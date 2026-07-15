@@ -41,7 +41,12 @@ def test_csv_editor_features_are_embedded() -> None:
         'canvas class="waveform"',
         'function drawAuditionWaveform',
         'new IntersectionObserver',
-        'function selectFocusedCandidate',
+        # U1.1 一步定音：Enter 由直接寫回改為開啟定音確認框。
+        'function openFinalizeDialog',
+        'function confirmFinalize',
+        'id="finalize-dialog"',
+        'data-finalize-path',
+        '"/api/selection/apply"',
         'method: "PUT"',
         '"/api/csv/voice_selection"',
         '"/api/selection/ensure"',

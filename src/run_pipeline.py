@@ -369,8 +369,13 @@ def apply_selection(
     write: bool = True,
     ensure: bool = True,
     announce: bool = False,
+    character_ids: set[str] | None = None,
 ) -> dict[str, Any]:
-    """驗證全部選檔後原子式套用；任一缺檔時不寫入 profile。"""
+    """驗證全部選檔後原子式套用；任一缺檔時不寫入 profile。
+
+    character_ids 提供時只套用指定角色（子集），其他角色的選音狀態完全不受影響；
+    留空（None）時維持既有全表行為，CLI 入口不受影響。
+    """
     design_path = design_csv or VOICE_DESIGN_CSV
     selection_path = selection_csv or VOICE_SELECTION_CSV
     profiles_path = profiles_csv or VOICE_PROFILES_CSV
@@ -394,6 +399,8 @@ def apply_selection(
         character_id = row.get("character_id", "").strip()
         selected_candidate_path = row.get("selected_candidate_path", "").strip()
         if not character_id:
+            continue
+        if character_ids is not None and character_id not in character_ids:
             continue
         if not selected_candidate_path:
             results.append(
