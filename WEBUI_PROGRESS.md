@@ -56,7 +56,7 @@
 | Task | 狀態 | 執行者 | 日期 | 備註 |
 |---|---|---|---|---|
 | U1.1 | ✅ 完成 | Claude Code | 2026-07-15 | 候選卡「設為正式音色」確認框（ref_text 預填、進階摺疊 profile_id/language）；Enter 改開確認框；`apply_selection` 支援 character_ids 子集、`/api/selection/apply` 接受可選 character_id；新增 2 項 pytest（子集只動目標角色、缺檔他角色不阻擋），全套 63 passed；CLI 全表行為回歸不變 |
-| U1.2 | ⬜ 待辦 | — | — | 下一步引導（訊號條可點、Toast 附前往下一步、流程位置指示） |
+| U1.2 | ✅ 完成 | Claude Code | 2026-07-15 | toast 支援動作按鈕；voice_design／production 完成 Toast 附「前往選音／前往成品試聽」、定音 Toast 附「去寫台詞」；訊號條每段可點且選音段直達該角色候選區；五個流程頁頂加 ①～④ 位置指示（可點跳轉）；JS 語法與靜態測試通過 |
 | U1.3 | ⬜ 待辦 | — | — | 預設值記憶與名詞減負（line_id 自動、settings last_defaults／expert_mode） |
 | U1.4 | ⬜ 待辦 | — | — | 就地錯誤與重試失敗（errors 篩選 API 補 line_id/voice_id） |
 | U1.5 | ⬜ 待辦 | — | — | 微交互準則落地（單一播放、復原 Toast、送出時驗證、主色唯一） |

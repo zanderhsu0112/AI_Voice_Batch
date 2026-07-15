@@ -236,6 +236,9 @@
     display: flex; flex-direction: column; gap: 8px; z-index: 100;
   }
   .toast {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     background: var(--panel);
     border: 1px solid var(--line);
     border-left: 3px solid var(--accent);
@@ -249,6 +252,23 @@
   .toast.ok { border-left-color: var(--ok); }
   .toast.warn { border-left-color: var(--warn); }
   .toast.err { border-left-color: var(--err); }
+  .toast > span { flex: 1; min-width: 0; }
+  .toast .toast-action {
+    flex: none; padding: 4px 10px; font-size: 12px;
+    color: var(--accent); border-color: rgba(240,166,60,.55); white-space: nowrap;
+  }
+
+  /* ===== 流程位置指示（U1.2）===== */
+  .flow-steps { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 14px; }
+  .flow-steps .step {
+    padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px;
+    color: var(--ink-dim); font-size: 11px; background: var(--bg);
+  }
+  .flow-steps .step:hover { border-color: var(--accent); color: var(--ink); }
+  .flow-steps .step.current {
+    color: var(--bg); background: var(--accent); border-color: var(--accent); font-weight: 700;
+  }
+  .flow-steps .arrow { color: var(--ink-dim); font-size: 10px; }
 
   /* ===== 全域任務面板 ===== */
   #job-backdrop {
@@ -645,6 +665,7 @@
     <section class="page" id="page-voice-design">
       <h2>音色設計</h2>
       <p class="sub">編輯 <span class="mono">data/voice_design.csv</span> 並啟動候選音色生成</p>
+      <div class="flow-steps" data-flow-step="0"></div>
       <div class="page-action-bar">
         <span class="warning-note">拖曳列可重排；sample 編號會跟著列序改變，既有 wav 不會重新命名。</span>
         <span class="spacer"></span>
@@ -655,6 +676,7 @@
     <section class="page" id="page-audition">
       <h2>試聽選音</h2>
       <p class="sub">試聽候選音色並寫入 <span class="mono">data/voice_selection.csv</span></p>
+      <div class="flow-steps" data-flow-step="1"></div>
       <div class="audition-toolbar">
         <span class="shortcut-hint"><span class="mono">Space / ← → / ↑ ↓ / Enter / A / B / ?</span> 可全鍵盤操作</span>
         <span class="spacer"></span>
@@ -707,12 +729,14 @@
     <section class="page" id="page-profiles">
       <h2>角色檔案</h2>
       <p class="sub">管理 <span class="mono">data/voice_profiles.csv</span></p>
+      <div class="flow-steps" data-flow-step="1"></div>
       <div class="warning-note">刪除列只會修改 CSV，不會刪除任何 reference wav 或其他音檔。</div>
       <div class="panel" style="margin-top:12px"><div id="profiles-editor"></div></div>
     </section>
     <section class="page" id="page-script">
       <h2>台詞生成</h2>
       <p class="sub">編輯 <span class="mono">data/script.csv</span> 並啟動正式台詞生成</p>
+      <div class="flow-steps" data-flow-step="2"></div>
       <div class="page-action-bar">
         <span class="dim">角色可自由輸入；沒有 voice profile 時會以黃色標記。</span>
         <span class="spacer"></span>
@@ -743,6 +767,7 @@
     <section class="page" id="page-production">
       <h2>成品試聽</h2>
       <p class="sub">瀏覽 <span class="mono">out/production/</span> 正式台詞成品</p>
+      <div class="flow-steps" data-flow-step="3"></div>
       <div class="production-filters">
         <label>角色<select id="production-character-filter"><option value="">全部角色</option></select></label>
         <label>關鍵字<input id="production-query-filter" placeholder="line_id、台詞、emotion、檔名"></label>
@@ -939,10 +964,25 @@
 /* ===== 小工具 ===== */
 const $ = (sel) => document.querySelector(sel);
 
-function toast(message, kind = "ok", ms = 4000) {
+function toast(message, kind = "ok", ms = 4000, action = null) {
   const el = document.createElement("div");
   el.className = `toast ${kind}`;
-  el.textContent = message;
+  const text = document.createElement("span");
+  text.textContent = message;
+  el.appendChild(text);
+  if (action) {
+    // 完成 Toast 一律可附「前往下一步」動作按鈕（§2.6）。
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "toast-action";
+    button.textContent = action.label;
+    button.addEventListener("click", () => {
+      el.remove();
+      action.run();
+    });
+    el.appendChild(button);
+    ms = Math.max(ms, 8000);
+  }
   $("#toasts").appendChild(el);
   setTimeout(() => el.remove(), ms);
 }
@@ -1046,7 +1086,13 @@ function acceptJobState(job) {
   jobSnapshot = {...job, progress: job.progress || {}, logs: job.logs || []};
   renderJobPanel();
   if (previousId === job.id && ACTIVE_JOB_STATES.has(previousState) && !ACTIVE_JOB_STATES.has(job.state)) {
-    if (job.state === "done") toast(`${JOB_LABELS[job.type] || job.type}已完成。`, "ok");
+    if (job.state === "done") {
+      const nextStep = {
+        voice_design: {label: "前往選音", run: () => { closeJobDrawer(); location.hash = "audition"; }},
+        production: {label: "前往成品試聽", run: () => { closeJobDrawer(); location.hash = "production"; }},
+      }[job.type] || null;
+      toast(`${JOB_LABELS[job.type] || job.type}已完成。`, "ok", 4000, nextStep);
+    }
     else if (job.state === "cancelled") toast("任務已取消。", "warn");
     else if (job.state === "failed") toast(`任務失敗：${job.error || "請查看日誌"}`, "err", 6500);
     refreshCheck();
@@ -1676,6 +1722,25 @@ function switchTab(tab, force = false) {
 
 window.addEventListener("hashchange", () => switchTab(location.hash.replace("#", "")));
 
+/* ===== 流程位置指示（U1.2）===== */
+const FLOW_STEPS = [
+  {tab: "voice-design", label: "① 設計音色"},
+  {tab: "audition", label: "② 試聽・定音"},
+  {tab: "script", label: "③ 寫台詞・生成"},
+  {tab: "production", label: "④ 成品試聽"},
+];
+
+document.querySelectorAll(".flow-steps[data-flow-step]").forEach(host => {
+  const currentStep = Number(host.dataset.flowStep);
+  host.innerHTML = FLOW_STEPS.map((step, index) =>
+    `<button type="button" class="step${index === currentStep ? " current" : ""}" data-goto="${step.tab}">${step.label}</button>`
+  ).join('<span class="arrow">›</span>');
+  host.addEventListener("click", event => {
+    const button = event.target.closest("[data-goto]");
+    if (button) location.hash = button.dataset.goto;
+  });
+});
+
 /* ===== 全站鍵盤快捷鍵 ===== */
 const TAB_SHORTCUTS = ["dashboard", "voice-design", "audition", "profiles", "script", "production", "logs", "tools"];
 
@@ -1749,11 +1814,11 @@ function renderCheck(report) {
   renderRecentErrors(report.recent_errors || []);
 }
 
-/* ===== 流程訊號條 ===== */
-function stageCell(lit, label, targetTab, warn = false) {
+/* ===== 流程訊號條（每段可點直達該角色，U1.2）===== */
+function stageCell(lit, label, targetTab, warn = false, characterId = "") {
   const cls = `stage${lit ? " on" : ""}${warn ? " warn" : ""}`;
   const segs = '<span class="seg"></span>'.repeat(6);
-  return `<button class="${cls}" data-goto="${targetTab}">
+  return `<button class="${cls}" data-goto="${targetTab}" data-character="${escapeAttr(characterId)}">
     <span class="meter">${segs}</span>
     <span class="label">${escapeHtml(label)}</span>
   </button>`;
@@ -1769,14 +1834,17 @@ function renderFlow(flow) {
     const applyWarn = c.profile && !c.profile_ref_exists;
     return `<div class="flow-row">
       <span class="name">${escapeHtml(c.character_id)}</span>
-      ${stageCell(c.candidates > 0, c.candidates > 0 ? `${c.candidates} 候選` : "未生成", "voice-design")}
-      ${stageCell(c.selected, c.selected ? "已選音" : "未選音", "audition")}
-      ${stageCell(c.profile, c.profile ? (applyWarn ? "ref 缺檔" : "已套用") : "未套用", applyWarn ? "profiles" : "audition", applyWarn)}
-      ${stageCell(c.production_takes > 0, c.production_takes > 0 ? `${c.production_takes} take` : "未生成", "script")}
+      ${stageCell(c.candidates > 0, c.candidates > 0 ? `${c.candidates} 候選` : "未生成", "voice-design", false, c.character_id)}
+      ${stageCell(c.selected, c.selected ? "已選音" : "待選音", "audition", false, c.character_id)}
+      ${stageCell(c.profile, c.profile ? (applyWarn ? "音檔缺檔" : "已定音") : "未定音", applyWarn ? "profiles" : "audition", applyWarn, c.character_id)}
+      ${stageCell(c.production_takes > 0, c.production_takes > 0 ? `${c.production_takes} take` : "未生成", "script", false, c.character_id)}
     </div>`;
   }).join("");
   host.querySelectorAll("[data-goto]").forEach(btn => {
-    btn.addEventListener("click", () => { location.hash = btn.dataset.goto; });
+    btn.addEventListener("click", () => {
+      if (btn.dataset.goto === "audition") gotoAuditionCharacter(btn.dataset.character || "");
+      else location.hash = btn.dataset.goto;
+    });
   });
 }
 
@@ -2352,7 +2420,7 @@ const auditionState = {
   groups: [], selectionRows: [], characterIndex: 0, sampleIndex: 0, candidateIndex: 0,
   pins: {A: null, B: null}, loaded: false, loading: false, saveTimer: null,
   revision: 0, saveQueue: Promise.resolve(), playingPath: "", audioPath: "",
-  pendingSeek: null,
+  pendingSeek: null, pendingCharacter: "",
 };
 const CANDIDATE_VIRTUAL_THRESHOLD = 200;
 const CANDIDATE_WINDOW_SIZE = 60;
@@ -2398,8 +2466,25 @@ async function fetchSelectionRows() {
   return Array.isArray(payload.rows) ? payload.rows : [];
 }
 
+function gotoAuditionCharacter(characterId) {
+  auditionState.pendingCharacter = characterId || "";
+  location.hash = "audition";
+  if (auditionState.loaded) focusPendingAuditionCharacter();
+}
+
+function focusPendingAuditionCharacter() {
+  if (!auditionState.pendingCharacter) return;
+  const index = auditionState.groups.findIndex(group => group.character_id === auditionState.pendingCharacter);
+  auditionState.pendingCharacter = "";
+  if (index >= 0) setAuditionCharacter(index);
+}
+
 async function loadAudition(force = false) {
-  if (auditionState.loading || (auditionState.loaded && !force)) return;
+  if (auditionState.loading) return;
+  if (auditionState.loaded && !force) {
+    focusPendingAuditionCharacter();
+    return;
+  }
   auditionState.loading = true;
   $("#btn-apply-selection").disabled = true;
   $("#audition-loading").hidden = false;
@@ -2417,6 +2502,11 @@ async function loadAudition(force = false) {
     auditionState.selectionRows = selectionRows;
     auditionState.characterIndex = Math.max(0, auditionState.groups.findIndex(group => group.character_id === previousCharacter));
     auditionState.loaded = true;
+    if (auditionState.pendingCharacter) {
+      const pendingIndex = auditionState.groups.findIndex(group => group.character_id === auditionState.pendingCharacter);
+      auditionState.pendingCharacter = "";
+      if (pendingIndex >= 0) auditionState.characterIndex = pendingIndex;
+    }
     positionOnSavedSelection();
     renderAudition();
     $("#btn-apply-selection").disabled = false;
@@ -2651,7 +2741,8 @@ async function confirmFinalize() {
     }
     $("#finalize-dialog").close();
     renderAudition();
-    toast(`已將候選定為「${finalizeState.characterId}」的正式音色。`, "ok");
+    toast(`已將候選定為「${finalizeState.characterId}」的正式音色。`, "ok", 4000,
+      {label: "去寫台詞", run: () => { location.hash = "script"; }});
     if (profilesEditor.columns.length && !profilesEditor.dirty) await profilesEditor.load();
     refreshCheck();
   } catch (error) {
