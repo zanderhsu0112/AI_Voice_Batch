@@ -10,6 +10,7 @@ from fastapi import FastAPI, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 
 import run_pipeline
+from pipeline_common import build_production_filename, safe_filename_part
 
 from webui.csv_store import CsvStore, CsvValidationError, csv_store
 from webui.jobs import JobConflictError, JobManager, UnknownJobTypeError, job_manager
@@ -90,6 +91,62 @@ def profile_path_metadata(root_dir: Path, rows: list[dict[str, str]]) -> list[di
             }
         )
     return metadata
+
+
+def build_production_plan(
+    root_dir: Path,
+    script_rows: list[dict[str, str]],
+    profile_rows: list[dict[str, str]],
+) -> dict[str, Any]:
+    '''使用正式生成相同檔名規則，預估總 take、既存略過與缺 profile。'''
+    root = Path(root_dir).resolve()
+    profile_characters = {
+        str(row.get('character_id') or '').strip()
+        for row in profile_rows
+        if str(row.get('character_id') or '').strip()
+    }
+    total = 0
+    skipped_exists = 0
+    missing_profiles: list[str] = []
+    missing_profile_takes = 0
+    items: list[dict[str, Any]] = []
+    for row in script_rows:
+        character_id = str(row.get('character_id') or '').strip()
+        take_count = int(str(row.get('take_count') or '0'))
+        missing_profile = character_id not in profile_characters
+        if missing_profile and character_id not in missing_profiles:
+            missing_profiles.append(character_id)
+        for take_number in range(1, take_count + 1):
+            output_path = (
+                root
+                / 'out'
+                / 'production'
+                / safe_filename_part(character_id)
+                / build_production_filename(row, take_number)
+            )
+            exists = output_path.is_file()
+            total += 1
+            skipped_exists += int(exists)
+            missing_profile_takes += int(missing_profile)
+            items.append(
+                {
+                    'line_id': str(row.get('line_id') or ''),
+                    'character_id': character_id,
+                    'take_number': take_number,
+                    'output_path': output_path.relative_to(root).as_posix(),
+                    'exists': exists,
+                    'missing_profile': missing_profile,
+                }
+            )
+    return {
+        'total': total,
+        'skipped_exists': skipped_exists,
+        'pending': total - skipped_exists,
+        'missing_profile_count': len(missing_profiles),
+        'missing_profile_takes': missing_profile_takes,
+        'missing_profiles': missing_profiles,
+        'items': items,
+    }
 
 
 def character_flow_status() -> list[dict[str, Any]]:
@@ -304,6 +361,22 @@ def create_app(
                 )
             result['written'] = True
         return JSONResponse(result)
+
+    @app.get('/api/production/plan')
+    def api_production_plan() -> JSONResponse:
+        '''回傳台詞正式生成前的 take、略過與缺 profile 預估。'''
+        target_store = store or csv_store
+        try:
+            script_rows = target_store.read('script')
+            profile_rows = target_store.read('voice_profiles')
+        except FileNotFoundError as error:
+            return JSONResponse(status_code=404, content={'message': str(error)})
+        except CsvValidationError as error:
+            return JSONResponse(
+                status_code=422,
+                content={'errors': [issue.as_dict() for issue in error.issues]},
+            )
+        return JSONResponse(build_production_plan(target_store.root_dir, script_rows, profile_rows))
 
     @app.post('/api/jobs')
     async def api_start_job(payload: dict[str, Any]) -> JSONResponse:

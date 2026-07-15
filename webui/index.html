@@ -646,12 +646,13 @@
       </div>
       <div class="panel"><div id="script-editor"></div></div>
       <div class="panel">
-        <h3>生成前預估</h3>
+        <h3>生成前預估 <button type="button" id="btn-refresh-production-plan" style="float:right">重新預估</button></h3>
         <div class="plan-placeholder">
-          <div class="plan-stat"><b>—</b><span>總 take（Phase 3 接上）</span></div>
-          <div class="plan-stat"><b>—</b><span>已存在將略過</span></div>
-          <div class="plan-stat"><b>—</b><span>缺少 profile 角色</span></div>
+          <div class="plan-stat"><b id="plan-total">—</b><span>總 take</span></div>
+          <div class="plan-stat"><b id="plan-skipped">—</b><span>已存在將略過</span></div>
+          <div class="plan-stat"><b id="plan-missing">—</b><span>缺少 profile 角色</span></div>
         </div>
+        <div class="dim" id="production-plan-detail" style="margin-top:8px">載入預估中…</div>
       </div>
       <datalist id="profile-character-options"></datalist>
     </section>
@@ -837,6 +838,7 @@ function acceptJobState(job) {
     else if (job.state === "failed") toast(`任務失敗：${job.error || "請查看日誌"}`, "err", 6500);
     refreshCheck();
     if (job.type === "voice_design") auditionState.loaded = false;
+    if (job.type === "production") loadProductionPlan();
   }
 }
 
@@ -1344,6 +1346,7 @@ function switchTab(tab, force = false) {
   const nextEditor = CSV_EDITORS.get(tab);
   if (nextEditor && !nextEditor.columns.length) nextEditor.load();
   if (tab === "audition") loadAudition();
+  if (tab === "script" && scriptEditor.columns.length) loadProductionPlan();
   return true;
 }
 
@@ -1636,6 +1639,32 @@ function updateScriptDerived(editor) {
   renderEmotionChips(editor);
 }
 
+let productionPlanLoading = false;
+async function loadProductionPlan() {
+  if (productionPlanLoading) return null;
+  productionPlanLoading = true;
+  $("#production-plan-detail").textContent = "載入預估中…";
+  try {
+    const response = await fetch("/api/production/plan");
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || payload.errors?.[0]?.message || `HTTP ${response.status}`);
+    $("#plan-total").textContent = payload.total;
+    $("#plan-skipped").textContent = payload.skipped_exists;
+    $("#plan-missing").textContent = payload.missing_profile_count;
+    const missing = payload.missing_profiles || [];
+    $("#production-plan-detail").textContent = missing.length
+      ? `待處理 ${payload.pending} take；缺少 profile：${missing.join("、")}`
+      : `待處理 ${payload.pending} take；所有角色都有 profile。`;
+    return payload;
+  } catch (error) {
+    $("#production-plan-detail").textContent = `預估失敗：${error.message}`;
+    toast(`載入生成預估失敗：${error.message}`, "err");
+    return null;
+  } finally {
+    productionPlanLoading = false;
+  }
+}
+
 const scriptEditor = new CsvEditor({
   name: "script",
   tab: "script",
@@ -1655,6 +1684,7 @@ const scriptEditor = new CsvEditor({
   afterLoad: async editor => {
     await loadProfileCharacters();
     updateScriptDerived(editor);
+    await loadProductionPlan();
   },
   computedColumns: [
     {key: "profile", label: "profile 狀態", render: renderScriptProfileBadge},
@@ -1712,7 +1742,16 @@ $("#btn-production-generate").addEventListener("click", async () => {
     scriptEditor.focusIssue(issues[0]);
     return;
   }
+  const plan = await loadProductionPlan();
+  if (!plan) return;
   await startWebJob("production");
+});
+
+$("#btn-refresh-production-plan").addEventListener("click", async () => {
+  if (scriptEditor.dirty) {
+    toast("目前有未儲存台詞；預估以磁碟上已儲存內容為準。", "warn");
+  }
+  await loadProductionPlan();
 });
 
 /* ===== 試聽選音分頁 ===== */

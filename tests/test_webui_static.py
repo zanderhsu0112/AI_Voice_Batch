@@ -31,7 +31,6 @@ def test_csv_editor_features_are_embedded() -> None:
         'btn-fill-line-ids',
         'profile-character-options',
         '生成前預估',
-        'Phase 3 接上',
         'const profilesEditor = new CsvEditor',
         'data-profile-check',
         '找不到 reference wav',
@@ -81,6 +80,13 @@ def test_csv_editor_features_are_embedded() -> None:
         'startWebJob("production")',
         'startWebJob("review")',
         '會先中斷 ComfyUI，再停止子行程',
+        'id="plan-total"',
+        'id="plan-skipped"',
+        'id="plan-missing"',
+        'id="production-plan-detail"',
+        'function loadProductionPlan',
+        '"/api/production/plan"',
+        '預估以磁碟上已儲存內容為準',
     )
     for marker in expected_markers:
         assert marker in html

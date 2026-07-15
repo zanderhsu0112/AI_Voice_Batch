@@ -39,6 +39,9 @@
 
 | T3.3 | ✅ 自動驗收完成 | Codex | 2026-07-15 | 全域任務抽屜、LED 進度、三項統計、2000 行日誌、暫停自動捲動、WS 重連/REST 對齊、取消確認；voice-design/production/review 已接上，全套 50 passed；小量真實生成待人工協作 |
 
+| T3.4 | ✅ 自動驗收完成 | Codex | 2026-07-15 | `/api/production/plan` 與台詞預估 UI；同 pipeline_common 檔名規則，隔離 manifest skipped 一致；現況 9 total / 9 skipped / 0 pending / 無缺 profile，全套 52 passed |
+| Phase 3 | ⏳ 待人工協作驗收 | Codex / 使用者 | 2026-07-15 | T3.1～T3.4 自動驗收完成；等待任務面板瀏覽器操作、取消與經同意的小量真實生成驗收 |
+
 ## 已知偏差
 | 編號 | 位置 | 描述 | 分級 | 處置 |
 |---|---|---|---|---|
