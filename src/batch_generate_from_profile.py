@@ -1,0 +1,410 @@
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import json
+import re
+import shutil
+import traceback
+import wave
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from comfy_client import (
+    DEFAULT_SERVER,
+    ComfyUIError,
+    download_output_file,
+    extract_output_files,
+    replace_workflow_fields,
+    run_workflow,
+)
+
+
+# 專案根目錄與第二階段 Reference Voice 正式生成相關路徑。
+ROOT_DIR = Path(__file__).resolve().parents[1]
+SCRIPT_CSV = ROOT_DIR / "data" / "script.csv"
+VOICE_PROFILES_CSV = ROOT_DIR / "data" / "voice_profiles.csv"
+WORKFLOW_JSON = ROOT_DIR / "workflows" / "qwen_tts_reference_voice_api.json"
+OUT_DIR = ROOT_DIR / "out" / "production"
+LOG_DIR = ROOT_DIR / "logs"
+MANIFEST_CSV = LOG_DIR / "production_manifest.csv"
+ERRORS_CSV = LOG_DIR / "errors.csv"
+COMFY_INPUT_DIR = Path.home() / "Documents" / "ComfyUI" / "input"
+DEFAULT_MAX_NEW_TOKENS = 64
+DEFAULT_MAX_DURATION_SECONDS = 30.0
+
+
+def safe_filename_part(value: str) -> str:
+    """把 CSV 欄位清理成可安全使用的 Windows 檔名片段。"""
+    cleaned = re.sub(r'[<>:"/\\|?*\s]+', "_", str(value).strip())
+    return cleaned.strip("._") or "unknown"
+
+
+def load_script() -> list[dict[str, Any]]:
+    """讀取 script.csv，並確認正式台詞需要的欄位都存在。"""
+    with SCRIPT_CSV.open("r", encoding="utf-8-sig", newline="") as file:
+        reader = csv.DictReader(file)
+        fieldnames = set(reader.fieldnames or [])
+        script = [{key: value or "" for key, value in row.items()} for row in reader]
+
+    required_columns = {"line_id", "character_id", "text", "emotion", "take_count"}
+    missing_columns = required_columns - fieldnames
+    if missing_columns:
+        raise ValueError(f"script.csv 缺少欄位：{', '.join(sorted(missing_columns))}")
+
+    for line in script:
+        take_count = int(line["take_count"])
+        if take_count < 1:
+            raise ValueError("script.csv 的 take_count 必須大於 0")
+        line["take_count"] = take_count
+    return script
+
+
+def load_profiles() -> list[dict[str, Any]]:
+    """讀取 voice_profiles.csv，並確認 reference voice 需要的欄位都存在。"""
+    with VOICE_PROFILES_CSV.open("r", encoding="utf-8-sig", newline="") as file:
+        reader = csv.DictReader(file)
+        fieldnames = set(reader.fieldnames or [])
+        profiles = [{key: value or "" for key, value in row.items()} for row in reader]
+
+    required_columns = {"character_id", "profile_id", "ref_audio_path", "ref_text", "language"}
+    missing_columns = required_columns - fieldnames
+    if missing_columns:
+        raise ValueError(f"voice_profiles.csv 缺少欄位：{', '.join(sorted(missing_columns))}")
+
+    for profile in profiles:
+        profile["character_id"] = str(profile["character_id"]).strip()
+    return profiles
+
+
+def load_workflow() -> dict[str, Any]:
+    """讀取 ComfyUI 匯出的 Reference Voice API workflow JSON。"""
+    if not WORKFLOW_JSON.exists():
+        raise FileNotFoundError(f"找不到 workflow：{WORKFLOW_JSON}")
+
+    with WORKFLOW_JSON.open("r", encoding="utf-8") as file:
+        workflow = json.load(file)
+
+    if not isinstance(workflow, dict):
+        raise ValueError(f"workflow 必須是 JSON object：{WORKFLOW_JSON}")
+    return workflow
+
+
+def find_profile(profiles: list[dict[str, Any]], character_id: str) -> dict[str, Any]:
+    """依 character_id 找出第一筆可用的 voice profile。"""
+    for profile in profiles:
+        if profile["character_id"] == character_id:
+            return profile
+    raise KeyError(f"找不到 character_id 對應的 voice profile：{character_id}")
+
+
+def resolve_ref_audio_path(ref_audio_path: str) -> Path:
+    """把 voice_profiles.csv 的 ref_audio_path 轉成可傳給 ComfyUI 的絕對路徑。"""
+    ref_audio_path = str(ref_audio_path).strip()
+    if not ref_audio_path:
+        raise ValueError("ref_audio_path 不可為空")
+
+    path = Path(ref_audio_path)
+    resolved = path if path.is_absolute() else ROOT_DIR / path
+    if not resolved.exists():
+        raise FileNotFoundError(f"找不到 reference audio：{resolved}")
+    return resolved
+
+
+def copy_ref_audio_to_comfy_input(profile: dict[str, Any]) -> str:
+    """把 reference wav 複製到 ComfyUI input，並回傳 LoadAudio 需要的檔名。"""
+    source_path = resolve_ref_audio_path(str(profile["ref_audio_path"]))
+    profile_id = safe_filename_part(str(profile["profile_id"]))
+    digest = hashlib.sha256(str(source_path).encode("utf-8")).hexdigest()[:10]
+    target_name = f"{profile_id}_{digest}{source_path.suffix.lower() or '.wav'}"
+    target_path = COMFY_INPUT_DIR / target_name
+
+    COMFY_INPUT_DIR.mkdir(parents=True, exist_ok=True)
+    if target_path.exists():
+        if target_path.stat().st_size != source_path.stat().st_size:
+            raise FileExistsError(f"ComfyUI input 已有同名但大小不同的 reference audio：{target_path}")
+        return target_name
+
+    shutil.copy2(source_path, target_path)
+    return target_name
+
+
+def build_filename(line: dict[str, Any], take_number: int) -> str:
+    """建立正式台詞 take 的固定檔名。"""
+    line_id = safe_filename_part(line["line_id"])
+    character_id = safe_filename_part(line["character_id"])
+    emotion = safe_filename_part(line["emotion"])
+    return f"{line_id}_{character_id}_{emotion}_take{take_number:02d}.wav"
+
+
+def build_output_path(line: dict[str, Any], take_number: int) -> Path:
+    """建立正式台詞 take 在 out/production 底下的輸出路徑。"""
+    character_id = safe_filename_part(line["character_id"])
+    return OUT_DIR / character_id / build_filename(line, take_number)
+
+
+def append_csv_row(path: Path, fieldnames: list[str], row: dict[str, Any]) -> None:
+    """用 utf-8-sig 追加一列 CSV；新檔案會先寫入表頭。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    should_write_header = not path.exists()
+
+    with path.open("a", encoding="utf-8-sig", newline="") as file:
+        writer = csv.DictWriter(file, fieldnames=fieldnames)
+        if should_write_header:
+            writer.writeheader()
+        writer.writerow({fieldname: row.get(fieldname, "") for fieldname in fieldnames})
+
+
+def write_manifest(
+    line: dict[str, Any],
+    profile: dict[str, Any],
+    take_number: int | str,
+    output_path: Path | str,
+    source_output: str,
+    status: str,
+) -> None:
+    """把正式台詞成功或略過結果寫入 production_manifest.csv。"""
+    append_csv_row(
+        MANIFEST_CSV,
+        [
+            "created_at",
+            "line_id",
+            "character_id",
+            "profile_id",
+            "emotion",
+            "take",
+            "text",
+            "ref_audio_path",
+            "ref_text",
+            "language",
+            "output_path",
+            "source_output",
+            "status",
+        ],
+        {
+            "created_at": datetime.now().isoformat(timespec="seconds"),
+            "line_id": line.get("line_id", ""),
+            "character_id": line.get("character_id", ""),
+            "profile_id": profile.get("profile_id", ""),
+            "emotion": line.get("emotion", ""),
+            "take": f"{take_number:02d}" if isinstance(take_number, int) else take_number,
+            "text": line.get("text", ""),
+            "ref_audio_path": profile.get("ref_audio_path", ""),
+            "ref_text": profile.get("ref_text", ""),
+            "language": profile.get("language", ""),
+            "output_path": str(output_path),
+            "source_output": source_output,
+            "status": status,
+        },
+    )
+
+
+def write_error(
+    line: dict[str, Any],
+    profile: dict[str, Any],
+    take_number: int | str,
+    output_path: Path | str,
+    error: Exception,
+) -> None:
+    """把正式台詞生成失敗資訊寫入共用 errors.csv。"""
+    append_csv_row(
+        ERRORS_CSV,
+        [
+            "created_at",
+            "stage",
+            "line_id",
+            "character_id",
+            "profile_id",
+            "emotion",
+            "take",
+            "output_path",
+            "error",
+            "traceback",
+        ],
+        {
+            "created_at": datetime.now().isoformat(timespec="seconds"),
+            "stage": "production",
+            "line_id": line.get("line_id", ""),
+            "character_id": line.get("character_id", ""),
+            "profile_id": profile.get("profile_id", ""),
+            "emotion": line.get("emotion", ""),
+            "take": f"{take_number:02d}" if isinstance(take_number, int) else take_number,
+            "output_path": str(output_path),
+            "error": str(error),
+            "traceback": traceback.format_exc(),
+        },
+    )
+
+
+def save_comfy_audio_as_wav(server: str, output_files: list[dict[str, str]], output_path: Path) -> str:
+    """下載 ComfyUI 第一個 audio 輸出，必要時轉成 wav 存到指定路徑。"""
+    audio_files = [item for item in output_files if item.get("kind") == "audio"]
+    if not audio_files:
+        raise ComfyUIError("ComfyUI history 沒有 audio 輸出")
+
+    if output_path.exists():
+        raise FileExistsError(f"目標 wav 已存在，停止覆蓋：{output_path}")
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    source = audio_files[0]
+    source_name = source["filename"]
+    source_suffix = Path(source_name).suffix or ".audio"
+    temp_path = output_path.with_name(f"{output_path.stem}.__comfy_tmp{source_suffix}")
+    temp_path.write_bytes(download_output_file(server, source))
+
+    try:
+        if temp_path.suffix.lower() == ".wav":
+            with wave.open(str(temp_path), "rb") as wav_file:
+                duration = wav_file.getnframes() / wav_file.getframerate()
+            if duration > DEFAULT_MAX_DURATION_SECONDS:
+                raise ComfyUIError(f"音訊過長，疑似生成雜音：{duration:.2f}s > {DEFAULT_MAX_DURATION_SECONDS:.2f}s")
+
+            if output_path.exists():
+                raise FileExistsError(f"目標 wav 已存在，停止覆蓋：{output_path}")
+            temp_path.replace(output_path)
+        else:
+            try:
+                import soundfile as sf
+            except ModuleNotFoundError as error:
+                raise ComfyUIError("需要安裝 soundfile 才能把 ComfyUI 非 wav 輸出轉成 wav") from error
+
+            audio_data, sample_rate = sf.read(str(temp_path), always_2d=False)
+            duration = len(audio_data) / sample_rate if sample_rate else 0
+            if duration > DEFAULT_MAX_DURATION_SECONDS:
+                raise ComfyUIError(f"音訊過長，疑似生成雜音：{duration:.2f}s > {DEFAULT_MAX_DURATION_SECONDS:.2f}s")
+
+            if output_path.exists():
+                raise FileExistsError(f"目標 wav 已存在，停止覆蓋：{output_path}")
+            sf.write(str(output_path), audio_data, sample_rate)
+            temp_path.unlink(missing_ok=True)
+    except Exception:
+        temp_path.unlink(missing_ok=True)
+        raise
+
+    subfolder = source.get("subfolder", "")
+    return f"{subfolder}/{source_name}" if subfolder else source_name
+
+
+def build_reference_inputs(profile: dict[str, Any]) -> dict[str, str]:
+    """組出常見 Reference Voice workflow 可能使用的文字欄位名稱。"""
+    ref_text = str(profile["ref_text"]).strip()
+    language = str(profile["language"]).strip()
+
+    return {
+        "ref_text": ref_text,
+        "reference_text": ref_text,
+        "prompt_text": ref_text,
+        "language": language,
+        "target_language": language,
+    }
+
+
+def replace_load_audio_filename(workflow: dict[str, Any], audio_filename: str) -> None:
+    """只替換 LoadAudio 節點的 audio 檔名，避免破壞 ref_audio 節點連線。"""
+    for node in workflow.values():
+        if not isinstance(node, dict) or node.get("class_type") != "LoadAudio":
+            continue
+        inputs = node.get("inputs")
+        if isinstance(inputs, dict) and "audio" in inputs:
+            inputs["audio"] = audio_filename
+            inputs["audioUI"] = ""
+
+
+def build_take_seed(line: dict[str, Any], profile: dict[str, Any], take_number: int) -> int:
+    """依台詞、profile 與 take 編號產生穩定但不同的 seed。"""
+    seed_key = "|".join(
+        [
+            str(line.get("line_id", "")).strip(),
+            str(line.get("character_id", "")).strip(),
+            str(profile.get("profile_id", "")).strip(),
+            str(take_number),
+        ]
+    )
+    return int(hashlib.sha256(seed_key.encode("utf-8")).hexdigest()[:15], 16)
+
+
+def generate_take(
+    server: str,
+    workflow_template: dict[str, Any],
+    line: dict[str, Any],
+    profile: dict[str, Any],
+    take_number: int,
+) -> None:
+    """依單句台詞與角色 profile 產生一個正式 take。"""
+    output_path = build_output_path(line, take_number)
+    if output_path.exists():
+        print(f"略過已存在音檔：{output_path}")
+        write_manifest(line, profile, take_number, output_path, "", "skipped_exists")
+        return
+
+    workflow = replace_workflow_fields(
+        workflow_template,
+        text=str(line["text"]).strip(),
+        filename_prefix=output_path.stem,
+        extra_inputs={
+            **build_reference_inputs(profile),
+            "target_text": str(line["text"]).strip(),
+            "instruct": str(line.get("emotion", "")).strip(),
+            "seed": build_take_seed(line, profile, take_number),
+            "max_new_tokens": DEFAULT_MAX_NEW_TOKENS,
+        },
+    )
+    replace_load_audio_filename(workflow, copy_ref_audio_to_comfy_input(profile))
+
+    prompt_id, history = run_workflow(server, workflow)
+    source_output = save_comfy_audio_as_wav(server, extract_output_files(history), output_path)
+    print(f"完成正式 take：{output_path}")
+    write_manifest(line, profile, take_number, output_path, source_output or prompt_id, "generated_comfy")
+
+
+def generate_line(server: str, workflow_template: dict[str, Any], profiles: list[dict[str, Any]], line: dict[str, Any]) -> None:
+    """依 script.csv 的一列台詞，使用角色 profile 產生多個 take。"""
+    character_id = str(line["character_id"]).strip()
+    profile: dict[str, Any] = {}
+    try:
+        profile = find_profile(profiles, character_id)
+    except Exception as error:
+        output_path = OUT_DIR / safe_filename_part(character_id)
+        print(f"失敗：{line.get('line_id', '')} 找不到 voice profile，已寫入 logs/errors.csv")
+        write_error(line, profile, "", output_path, error)
+        return
+
+    for take_number in range(1, int(line["take_count"]) + 1):
+        output_path = build_output_path(line, take_number)
+        try:
+            generate_take(server, workflow_template, line, profile, take_number)
+        except Exception as error:
+            print(f"失敗：{line.get('line_id', '')} take{take_number:02d}，已寫入 logs/errors.csv")
+            write_error(line, profile, take_number, output_path, error)
+
+
+def parse_args() -> argparse.Namespace:
+    """解析命令列參數。"""
+    parser = argparse.ArgumentParser(description="第二階段：Qwen3-TTS Reference Voice 正式台詞批次生成")
+    parser.add_argument("--server", default=DEFAULT_SERVER, help="ComfyUI server，預設 127.0.0.1:8188")
+    return parser.parse_args()
+
+
+def main() -> None:
+    """批次讀取 script.csv 與 voice_profiles.csv，並透過 ComfyUI 產生正式台詞。"""
+    args = parse_args()
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+
+    try:
+        workflow_template = load_workflow()
+        script = load_script()
+        profiles = load_profiles()
+    except Exception as error:
+        print("初始化失敗，已寫入 logs/errors.csv")
+        write_error({}, {}, "", "", error)
+        return
+
+    for line in script:
+        generate_line(args.server, workflow_template, profiles, line)
+
+
+if __name__ == "__main__":
+    main()

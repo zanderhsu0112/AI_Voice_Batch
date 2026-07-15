@@ -1,0 +1,1742 @@
+﻿created_at,stage,line_id,character_id,profile_id,emotion,take,output_path,error,traceback
+2026-06-15T12:39:19,production,,,,,,,找不到 workflow：D:\AI_Voice_Batch\workflows\qwen_tts_reference_voice_api.json,"Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 340, in main
+    workflow_template = load_workflow()
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 79, in load_workflow
+    raise FileNotFoundError(f""找不到 workflow：{WORKFLOW_JSON}"")
+FileNotFoundError: 找不到 workflow：D:\AI_Voice_Batch\workflows\qwen_tts_reference_voice_api.json
+"
+2026-06-15T12:46:09,production,S01_001,AKI,AKI_PROFILE_001,serious,01,D:\AI_Voice_Batch\out\production\AKI\S01_001_AKI_serious_take01.wav,"ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base.
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 320, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 299, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 108, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base.
+
+"
+2026-06-15T12:46:09,production,S01_001,AKI,AKI_PROFILE_001,serious,02,D:\AI_Voice_Batch\out\production\AKI\S01_001_AKI_serious_take02.wav,"ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base.
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 320, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 299, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 108, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base.
+
+"
+2026-06-15T12:46:09,production,S01_001,AKI,AKI_PROFILE_001,serious,03,D:\AI_Voice_Batch\out\production\AKI\S01_001_AKI_serious_take03.wav,"ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base.
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 320, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 299, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 108, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base.
+
+"
+2026-06-15T12:46:09,production,S01_002,LUNA,LUNA_PROFILE_001,nervous,01,D:\AI_Voice_Batch\out\production\LUNA\S01_002_LUNA_nervous_take01.wav,"ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base.
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 320, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 299, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 108, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base.
+
+"
+2026-06-15T12:46:10,production,S01_002,LUNA,LUNA_PROFILE_001,nervous,02,D:\AI_Voice_Batch\out\production\LUNA\S01_002_LUNA_nervous_take02.wav,"ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base.
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 320, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 299, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 108, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base.
+
+"
+2026-06-15T12:46:10,production,S01_002,LUNA,LUNA_PROFILE_001,nervous,03,D:\AI_Voice_Batch\out\production\LUNA\S01_002_LUNA_nervous_take03.wav,"ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base.
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 320, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 299, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 108, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base.
+
+"
+2026-06-15T12:46:10,production,S01_003,BOSS,BOSS_PROFILE_001,dark,01,D:\AI_Voice_Batch\out\production\BOSS\S01_003_BOSS_dark_take01.wav,"ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base.
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 320, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 299, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 108, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base.
+
+"
+2026-06-15T12:46:10,production,S01_003,BOSS,BOSS_PROFILE_001,dark,02,D:\AI_Voice_Batch\out\production\BOSS\S01_003_BOSS_dark_take02.wav,"ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base.
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 320, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 299, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 108, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base.
+
+"
+2026-06-15T12:46:11,production,S01_003,BOSS,BOSS_PROFILE_001,dark,03,D:\AI_Voice_Batch\out\production\BOSS\S01_003_BOSS_dark_take03.wav,"ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base.
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 320, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 299, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 108, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base.
+
+"
+2026-06-15T12:48:20,production,S01_001,AKI,AKI_PROFILE_001,serious,01,D:\AI_Voice_Batch\out\production\AKI\S01_001_AKI_serious_take01.wav,Connection timed out,"Traceback (most recent call last):
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_socket.py"", line 127, in recv
+    bytes_ = _recv()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_socket.py"", line 99, in _recv
+    return sock.recv(bufsize)
+TimeoutError: timed out
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 325, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 304, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 93, in wait_for_prompt_on_websocket
+    raw_message = ws.recv()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 395, in recv
+    opcode, data = self.recv_data()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 423, in recv_data
+    opcode, frame = self.recv_data_frame(control_frame)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 444, in recv_data_frame
+    frame = self.recv_frame()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 485, in recv_frame
+    return self.frame_buffer.recv_frame()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_abnf.py"", line 375, in recv_frame
+    self.recv_header()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_abnf.py"", line 329, in recv_header
+    header = self.recv_strict(2)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_abnf.py"", line 418, in recv_strict
+    bytes_ = self.recv(min(16384, shortage))
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 581, in _recv
+    return recv(self.sock, bufsize)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_socket.py"", line 129, in recv
+    raise WebSocketTimeoutException(""Connection timed out"")
+websocket._exceptions.WebSocketTimeoutException: Connection timed out
+"
+2026-06-15T12:48:50,production,S01_001,AKI,AKI_PROFILE_001,serious,02,D:\AI_Voice_Batch\out\production\AKI\S01_001_AKI_serious_take02.wav,Connection timed out,"Traceback (most recent call last):
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_socket.py"", line 127, in recv
+    bytes_ = _recv()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_socket.py"", line 99, in _recv
+    return sock.recv(bufsize)
+TimeoutError: timed out
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 325, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 304, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 93, in wait_for_prompt_on_websocket
+    raw_message = ws.recv()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 395, in recv
+    opcode, data = self.recv_data()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 423, in recv_data
+    opcode, frame = self.recv_data_frame(control_frame)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 444, in recv_data_frame
+    frame = self.recv_frame()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 485, in recv_frame
+    return self.frame_buffer.recv_frame()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_abnf.py"", line 375, in recv_frame
+    self.recv_header()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_abnf.py"", line 329, in recv_header
+    header = self.recv_strict(2)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_abnf.py"", line 418, in recv_strict
+    bytes_ = self.recv(min(16384, shortage))
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 581, in _recv
+    return recv(self.sock, bufsize)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_socket.py"", line 129, in recv
+    raise WebSocketTimeoutException(""Connection timed out"")
+websocket._exceptions.WebSocketTimeoutException: Connection timed out
+"
+2026-06-15T12:49:20,production,S01_001,AKI,AKI_PROFILE_001,serious,03,D:\AI_Voice_Batch\out\production\AKI\S01_001_AKI_serious_take03.wav,Connection timed out,"Traceback (most recent call last):
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_socket.py"", line 127, in recv
+    bytes_ = _recv()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_socket.py"", line 99, in _recv
+    return sock.recv(bufsize)
+TimeoutError: timed out
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 325, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 304, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 93, in wait_for_prompt_on_websocket
+    raw_message = ws.recv()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 395, in recv
+    opcode, data = self.recv_data()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 423, in recv_data
+    opcode, frame = self.recv_data_frame(control_frame)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 444, in recv_data_frame
+    frame = self.recv_frame()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 485, in recv_frame
+    return self.frame_buffer.recv_frame()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_abnf.py"", line 375, in recv_frame
+    self.recv_header()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_abnf.py"", line 329, in recv_header
+    header = self.recv_strict(2)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_abnf.py"", line 418, in recv_strict
+    bytes_ = self.recv(min(16384, shortage))
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 581, in _recv
+    return recv(self.sock, bufsize)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_socket.py"", line 129, in recv
+    raise WebSocketTimeoutException(""Connection timed out"")
+websocket._exceptions.WebSocketTimeoutException: Connection timed out
+"
+2026-06-15T12:49:50,production,S01_002,LUNA,LUNA_PROFILE_001,nervous,01,D:\AI_Voice_Batch\out\production\LUNA\S01_002_LUNA_nervous_take01.wav,Connection timed out,"Traceback (most recent call last):
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_socket.py"", line 127, in recv
+    bytes_ = _recv()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_socket.py"", line 99, in _recv
+    return sock.recv(bufsize)
+TimeoutError: timed out
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 325, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 304, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 93, in wait_for_prompt_on_websocket
+    raw_message = ws.recv()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 395, in recv
+    opcode, data = self.recv_data()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 423, in recv_data
+    opcode, frame = self.recv_data_frame(control_frame)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 444, in recv_data_frame
+    frame = self.recv_frame()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 485, in recv_frame
+    return self.frame_buffer.recv_frame()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_abnf.py"", line 375, in recv_frame
+    self.recv_header()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_abnf.py"", line 329, in recv_header
+    header = self.recv_strict(2)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_abnf.py"", line 418, in recv_strict
+    bytes_ = self.recv(min(16384, shortage))
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 581, in _recv
+    return recv(self.sock, bufsize)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_socket.py"", line 129, in recv
+    raise WebSocketTimeoutException(""Connection timed out"")
+websocket._exceptions.WebSocketTimeoutException: Connection timed out
+"
+2026-06-15T12:50:21,production,S01_002,LUNA,LUNA_PROFILE_001,nervous,02,D:\AI_Voice_Batch\out\production\LUNA\S01_002_LUNA_nervous_take02.wav,Connection timed out,"Traceback (most recent call last):
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_socket.py"", line 127, in recv
+    bytes_ = _recv()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_socket.py"", line 99, in _recv
+    return sock.recv(bufsize)
+TimeoutError: timed out
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 325, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 304, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 93, in wait_for_prompt_on_websocket
+    raw_message = ws.recv()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 395, in recv
+    opcode, data = self.recv_data()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 423, in recv_data
+    opcode, frame = self.recv_data_frame(control_frame)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 444, in recv_data_frame
+    frame = self.recv_frame()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 485, in recv_frame
+    return self.frame_buffer.recv_frame()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_abnf.py"", line 375, in recv_frame
+    self.recv_header()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_abnf.py"", line 329, in recv_header
+    header = self.recv_strict(2)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_abnf.py"", line 418, in recv_strict
+    bytes_ = self.recv(min(16384, shortage))
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 581, in _recv
+    return recv(self.sock, bufsize)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_socket.py"", line 129, in recv
+    raise WebSocketTimeoutException(""Connection timed out"")
+websocket._exceptions.WebSocketTimeoutException: Connection timed out
+"
+2026-06-15T12:50:51,production,S01_002,LUNA,LUNA_PROFILE_001,nervous,03,D:\AI_Voice_Batch\out\production\LUNA\S01_002_LUNA_nervous_take03.wav,Connection timed out,"Traceback (most recent call last):
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_socket.py"", line 127, in recv
+    bytes_ = _recv()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_socket.py"", line 99, in _recv
+    return sock.recv(bufsize)
+TimeoutError: timed out
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 325, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 304, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 93, in wait_for_prompt_on_websocket
+    raw_message = ws.recv()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 395, in recv
+    opcode, data = self.recv_data()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 423, in recv_data
+    opcode, frame = self.recv_data_frame(control_frame)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 444, in recv_data_frame
+    frame = self.recv_frame()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 485, in recv_frame
+    return self.frame_buffer.recv_frame()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_abnf.py"", line 375, in recv_frame
+    self.recv_header()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_abnf.py"", line 329, in recv_header
+    header = self.recv_strict(2)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_abnf.py"", line 418, in recv_strict
+    bytes_ = self.recv(min(16384, shortage))
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 581, in _recv
+    return recv(self.sock, bufsize)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_socket.py"", line 129, in recv
+    raise WebSocketTimeoutException(""Connection timed out"")
+websocket._exceptions.WebSocketTimeoutException: Connection timed out
+"
+2026-06-15T12:51:21,production,S01_003,BOSS,BOSS_PROFILE_001,dark,01,D:\AI_Voice_Batch\out\production\BOSS\S01_003_BOSS_dark_take01.wav,Connection timed out,"Traceback (most recent call last):
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_socket.py"", line 127, in recv
+    bytes_ = _recv()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_socket.py"", line 99, in _recv
+    return sock.recv(bufsize)
+TimeoutError: timed out
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 325, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 304, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 93, in wait_for_prompt_on_websocket
+    raw_message = ws.recv()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 395, in recv
+    opcode, data = self.recv_data()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 423, in recv_data
+    opcode, frame = self.recv_data_frame(control_frame)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 444, in recv_data_frame
+    frame = self.recv_frame()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 485, in recv_frame
+    return self.frame_buffer.recv_frame()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_abnf.py"", line 375, in recv_frame
+    self.recv_header()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_abnf.py"", line 329, in recv_header
+    header = self.recv_strict(2)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_abnf.py"", line 418, in recv_strict
+    bytes_ = self.recv(min(16384, shortage))
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 581, in _recv
+    return recv(self.sock, bufsize)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_socket.py"", line 129, in recv
+    raise WebSocketTimeoutException(""Connection timed out"")
+websocket._exceptions.WebSocketTimeoutException: Connection timed out
+"
+2026-06-15T12:51:51,production,S01_003,BOSS,BOSS_PROFILE_001,dark,02,D:\AI_Voice_Batch\out\production\BOSS\S01_003_BOSS_dark_take02.wav,Connection timed out,"Traceback (most recent call last):
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_socket.py"", line 127, in recv
+    bytes_ = _recv()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_socket.py"", line 99, in _recv
+    return sock.recv(bufsize)
+TimeoutError: timed out
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 325, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 304, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 93, in wait_for_prompt_on_websocket
+    raw_message = ws.recv()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 395, in recv
+    opcode, data = self.recv_data()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 423, in recv_data
+    opcode, frame = self.recv_data_frame(control_frame)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 444, in recv_data_frame
+    frame = self.recv_frame()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 485, in recv_frame
+    return self.frame_buffer.recv_frame()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_abnf.py"", line 375, in recv_frame
+    self.recv_header()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_abnf.py"", line 329, in recv_header
+    header = self.recv_strict(2)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_abnf.py"", line 418, in recv_strict
+    bytes_ = self.recv(min(16384, shortage))
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 581, in _recv
+    return recv(self.sock, bufsize)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_socket.py"", line 129, in recv
+    raise WebSocketTimeoutException(""Connection timed out"")
+websocket._exceptions.WebSocketTimeoutException: Connection timed out
+"
+2026-06-15T12:52:21,production,S01_003,BOSS,BOSS_PROFILE_001,dark,03,D:\AI_Voice_Batch\out\production\BOSS\S01_003_BOSS_dark_take03.wav,Connection timed out,"Traceback (most recent call last):
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_socket.py"", line 127, in recv
+    bytes_ = _recv()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_socket.py"", line 99, in _recv
+    return sock.recv(bufsize)
+TimeoutError: timed out
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 325, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 304, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 93, in wait_for_prompt_on_websocket
+    raw_message = ws.recv()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 395, in recv
+    opcode, data = self.recv_data()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 423, in recv_data
+    opcode, frame = self.recv_data_frame(control_frame)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 444, in recv_data_frame
+    frame = self.recv_frame()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 485, in recv_frame
+    return self.frame_buffer.recv_frame()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_abnf.py"", line 375, in recv_frame
+    self.recv_header()
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_abnf.py"", line 329, in recv_header
+    header = self.recv_strict(2)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_abnf.py"", line 418, in recv_strict
+    bytes_ = self.recv(min(16384, shortage))
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_core.py"", line 581, in _recv
+    return recv(self.sock, bufsize)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\site-packages\websocket\_socket.py"", line 129, in recv
+    raise WebSocketTimeoutException(""Connection timed out"")
+websocket._exceptions.WebSocketTimeoutException: Connection timed out
+"
+2026-06-15T14:50:26,production,S01_001,AKI,AKI_PROFILE_001,serious,01,D:\AI_Voice_Batch\out\production\AKI\S01_001_AKI_serious_take01.wav,"ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base\speech_tokenizer.
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 325, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 304, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 241, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 109, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base\speech_tokenizer.
+
+"
+2026-06-15T14:50:28,production,S01_001,AKI,AKI_PROFILE_001,serious,02,D:\AI_Voice_Batch\out\production\AKI\S01_001_AKI_serious_take02.wav,"ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base\speech_tokenizer.
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 325, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 304, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 241, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 109, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base\speech_tokenizer.
+
+"
+2026-06-15T14:50:30,production,S01_001,AKI,AKI_PROFILE_001,serious,03,D:\AI_Voice_Batch\out\production\AKI\S01_001_AKI_serious_take03.wav,"ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base\speech_tokenizer.
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 325, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 304, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 241, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 109, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base\speech_tokenizer.
+
+"
+2026-06-15T14:50:32,production,S01_002,LUNA,LUNA_PROFILE_001,nervous,01,D:\AI_Voice_Batch\out\production\LUNA\S01_002_LUNA_nervous_take01.wav,"ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base\speech_tokenizer.
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 325, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 304, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 241, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 109, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base\speech_tokenizer.
+
+"
+2026-06-15T14:50:33,production,S01_002,LUNA,LUNA_PROFILE_001,nervous,02,D:\AI_Voice_Batch\out\production\LUNA\S01_002_LUNA_nervous_take02.wav,"ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base\speech_tokenizer.
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 325, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 304, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 241, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 109, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base\speech_tokenizer.
+
+"
+2026-06-15T14:50:35,production,S01_002,LUNA,LUNA_PROFILE_001,nervous,03,D:\AI_Voice_Batch\out\production\LUNA\S01_002_LUNA_nervous_take03.wav,"ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base\speech_tokenizer.
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 325, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 304, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 241, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 109, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base\speech_tokenizer.
+
+"
+2026-06-15T14:50:37,production,S01_003,BOSS,BOSS_PROFILE_001,dark,01,D:\AI_Voice_Batch\out\production\BOSS\S01_003_BOSS_dark_take01.wav,"ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base\speech_tokenizer.
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 325, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 304, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 241, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 109, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base\speech_tokenizer.
+
+"
+2026-06-15T14:50:39,production,S01_003,BOSS,BOSS_PROFILE_001,dark,02,D:\AI_Voice_Batch\out\production\BOSS\S01_003_BOSS_dark_take02.wav,"ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base\speech_tokenizer.
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 325, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 304, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 241, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 109, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base\speech_tokenizer.
+
+"
+2026-06-15T14:50:41,production,S01_003,BOSS,BOSS_PROFILE_001,dark,03,D:\AI_Voice_Batch\out\production\BOSS\S01_003_BOSS_dark_take03.wav,"ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base\speech_tokenizer.
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 325, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 304, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 241, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 109, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=33: Error loading Qwen3-TTS model: Error no file named pytorch_model.bin, model.safetensors, tf_model.h5, model.ckpt.index or flax_model.msgpack found in directory C:\Users\zander.hsu\ComfyUI-Shared\models\TTS\Qwen/Qwen3-TTS-12Hz-0.6B-Base\speech_tokenizer.
+
+"
+2026-06-15T14:52:45,production,S01_001,AKI,AKI_PROFILE_001,serious,01,D:\AI_Voice_Batch\out\production\AKI\S01_001_AKI_serious_take01.wav,"ComfyUI workflow 執行失敗 node=35: string indices must be integers, not 'str'
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 325, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 304, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 241, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 109, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=35: string indices must be integers, not 'str'
+
+"
+2026-06-15T14:52:45,production,S01_001,AKI,AKI_PROFILE_001,serious,02,D:\AI_Voice_Batch\out\production\AKI\S01_001_AKI_serious_take02.wav,"ComfyUI workflow 執行失敗 node=35: string indices must be integers, not 'str'
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 325, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 304, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 241, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 109, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=35: string indices must be integers, not 'str'
+
+"
+2026-06-15T14:52:46,production,S01_001,AKI,AKI_PROFILE_001,serious,03,D:\AI_Voice_Batch\out\production\AKI\S01_001_AKI_serious_take03.wav,"ComfyUI workflow 執行失敗 node=35: string indices must be integers, not 'str'
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 325, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 304, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 241, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 109, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=35: string indices must be integers, not 'str'
+
+"
+2026-06-15T14:52:46,production,S01_002,LUNA,LUNA_PROFILE_001,nervous,01,D:\AI_Voice_Batch\out\production\LUNA\S01_002_LUNA_nervous_take01.wav,"ComfyUI workflow 執行失敗 node=35: string indices must be integers, not 'str'
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 325, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 304, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 241, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 109, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=35: string indices must be integers, not 'str'
+
+"
+2026-06-15T14:52:46,production,S01_002,LUNA,LUNA_PROFILE_001,nervous,02,D:\AI_Voice_Batch\out\production\LUNA\S01_002_LUNA_nervous_take02.wav,"ComfyUI workflow 執行失敗 node=35: string indices must be integers, not 'str'
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 325, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 304, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 241, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 109, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=35: string indices must be integers, not 'str'
+
+"
+2026-06-15T14:52:47,production,S01_002,LUNA,LUNA_PROFILE_001,nervous,03,D:\AI_Voice_Batch\out\production\LUNA\S01_002_LUNA_nervous_take03.wav,"ComfyUI workflow 執行失敗 node=35: string indices must be integers, not 'str'
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 325, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 304, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 241, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 109, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=35: string indices must be integers, not 'str'
+
+"
+2026-06-15T14:52:47,production,S01_003,BOSS,BOSS_PROFILE_001,dark,01,D:\AI_Voice_Batch\out\production\BOSS\S01_003_BOSS_dark_take01.wav,"ComfyUI workflow 執行失敗 node=35: string indices must be integers, not 'str'
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 325, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 304, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 241, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 109, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=35: string indices must be integers, not 'str'
+
+"
+2026-06-15T14:52:47,production,S01_003,BOSS,BOSS_PROFILE_001,dark,02,D:\AI_Voice_Batch\out\production\BOSS\S01_003_BOSS_dark_take02.wav,"ComfyUI workflow 執行失敗 node=35: string indices must be integers, not 'str'
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 325, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 304, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 241, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 109, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=35: string indices must be integers, not 'str'
+
+"
+2026-06-15T14:52:48,production,S01_003,BOSS,BOSS_PROFILE_001,dark,03,D:\AI_Voice_Batch\out\production\BOSS\S01_003_BOSS_dark_take03.wav,"ComfyUI workflow 執行失敗 node=35: string indices must be integers, not 'str'
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 325, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 304, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 241, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 109, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=35: string indices must be integers, not 'str'
+
+"
+2026-06-15T14:55:29,production,S01_001,AKI,AKI_PROFILE_001,serious,01,D:\AI_Voice_Batch\out\production\AKI\S01_001_AKI_serious_take01.wav,"HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""6"": {""errors"": [{""type"": ""custom_validation_failed"", ""message"": ""Custom validation failed for node"", ""details"": ""audio - Invalid audio file: AKI_PROFILE_001_b1e404baa2.wav"", ""extra_info"": {""input_name"": ""audio""}}], ""dependent_outputs"": [""8""], ""class_type"": ""LoadAudio""}}}","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 49, in http_json
+    with urlopen(request, timeout=30) as response:
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 216, in urlopen
+    return opener.open(url, data, timeout)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 525, in open
+    response = meth(req, response)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 634, in http_response
+    response = self.parent.error(
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 563, in error
+    return self._call_chain(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 496, in _call_chain
+    result = func(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 364, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 343, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    prompt_id = post_prompt(server, workflow, client_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 68, in post_prompt
+    response = http_json(server, ""POST"", ""/prompt"", {""prompt"": workflow, ""client_id"": client_id})
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 53, in http_json
+    raise ComfyUIError(f""HTTP {error.code} {path}: {detail}"") from error
+comfy_client.ComfyUIError: HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""6"": {""errors"": [{""type"": ""custom_validation_failed"", ""message"": ""Custom validation failed for node"", ""details"": ""audio - Invalid audio file: AKI_PROFILE_001_b1e404baa2.wav"", ""extra_info"": {""input_name"": ""audio""}}], ""dependent_outputs"": [""8""], ""class_type"": ""LoadAudio""}}}
+"
+2026-06-15T14:55:29,production,S01_001,AKI,AKI_PROFILE_001,serious,02,D:\AI_Voice_Batch\out\production\AKI\S01_001_AKI_serious_take02.wav,"HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""6"": {""errors"": [{""type"": ""custom_validation_failed"", ""message"": ""Custom validation failed for node"", ""details"": ""audio - Invalid audio file: AKI_PROFILE_001_b1e404baa2.wav"", ""extra_info"": {""input_name"": ""audio""}}], ""dependent_outputs"": [""8""], ""class_type"": ""LoadAudio""}}}","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 49, in http_json
+    with urlopen(request, timeout=30) as response:
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 216, in urlopen
+    return opener.open(url, data, timeout)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 525, in open
+    response = meth(req, response)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 634, in http_response
+    response = self.parent.error(
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 563, in error
+    return self._call_chain(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 496, in _call_chain
+    result = func(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 364, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 343, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    prompt_id = post_prompt(server, workflow, client_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 68, in post_prompt
+    response = http_json(server, ""POST"", ""/prompt"", {""prompt"": workflow, ""client_id"": client_id})
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 53, in http_json
+    raise ComfyUIError(f""HTTP {error.code} {path}: {detail}"") from error
+comfy_client.ComfyUIError: HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""6"": {""errors"": [{""type"": ""custom_validation_failed"", ""message"": ""Custom validation failed for node"", ""details"": ""audio - Invalid audio file: AKI_PROFILE_001_b1e404baa2.wav"", ""extra_info"": {""input_name"": ""audio""}}], ""dependent_outputs"": [""8""], ""class_type"": ""LoadAudio""}}}
+"
+2026-06-15T14:55:29,production,S01_001,AKI,AKI_PROFILE_001,serious,03,D:\AI_Voice_Batch\out\production\AKI\S01_001_AKI_serious_take03.wav,"HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""6"": {""errors"": [{""type"": ""custom_validation_failed"", ""message"": ""Custom validation failed for node"", ""details"": ""audio - Invalid audio file: AKI_PROFILE_001_b1e404baa2.wav"", ""extra_info"": {""input_name"": ""audio""}}], ""dependent_outputs"": [""8""], ""class_type"": ""LoadAudio""}}}","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 49, in http_json
+    with urlopen(request, timeout=30) as response:
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 216, in urlopen
+    return opener.open(url, data, timeout)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 525, in open
+    response = meth(req, response)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 634, in http_response
+    response = self.parent.error(
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 563, in error
+    return self._call_chain(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 496, in _call_chain
+    result = func(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 364, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 343, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    prompt_id = post_prompt(server, workflow, client_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 68, in post_prompt
+    response = http_json(server, ""POST"", ""/prompt"", {""prompt"": workflow, ""client_id"": client_id})
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 53, in http_json
+    raise ComfyUIError(f""HTTP {error.code} {path}: {detail}"") from error
+comfy_client.ComfyUIError: HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""6"": {""errors"": [{""type"": ""custom_validation_failed"", ""message"": ""Custom validation failed for node"", ""details"": ""audio - Invalid audio file: AKI_PROFILE_001_b1e404baa2.wav"", ""extra_info"": {""input_name"": ""audio""}}], ""dependent_outputs"": [""8""], ""class_type"": ""LoadAudio""}}}
+"
+2026-06-15T14:55:29,production,S01_002,LUNA,LUNA_PROFILE_001,nervous,01,D:\AI_Voice_Batch\out\production\LUNA\S01_002_LUNA_nervous_take01.wav,"HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""6"": {""errors"": [{""type"": ""custom_validation_failed"", ""message"": ""Custom validation failed for node"", ""details"": ""audio - Invalid audio file: LUNA_PROFILE_001_e6b20326ec.wav"", ""extra_info"": {""input_name"": ""audio""}}], ""dependent_outputs"": [""8""], ""class_type"": ""LoadAudio""}}}","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 49, in http_json
+    with urlopen(request, timeout=30) as response:
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 216, in urlopen
+    return opener.open(url, data, timeout)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 525, in open
+    response = meth(req, response)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 634, in http_response
+    response = self.parent.error(
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 563, in error
+    return self._call_chain(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 496, in _call_chain
+    result = func(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 364, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 343, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    prompt_id = post_prompt(server, workflow, client_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 68, in post_prompt
+    response = http_json(server, ""POST"", ""/prompt"", {""prompt"": workflow, ""client_id"": client_id})
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 53, in http_json
+    raise ComfyUIError(f""HTTP {error.code} {path}: {detail}"") from error
+comfy_client.ComfyUIError: HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""6"": {""errors"": [{""type"": ""custom_validation_failed"", ""message"": ""Custom validation failed for node"", ""details"": ""audio - Invalid audio file: LUNA_PROFILE_001_e6b20326ec.wav"", ""extra_info"": {""input_name"": ""audio""}}], ""dependent_outputs"": [""8""], ""class_type"": ""LoadAudio""}}}
+"
+2026-06-15T14:55:29,production,S01_002,LUNA,LUNA_PROFILE_001,nervous,02,D:\AI_Voice_Batch\out\production\LUNA\S01_002_LUNA_nervous_take02.wav,"HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""6"": {""errors"": [{""type"": ""custom_validation_failed"", ""message"": ""Custom validation failed for node"", ""details"": ""audio - Invalid audio file: LUNA_PROFILE_001_e6b20326ec.wav"", ""extra_info"": {""input_name"": ""audio""}}], ""dependent_outputs"": [""8""], ""class_type"": ""LoadAudio""}}}","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 49, in http_json
+    with urlopen(request, timeout=30) as response:
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 216, in urlopen
+    return opener.open(url, data, timeout)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 525, in open
+    response = meth(req, response)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 634, in http_response
+    response = self.parent.error(
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 563, in error
+    return self._call_chain(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 496, in _call_chain
+    result = func(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 364, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 343, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    prompt_id = post_prompt(server, workflow, client_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 68, in post_prompt
+    response = http_json(server, ""POST"", ""/prompt"", {""prompt"": workflow, ""client_id"": client_id})
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 53, in http_json
+    raise ComfyUIError(f""HTTP {error.code} {path}: {detail}"") from error
+comfy_client.ComfyUIError: HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""6"": {""errors"": [{""type"": ""custom_validation_failed"", ""message"": ""Custom validation failed for node"", ""details"": ""audio - Invalid audio file: LUNA_PROFILE_001_e6b20326ec.wav"", ""extra_info"": {""input_name"": ""audio""}}], ""dependent_outputs"": [""8""], ""class_type"": ""LoadAudio""}}}
+"
+2026-06-15T14:55:29,production,S01_002,LUNA,LUNA_PROFILE_001,nervous,03,D:\AI_Voice_Batch\out\production\LUNA\S01_002_LUNA_nervous_take03.wav,"HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""6"": {""errors"": [{""type"": ""custom_validation_failed"", ""message"": ""Custom validation failed for node"", ""details"": ""audio - Invalid audio file: LUNA_PROFILE_001_e6b20326ec.wav"", ""extra_info"": {""input_name"": ""audio""}}], ""dependent_outputs"": [""8""], ""class_type"": ""LoadAudio""}}}","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 49, in http_json
+    with urlopen(request, timeout=30) as response:
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 216, in urlopen
+    return opener.open(url, data, timeout)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 525, in open
+    response = meth(req, response)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 634, in http_response
+    response = self.parent.error(
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 563, in error
+    return self._call_chain(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 496, in _call_chain
+    result = func(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 364, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 343, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    prompt_id = post_prompt(server, workflow, client_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 68, in post_prompt
+    response = http_json(server, ""POST"", ""/prompt"", {""prompt"": workflow, ""client_id"": client_id})
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 53, in http_json
+    raise ComfyUIError(f""HTTP {error.code} {path}: {detail}"") from error
+comfy_client.ComfyUIError: HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""6"": {""errors"": [{""type"": ""custom_validation_failed"", ""message"": ""Custom validation failed for node"", ""details"": ""audio - Invalid audio file: LUNA_PROFILE_001_e6b20326ec.wav"", ""extra_info"": {""input_name"": ""audio""}}], ""dependent_outputs"": [""8""], ""class_type"": ""LoadAudio""}}}
+"
+2026-06-15T14:55:29,production,S01_003,BOSS,BOSS_PROFILE_001,dark,01,D:\AI_Voice_Batch\out\production\BOSS\S01_003_BOSS_dark_take01.wav,"HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""6"": {""errors"": [{""type"": ""custom_validation_failed"", ""message"": ""Custom validation failed for node"", ""details"": ""audio - Invalid audio file: BOSS_PROFILE_001_56fe69564e.wav"", ""extra_info"": {""input_name"": ""audio""}}], ""dependent_outputs"": [""8""], ""class_type"": ""LoadAudio""}}}","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 49, in http_json
+    with urlopen(request, timeout=30) as response:
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 216, in urlopen
+    return opener.open(url, data, timeout)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 525, in open
+    response = meth(req, response)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 634, in http_response
+    response = self.parent.error(
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 563, in error
+    return self._call_chain(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 496, in _call_chain
+    result = func(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 364, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 343, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    prompt_id = post_prompt(server, workflow, client_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 68, in post_prompt
+    response = http_json(server, ""POST"", ""/prompt"", {""prompt"": workflow, ""client_id"": client_id})
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 53, in http_json
+    raise ComfyUIError(f""HTTP {error.code} {path}: {detail}"") from error
+comfy_client.ComfyUIError: HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""6"": {""errors"": [{""type"": ""custom_validation_failed"", ""message"": ""Custom validation failed for node"", ""details"": ""audio - Invalid audio file: BOSS_PROFILE_001_56fe69564e.wav"", ""extra_info"": {""input_name"": ""audio""}}], ""dependent_outputs"": [""8""], ""class_type"": ""LoadAudio""}}}
+"
+2026-06-15T14:55:29,production,S01_003,BOSS,BOSS_PROFILE_001,dark,02,D:\AI_Voice_Batch\out\production\BOSS\S01_003_BOSS_dark_take02.wav,"HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""6"": {""errors"": [{""type"": ""custom_validation_failed"", ""message"": ""Custom validation failed for node"", ""details"": ""audio - Invalid audio file: BOSS_PROFILE_001_56fe69564e.wav"", ""extra_info"": {""input_name"": ""audio""}}], ""dependent_outputs"": [""8""], ""class_type"": ""LoadAudio""}}}","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 49, in http_json
+    with urlopen(request, timeout=30) as response:
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 216, in urlopen
+    return opener.open(url, data, timeout)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 525, in open
+    response = meth(req, response)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 634, in http_response
+    response = self.parent.error(
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 563, in error
+    return self._call_chain(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 496, in _call_chain
+    result = func(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 364, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 343, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    prompt_id = post_prompt(server, workflow, client_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 68, in post_prompt
+    response = http_json(server, ""POST"", ""/prompt"", {""prompt"": workflow, ""client_id"": client_id})
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 53, in http_json
+    raise ComfyUIError(f""HTTP {error.code} {path}: {detail}"") from error
+comfy_client.ComfyUIError: HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""6"": {""errors"": [{""type"": ""custom_validation_failed"", ""message"": ""Custom validation failed for node"", ""details"": ""audio - Invalid audio file: BOSS_PROFILE_001_56fe69564e.wav"", ""extra_info"": {""input_name"": ""audio""}}], ""dependent_outputs"": [""8""], ""class_type"": ""LoadAudio""}}}
+"
+2026-06-15T14:55:29,production,S01_003,BOSS,BOSS_PROFILE_001,dark,03,D:\AI_Voice_Batch\out\production\BOSS\S01_003_BOSS_dark_take03.wav,"HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""6"": {""errors"": [{""type"": ""custom_validation_failed"", ""message"": ""Custom validation failed for node"", ""details"": ""audio - Invalid audio file: BOSS_PROFILE_001_56fe69564e.wav"", ""extra_info"": {""input_name"": ""audio""}}], ""dependent_outputs"": [""8""], ""class_type"": ""LoadAudio""}}}","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 49, in http_json
+    with urlopen(request, timeout=30) as response:
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 216, in urlopen
+    return opener.open(url, data, timeout)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 525, in open
+    response = meth(req, response)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 634, in http_response
+    response = self.parent.error(
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 563, in error
+    return self._call_chain(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 496, in _call_chain
+    result = func(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 364, in generate_line
+    generate_take(server, workflow_template, line, profile, take_number)
+  File ""D:\AI_Voice_Batch\src\batch_generate_from_profile.py"", line 343, in generate_take
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    prompt_id = post_prompt(server, workflow, client_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 68, in post_prompt
+    response = http_json(server, ""POST"", ""/prompt"", {""prompt"": workflow, ""client_id"": client_id})
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 53, in http_json
+    raise ComfyUIError(f""HTTP {error.code} {path}: {detail}"") from error
+comfy_client.ComfyUIError: HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""6"": {""errors"": [{""type"": ""custom_validation_failed"", ""message"": ""Custom validation failed for node"", ""details"": ""audio - Invalid audio file: BOSS_PROFILE_001_56fe69564e.wav"", ""extra_info"": {""input_name"": ""audio""}}], ""dependent_outputs"": [""8""], ""class_type"": ""LoadAudio""}}}
+"
+2026-06-15T17:16:33,voice_design,,,01,D:\AI_Voice_Batch\out\voice_design_candidates\unknown\unknown_unknown_candidate01.wav,"ComfyUI workflow 執行失敗 node=38: Voice instruction cannot be empty.
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 262, in generate_row
+    generate_candidate(server, workflow_template, row, candidate_number)
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 251, in generate_candidate
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 241, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 109, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=38: Voice instruction cannot be empty.
+
+"
+2026-06-15T17:16:34,voice_design,,,02,D:\AI_Voice_Batch\out\voice_design_candidates\unknown\unknown_unknown_candidate02.wav,"ComfyUI workflow 執行失敗 node=38: Voice instruction cannot be empty.
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 262, in generate_row
+    generate_candidate(server, workflow_template, row, candidate_number)
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 251, in generate_candidate
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 241, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 109, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=38: Voice instruction cannot be empty.
+
+"
+2026-06-15T17:16:34,voice_design,,,03,D:\AI_Voice_Batch\out\voice_design_candidates\unknown\unknown_unknown_candidate03.wav,"ComfyUI workflow 執行失敗 node=38: Voice instruction cannot be empty.
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 262, in generate_row
+    generate_candidate(server, workflow_template, row, candidate_number)
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 251, in generate_candidate
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 241, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 109, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=38: Voice instruction cannot be empty.
+
+"
+2026-06-15T17:16:34,voice_design,,,01,D:\AI_Voice_Batch\out\voice_design_candidates\unknown\unknown_unknown_candidate01.wav,"ComfyUI workflow 執行失敗 node=38: Voice instruction cannot be empty.
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 262, in generate_row
+    generate_candidate(server, workflow_template, row, candidate_number)
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 251, in generate_candidate
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 241, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 109, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=38: Voice instruction cannot be empty.
+
+"
+2026-06-15T17:16:34,voice_design,,,02,D:\AI_Voice_Batch\out\voice_design_candidates\unknown\unknown_unknown_candidate02.wav,"ComfyUI workflow 執行失敗 node=38: Voice instruction cannot be empty.
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 262, in generate_row
+    generate_candidate(server, workflow_template, row, candidate_number)
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 251, in generate_candidate
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 241, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 109, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=38: Voice instruction cannot be empty.
+
+"
+2026-06-15T17:16:35,voice_design,,,03,D:\AI_Voice_Batch\out\voice_design_candidates\unknown\unknown_unknown_candidate03.wav,"ComfyUI workflow 執行失敗 node=38: Voice instruction cannot be empty.
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 262, in generate_row
+    generate_candidate(server, workflow_template, row, candidate_number)
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 251, in generate_candidate
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 241, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 109, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=38: Voice instruction cannot be empty.
+
+"
+2026-06-15T17:16:35,voice_design,,,01,D:\AI_Voice_Batch\out\voice_design_candidates\unknown\unknown_unknown_candidate01.wav,"ComfyUI workflow 執行失敗 node=38: Voice instruction cannot be empty.
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 262, in generate_row
+    generate_candidate(server, workflow_template, row, candidate_number)
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 251, in generate_candidate
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 241, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 109, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=38: Voice instruction cannot be empty.
+
+"
+2026-06-15T17:16:35,voice_design,,,02,D:\AI_Voice_Batch\out\voice_design_candidates\unknown\unknown_unknown_candidate02.wav,"ComfyUI workflow 執行失敗 node=38: Voice instruction cannot be empty.
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 262, in generate_row
+    generate_candidate(server, workflow_template, row, candidate_number)
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 251, in generate_candidate
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 241, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 109, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=38: Voice instruction cannot be empty.
+
+"
+2026-06-15T17:16:35,voice_design,,,03,D:\AI_Voice_Batch\out\voice_design_candidates\unknown\unknown_unknown_candidate03.wav,"ComfyUI workflow 執行失敗 node=38: Voice instruction cannot be empty.
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 262, in generate_row
+    generate_candidate(server, workflow_template, row, candidate_number)
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 251, in generate_candidate
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 241, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 109, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=38: Voice instruction cannot be empty.
+
+"
+2026-06-15T17:16:35,voice_design,,,01,D:\AI_Voice_Batch\out\voice_design_candidates\unknown\unknown_unknown_candidate01.wav,"ComfyUI workflow 執行失敗 node=38: Voice instruction cannot be empty.
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 262, in generate_row
+    generate_candidate(server, workflow_template, row, candidate_number)
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 251, in generate_candidate
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 241, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 109, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=38: Voice instruction cannot be empty.
+
+"
+2026-06-15T17:16:36,voice_design,,,02,D:\AI_Voice_Batch\out\voice_design_candidates\unknown\unknown_unknown_candidate02.wav,"ComfyUI workflow 執行失敗 node=38: Voice instruction cannot be empty.
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 262, in generate_row
+    generate_candidate(server, workflow_template, row, candidate_number)
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 251, in generate_candidate
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 241, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 109, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=38: Voice instruction cannot be empty.
+
+"
+2026-06-15T17:16:36,voice_design,,,03,D:\AI_Voice_Batch\out\voice_design_candidates\unknown\unknown_unknown_candidate03.wav,"ComfyUI workflow 執行失敗 node=38: Voice instruction cannot be empty.
+","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 262, in generate_row
+    generate_candidate(server, workflow_template, row, candidate_number)
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 251, in generate_candidate
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 241, in run_workflow
+    wait_for_prompt_on_websocket(ws, prompt_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 109, in wait_for_prompt_on_websocket
+    raise ComfyUIError(f""ComfyUI workflow 執行失敗 node={node_id}: {error_message}"")
+comfy_client.ComfyUIError: ComfyUI workflow 執行失敗 node=38: Voice instruction cannot be empty.
+
+"
+2026-06-15T17:19:13,voice_design,,,,,invalid literal for int() with base 10: '',"Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 283, in main
+    voice_design = load_voice_design()
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 61, in load_voice_design
+    audition_count = int(row[""audition_count""])
+ValueError: invalid literal for int() with base 10: ''
+"
+2026-06-15T17:19:37,voice_design,,,,,invalid literal for int() with base 10: '',"Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 283, in main
+    voice_design = load_voice_design()
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 61, in load_voice_design
+    audition_count = int(row[""audition_count""])
+ValueError: invalid literal for int() with base 10: ''
+"
+2026-06-15T17:21:10,voice_design,,,,,voice_design.csv 第 3 列 voice_id 不可為空,"Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 309, in main
+    voice_design = load_voice_design()
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 68, in load_voice_design
+    raise ValueError(f""voice_design.csv 第 {row_number} 列 voice_id 不可為空"")
+ValueError: voice_design.csv 第 3 列 voice_id 不可為空
+"
+2026-06-15T18:02:54,voice_design,1,獅鷲獸,01,D:\AI_Voice_Batch\out\voice_design_candidates\獅鷲獸\1_獅鷲獸_sample01_candidate01.wav,"HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 49, in http_json
+    with urlopen(request, timeout=30) as response:
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 216, in urlopen
+    return opener.open(url, data, timeout)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 525, in open
+    response = meth(req, response)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 634, in http_response
+    response = self.parent.error(
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 563, in error
+    return self._call_chain(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 496, in _call_chain
+    result = func(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 309, in generate_row
+    generate_candidate(server, workflow_template, row, candidate_number)
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 298, in generate_candidate
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    prompt_id = post_prompt(server, workflow, client_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 68, in post_prompt
+    response = http_json(server, ""POST"", ""/prompt"", {""prompt"": workflow, ""client_id"": client_id})
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 53, in http_json
+    raise ComfyUIError(f""HTTP {error.code} {path}: {detail}"") from error
+comfy_client.ComfyUIError: HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}
+"
+2026-06-15T18:02:54,voice_design,1,獅鷲獸,02,D:\AI_Voice_Batch\out\voice_design_candidates\獅鷲獸\1_獅鷲獸_sample01_candidate02.wav,"HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 49, in http_json
+    with urlopen(request, timeout=30) as response:
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 216, in urlopen
+    return opener.open(url, data, timeout)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 525, in open
+    response = meth(req, response)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 634, in http_response
+    response = self.parent.error(
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 563, in error
+    return self._call_chain(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 496, in _call_chain
+    result = func(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 309, in generate_row
+    generate_candidate(server, workflow_template, row, candidate_number)
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 298, in generate_candidate
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    prompt_id = post_prompt(server, workflow, client_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 68, in post_prompt
+    response = http_json(server, ""POST"", ""/prompt"", {""prompt"": workflow, ""client_id"": client_id})
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 53, in http_json
+    raise ComfyUIError(f""HTTP {error.code} {path}: {detail}"") from error
+comfy_client.ComfyUIError: HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}
+"
+2026-06-15T18:02:54,voice_design,1,獅鷲獸,03,D:\AI_Voice_Batch\out\voice_design_candidates\獅鷲獸\1_獅鷲獸_sample01_candidate03.wav,"HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 49, in http_json
+    with urlopen(request, timeout=30) as response:
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 216, in urlopen
+    return opener.open(url, data, timeout)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 525, in open
+    response = meth(req, response)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 634, in http_response
+    response = self.parent.error(
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 563, in error
+    return self._call_chain(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 496, in _call_chain
+    result = func(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 309, in generate_row
+    generate_candidate(server, workflow_template, row, candidate_number)
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 298, in generate_candidate
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    prompt_id = post_prompt(server, workflow, client_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 68, in post_prompt
+    response = http_json(server, ""POST"", ""/prompt"", {""prompt"": workflow, ""client_id"": client_id})
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 53, in http_json
+    raise ComfyUIError(f""HTTP {error.code} {path}: {detail}"") from error
+comfy_client.ComfyUIError: HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}
+"
+2026-06-15T18:02:54,voice_design,1,獅鷲獸,01,D:\AI_Voice_Batch\out\voice_design_candidates\獅鷲獸\1_獅鷲獸_sample02_candidate01.wav,"HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 49, in http_json
+    with urlopen(request, timeout=30) as response:
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 216, in urlopen
+    return opener.open(url, data, timeout)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 525, in open
+    response = meth(req, response)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 634, in http_response
+    response = self.parent.error(
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 563, in error
+    return self._call_chain(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 496, in _call_chain
+    result = func(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 309, in generate_row
+    generate_candidate(server, workflow_template, row, candidate_number)
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 298, in generate_candidate
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    prompt_id = post_prompt(server, workflow, client_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 68, in post_prompt
+    response = http_json(server, ""POST"", ""/prompt"", {""prompt"": workflow, ""client_id"": client_id})
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 53, in http_json
+    raise ComfyUIError(f""HTTP {error.code} {path}: {detail}"") from error
+comfy_client.ComfyUIError: HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}
+"
+2026-06-15T18:02:54,voice_design,1,獅鷲獸,02,D:\AI_Voice_Batch\out\voice_design_candidates\獅鷲獸\1_獅鷲獸_sample02_candidate02.wav,"HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 49, in http_json
+    with urlopen(request, timeout=30) as response:
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 216, in urlopen
+    return opener.open(url, data, timeout)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 525, in open
+    response = meth(req, response)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 634, in http_response
+    response = self.parent.error(
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 563, in error
+    return self._call_chain(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 496, in _call_chain
+    result = func(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 309, in generate_row
+    generate_candidate(server, workflow_template, row, candidate_number)
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 298, in generate_candidate
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    prompt_id = post_prompt(server, workflow, client_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 68, in post_prompt
+    response = http_json(server, ""POST"", ""/prompt"", {""prompt"": workflow, ""client_id"": client_id})
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 53, in http_json
+    raise ComfyUIError(f""HTTP {error.code} {path}: {detail}"") from error
+comfy_client.ComfyUIError: HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}
+"
+2026-06-15T18:02:54,voice_design,1,獅鷲獸,03,D:\AI_Voice_Batch\out\voice_design_candidates\獅鷲獸\1_獅鷲獸_sample02_candidate03.wav,"HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 49, in http_json
+    with urlopen(request, timeout=30) as response:
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 216, in urlopen
+    return opener.open(url, data, timeout)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 525, in open
+    response = meth(req, response)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 634, in http_response
+    response = self.parent.error(
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 563, in error
+    return self._call_chain(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 496, in _call_chain
+    result = func(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 309, in generate_row
+    generate_candidate(server, workflow_template, row, candidate_number)
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 298, in generate_candidate
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    prompt_id = post_prompt(server, workflow, client_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 68, in post_prompt
+    response = http_json(server, ""POST"", ""/prompt"", {""prompt"": workflow, ""client_id"": client_id})
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 53, in http_json
+    raise ComfyUIError(f""HTTP {error.code} {path}: {detail}"") from error
+comfy_client.ComfyUIError: HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}
+"
+2026-06-15T18:02:54,voice_design,1,獅鷲獸,01,D:\AI_Voice_Batch\out\voice_design_candidates\獅鷲獸\1_獅鷲獸_sample03_candidate01.wav,"HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 49, in http_json
+    with urlopen(request, timeout=30) as response:
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 216, in urlopen
+    return opener.open(url, data, timeout)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 525, in open
+    response = meth(req, response)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 634, in http_response
+    response = self.parent.error(
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 563, in error
+    return self._call_chain(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 496, in _call_chain
+    result = func(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 309, in generate_row
+    generate_candidate(server, workflow_template, row, candidate_number)
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 298, in generate_candidate
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    prompt_id = post_prompt(server, workflow, client_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 68, in post_prompt
+    response = http_json(server, ""POST"", ""/prompt"", {""prompt"": workflow, ""client_id"": client_id})
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 53, in http_json
+    raise ComfyUIError(f""HTTP {error.code} {path}: {detail}"") from error
+comfy_client.ComfyUIError: HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}
+"
+2026-06-15T18:02:54,voice_design,1,獅鷲獸,02,D:\AI_Voice_Batch\out\voice_design_candidates\獅鷲獸\1_獅鷲獸_sample03_candidate02.wav,"HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 49, in http_json
+    with urlopen(request, timeout=30) as response:
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 216, in urlopen
+    return opener.open(url, data, timeout)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 525, in open
+    response = meth(req, response)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 634, in http_response
+    response = self.parent.error(
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 563, in error
+    return self._call_chain(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 496, in _call_chain
+    result = func(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 309, in generate_row
+    generate_candidate(server, workflow_template, row, candidate_number)
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 298, in generate_candidate
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    prompt_id = post_prompt(server, workflow, client_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 68, in post_prompt
+    response = http_json(server, ""POST"", ""/prompt"", {""prompt"": workflow, ""client_id"": client_id})
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 53, in http_json
+    raise ComfyUIError(f""HTTP {error.code} {path}: {detail}"") from error
+comfy_client.ComfyUIError: HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}
+"
+2026-06-15T18:02:54,voice_design,1,獅鷲獸,03,D:\AI_Voice_Batch\out\voice_design_candidates\獅鷲獸\1_獅鷲獸_sample03_candidate03.wav,"HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 49, in http_json
+    with urlopen(request, timeout=30) as response:
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 216, in urlopen
+    return opener.open(url, data, timeout)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 525, in open
+    response = meth(req, response)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 634, in http_response
+    response = self.parent.error(
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 563, in error
+    return self._call_chain(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 496, in _call_chain
+    result = func(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 309, in generate_row
+    generate_candidate(server, workflow_template, row, candidate_number)
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 298, in generate_candidate
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    prompt_id = post_prompt(server, workflow, client_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 68, in post_prompt
+    response = http_json(server, ""POST"", ""/prompt"", {""prompt"": workflow, ""client_id"": client_id})
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 53, in http_json
+    raise ComfyUIError(f""HTTP {error.code} {path}: {detail}"") from error
+comfy_client.ComfyUIError: HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}
+"
+2026-06-15T18:03:18,voice_design,1,獅鷲獸,01,D:\AI_Voice_Batch\out\voice_design_candidates\獅鷲獸\1_獅鷲獸_sample01_candidate01.wav,"HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 49, in http_json
+    with urlopen(request, timeout=30) as response:
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 216, in urlopen
+    return opener.open(url, data, timeout)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 525, in open
+    response = meth(req, response)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 634, in http_response
+    response = self.parent.error(
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 563, in error
+    return self._call_chain(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 496, in _call_chain
+    result = func(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 309, in generate_row
+    generate_candidate(server, workflow_template, row, candidate_number)
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 298, in generate_candidate
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    prompt_id = post_prompt(server, workflow, client_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 68, in post_prompt
+    response = http_json(server, ""POST"", ""/prompt"", {""prompt"": workflow, ""client_id"": client_id})
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 53, in http_json
+    raise ComfyUIError(f""HTTP {error.code} {path}: {detail}"") from error
+comfy_client.ComfyUIError: HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}
+"
+2026-06-15T18:03:18,voice_design,1,獅鷲獸,02,D:\AI_Voice_Batch\out\voice_design_candidates\獅鷲獸\1_獅鷲獸_sample01_candidate02.wav,"HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 49, in http_json
+    with urlopen(request, timeout=30) as response:
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 216, in urlopen
+    return opener.open(url, data, timeout)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 525, in open
+    response = meth(req, response)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 634, in http_response
+    response = self.parent.error(
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 563, in error
+    return self._call_chain(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 496, in _call_chain
+    result = func(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 309, in generate_row
+    generate_candidate(server, workflow_template, row, candidate_number)
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 298, in generate_candidate
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    prompt_id = post_prompt(server, workflow, client_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 68, in post_prompt
+    response = http_json(server, ""POST"", ""/prompt"", {""prompt"": workflow, ""client_id"": client_id})
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 53, in http_json
+    raise ComfyUIError(f""HTTP {error.code} {path}: {detail}"") from error
+comfy_client.ComfyUIError: HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}
+"
+2026-06-15T18:03:18,voice_design,1,獅鷲獸,03,D:\AI_Voice_Batch\out\voice_design_candidates\獅鷲獸\1_獅鷲獸_sample01_candidate03.wav,"HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 49, in http_json
+    with urlopen(request, timeout=30) as response:
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 216, in urlopen
+    return opener.open(url, data, timeout)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 525, in open
+    response = meth(req, response)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 634, in http_response
+    response = self.parent.error(
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 563, in error
+    return self._call_chain(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 496, in _call_chain
+    result = func(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 309, in generate_row
+    generate_candidate(server, workflow_template, row, candidate_number)
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 298, in generate_candidate
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    prompt_id = post_prompt(server, workflow, client_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 68, in post_prompt
+    response = http_json(server, ""POST"", ""/prompt"", {""prompt"": workflow, ""client_id"": client_id})
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 53, in http_json
+    raise ComfyUIError(f""HTTP {error.code} {path}: {detail}"") from error
+comfy_client.ComfyUIError: HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}
+"
+2026-06-15T18:03:18,voice_design,1,獅鷲獸,01,D:\AI_Voice_Batch\out\voice_design_candidates\獅鷲獸\1_獅鷲獸_sample02_candidate01.wav,"HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 49, in http_json
+    with urlopen(request, timeout=30) as response:
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 216, in urlopen
+    return opener.open(url, data, timeout)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 525, in open
+    response = meth(req, response)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 634, in http_response
+    response = self.parent.error(
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 563, in error
+    return self._call_chain(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 496, in _call_chain
+    result = func(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 309, in generate_row
+    generate_candidate(server, workflow_template, row, candidate_number)
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 298, in generate_candidate
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    prompt_id = post_prompt(server, workflow, client_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 68, in post_prompt
+    response = http_json(server, ""POST"", ""/prompt"", {""prompt"": workflow, ""client_id"": client_id})
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 53, in http_json
+    raise ComfyUIError(f""HTTP {error.code} {path}: {detail}"") from error
+comfy_client.ComfyUIError: HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}
+"
+2026-06-15T18:03:18,voice_design,1,獅鷲獸,02,D:\AI_Voice_Batch\out\voice_design_candidates\獅鷲獸\1_獅鷲獸_sample02_candidate02.wav,"HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 49, in http_json
+    with urlopen(request, timeout=30) as response:
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 216, in urlopen
+    return opener.open(url, data, timeout)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 525, in open
+    response = meth(req, response)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 634, in http_response
+    response = self.parent.error(
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 563, in error
+    return self._call_chain(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 496, in _call_chain
+    result = func(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 309, in generate_row
+    generate_candidate(server, workflow_template, row, candidate_number)
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 298, in generate_candidate
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    prompt_id = post_prompt(server, workflow, client_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 68, in post_prompt
+    response = http_json(server, ""POST"", ""/prompt"", {""prompt"": workflow, ""client_id"": client_id})
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 53, in http_json
+    raise ComfyUIError(f""HTTP {error.code} {path}: {detail}"") from error
+comfy_client.ComfyUIError: HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}
+"
+2026-06-15T18:03:18,voice_design,1,獅鷲獸,03,D:\AI_Voice_Batch\out\voice_design_candidates\獅鷲獸\1_獅鷲獸_sample02_candidate03.wav,"HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 49, in http_json
+    with urlopen(request, timeout=30) as response:
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 216, in urlopen
+    return opener.open(url, data, timeout)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 525, in open
+    response = meth(req, response)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 634, in http_response
+    response = self.parent.error(
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 563, in error
+    return self._call_chain(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 496, in _call_chain
+    result = func(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 309, in generate_row
+    generate_candidate(server, workflow_template, row, candidate_number)
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 298, in generate_candidate
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    prompt_id = post_prompt(server, workflow, client_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 68, in post_prompt
+    response = http_json(server, ""POST"", ""/prompt"", {""prompt"": workflow, ""client_id"": client_id})
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 53, in http_json
+    raise ComfyUIError(f""HTTP {error.code} {path}: {detail}"") from error
+comfy_client.ComfyUIError: HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}
+"
+2026-06-15T18:03:18,voice_design,1,獅鷲獸,01,D:\AI_Voice_Batch\out\voice_design_candidates\獅鷲獸\1_獅鷲獸_sample03_candidate01.wav,"HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 49, in http_json
+    with urlopen(request, timeout=30) as response:
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 216, in urlopen
+    return opener.open(url, data, timeout)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 525, in open
+    response = meth(req, response)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 634, in http_response
+    response = self.parent.error(
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 563, in error
+    return self._call_chain(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 496, in _call_chain
+    result = func(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 309, in generate_row
+    generate_candidate(server, workflow_template, row, candidate_number)
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 298, in generate_candidate
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    prompt_id = post_prompt(server, workflow, client_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 68, in post_prompt
+    response = http_json(server, ""POST"", ""/prompt"", {""prompt"": workflow, ""client_id"": client_id})
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 53, in http_json
+    raise ComfyUIError(f""HTTP {error.code} {path}: {detail}"") from error
+comfy_client.ComfyUIError: HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}
+"
+2026-06-15T18:03:18,voice_design,1,獅鷲獸,02,D:\AI_Voice_Batch\out\voice_design_candidates\獅鷲獸\1_獅鷲獸_sample03_candidate02.wav,"HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 49, in http_json
+    with urlopen(request, timeout=30) as response:
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 216, in urlopen
+    return opener.open(url, data, timeout)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 525, in open
+    response = meth(req, response)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 634, in http_response
+    response = self.parent.error(
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 563, in error
+    return self._call_chain(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 496, in _call_chain
+    result = func(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 309, in generate_row
+    generate_candidate(server, workflow_template, row, candidate_number)
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 298, in generate_candidate
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    prompt_id = post_prompt(server, workflow, client_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 68, in post_prompt
+    response = http_json(server, ""POST"", ""/prompt"", {""prompt"": workflow, ""client_id"": client_id})
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 53, in http_json
+    raise ComfyUIError(f""HTTP {error.code} {path}: {detail}"") from error
+comfy_client.ComfyUIError: HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}
+"
+2026-06-15T18:03:18,voice_design,1,獅鷲獸,03,D:\AI_Voice_Batch\out\voice_design_candidates\獅鷲獸\1_獅鷲獸_sample03_candidate03.wav,"HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}","Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 49, in http_json
+    with urlopen(request, timeout=30) as response:
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 216, in urlopen
+    return opener.open(url, data, timeout)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 525, in open
+    response = meth(req, response)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 634, in http_response
+    response = self.parent.error(
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 563, in error
+    return self._call_chain(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 496, in _call_chain
+    result = func(*args)
+  File ""C:\Users\zander.hsu\AppData\Local\Programs\Python\Python310\lib\urllib\request.py"", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 309, in generate_row
+    generate_candidate(server, workflow_template, row, candidate_number)
+  File ""D:\AI_Voice_Batch\src\batch_voice_design.py"", line 298, in generate_candidate
+    prompt_id, history = run_workflow(server, workflow)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 240, in run_workflow
+    prompt_id = post_prompt(server, workflow, client_id)
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 68, in post_prompt
+    response = http_json(server, ""POST"", ""/prompt"", {""prompt"": workflow, ""client_id"": client_id})
+  File ""D:\AI_Voice_Batch\src\comfy_client.py"", line 53, in http_json
+    raise ComfyUIError(f""HTTP {error.code} {path}: {detail}"") from error
+comfy_client.ComfyUIError: HTTP 400 /prompt: {""error"": {""type"": ""prompt_outputs_failed_validation"", ""message"": ""Prompt outputs failed validation"", ""details"": """", ""extra_info"": {}}, ""node_errors"": {""38"": {""errors"": [{""type"": ""value_smaller_than_min"", ""message"": ""Value 40 smaller than min of 64"", ""details"": ""max_new_tokens"", ""extra_info"": {""input_name"": ""max_new_tokens"", ""input_config"": [""INT"", {""default"": 2048, ""min"": 64, ""max"": 8192, ""step"": 64, ""display"": ""number""}], ""received_value"": 40}}], ""dependent_outputs"": [""32""], ""class_type"": ""Qwen3TTSVoiceDesign""}}}
+"

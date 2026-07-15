@@ -1,0 +1,106 @@
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, Query
+from fastapi.responses import FileResponse, JSONResponse
+
+import run_pipeline
+
+
+# 專案根目錄與前端單檔頁面位置。
+ROOT_DIR = Path(__file__).resolve().parents[2]
+INDEX_HTML = ROOT_DIR / "webui" / "index.html"
+
+
+def character_flow_status() -> list[dict[str, Any]]:
+    """統計每個角色在兩階段流程中的進度，供儀表板流程訊號條使用。"""
+    design_rows = run_pipeline.read_csv_rows(run_pipeline.VOICE_DESIGN_CSV)
+    selection_rows = run_pipeline.read_csv_rows(run_pipeline.VOICE_SELECTION_CSV)
+    profile_rows = run_pipeline.read_csv_rows(run_pipeline.VOICE_PROFILES_CSV)
+    script_rows = run_pipeline.read_csv_rows(run_pipeline.SCRIPT_CSV)
+
+    selection_by_character = {row.get("character_id", "").strip(): row for row in selection_rows}
+    profiles_by_character = {row.get("character_id", "").strip(): row for row in profile_rows}
+
+    # 角色來源：voice_design、script 與 voice_profiles 的聯集（保留出現順序）。
+    characters: list[str] = []
+    for row in [*design_rows, *script_rows, *profile_rows]:
+        character_id = row.get("character_id", "").strip()
+        if character_id and character_id not in characters:
+            characters.append(character_id)
+
+    flow: list[dict[str, Any]] = []
+    for character_id in characters:
+        candidate_dir = run_pipeline.VOICE_DESIGN_OUT / character_id
+        production_dir = run_pipeline.PRODUCTION_OUT / character_id
+        candidate_count = len(list(candidate_dir.rglob("*.wav"))) if candidate_dir.exists() else 0
+        production_count = len(list(production_dir.rglob("*.wav"))) if production_dir.exists() else 0
+
+        selection = selection_by_character.get(character_id, {})
+        selected_path = selection.get("selected_candidate_path", "").strip()
+        profile = profiles_by_character.get(character_id)
+
+        ref_exists = False
+        if profile:
+            ref_audio_path = profile.get("ref_audio_path", "").strip()
+            if ref_audio_path:
+                path = Path(ref_audio_path)
+                resolved = path if path.is_absolute() else ROOT_DIR / path
+                ref_exists = resolved.exists()
+
+        script_take_total = sum(
+            int(row.get("take_count", "0") or 0)
+            for row in script_rows
+            if row.get("character_id", "").strip() == character_id
+        )
+
+        flow.append(
+            {
+                "character_id": character_id,
+                "candidates": candidate_count,
+                "selected": bool(selected_path),
+                "profile": profile is not None,
+                "profile_ref_exists": ref_exists,
+                "production_takes": production_count,
+                "script_take_total": script_take_total,
+            }
+        )
+    return flow
+
+
+def recent_errors(limit: int = 5) -> list[dict[str, str]]:
+    """取出 errors.csv 最後幾筆，供儀表板摘要顯示。"""
+    rows = run_pipeline.read_csv_rows(run_pipeline.ERRORS_CSV)
+    picked = rows[-limit:] if rows else []
+    picked.reverse()
+    return [
+        {
+            "created_at": row.get("created_at", ""),
+            "stage": row.get("stage", ""),
+            "character_id": row.get("character_id", ""),
+            "error": row.get("error", ""),
+        }
+        for row in picked
+    ]
+
+
+def create_app() -> FastAPI:
+    """組裝 FastAPI 應用：靜態頁與 API 路由。"""
+    app = FastAPI(title="AI_Voice_Batch Web 控制台", docs_url=None, redoc_url=None)
+
+    @app.get("/")
+    def index() -> FileResponse:
+        """回傳單檔前端頁面。"""
+        return FileResponse(INDEX_HTML, media_type="text/html")
+
+    @app.get("/api/check")
+    def api_check(server: str = Query(default="")) -> JSONResponse:
+        """結構化健康檢查報告＋流程進度＋最近錯誤摘要。"""
+        report = run_pipeline.collect_check_report(server or None)
+        report["flow"] = character_flow_status()
+        report["recent_errors"] = recent_errors()
+        return JSONResponse(report)
+
+    return app

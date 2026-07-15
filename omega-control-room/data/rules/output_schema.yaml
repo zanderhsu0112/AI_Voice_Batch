@@ -1,0 +1,21 @@
+sections:
+  - Project Brief
+  - Loaded Core Documents
+  - Loaded Patches
+  - Asset Suggestions
+  - Output Instructions
+  - Red Team Checklist
+  - Next Action
+red_team_checklist:
+  - 主憲法是否已載入且沒有衝突？
+  - 補丁是否符合案件類型與目前階段？
+  - 軍火庫建議是否和 output_target 相關？
+  - 是否有明確可執行的下一步？
+output_targets:
+  BGM: 產生音樂方向、情緒曲線、節奏與參考素材。
+  SFX: 產生音效清單、觸發點、命名規則與素材建議。
+  Vocal: 產生人聲角色、語氣、take 規則與交付格式。
+  Cubase: 產生 Cubase 編排、軌道命名、匯出與整理規則。
+  Suno: 產生 Suno prompt、風格限制與版本比較規則。
+  MJ: 產生 Midjourney prompt、視覺限制與變體策略。
+  ComfyUI: 產生 ComfyUI workflow 操作、批次與輸出命名規則。

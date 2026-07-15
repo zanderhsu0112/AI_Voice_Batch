@@ -1,0 +1,23 @@
+defaults:
+  patches: [red_team]
+  timeline: [intake, design, production, qa]
+routes:
+  audio:
+    intake:
+      patches: [stage_intake, audio_design, red_team]
+    design:
+      patches: [audio_design, red_team]
+    production:
+      patches: [stage_production, audio_design, red_team]
+    qa:
+      patches: [red_team]
+  visual:
+    intake:
+      patches: [stage_intake, red_team]
+    production:
+      patches: [stage_production, comfyui_export, red_team]
+  default:
+    intake:
+      patches: [stage_intake, red_team]
+    production:
+      patches: [stage_production, red_team]

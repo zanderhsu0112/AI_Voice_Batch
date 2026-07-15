@@ -1,0 +1,332 @@
+# AI_Voice_Batch 專案總覽
+
+> 本文件是整個 `D:\AI_Voice_Batch` 資料夾的完整說明，目的是讓任何 AI（例如網頁版 Claude）在**看不到實際檔案**的情況下，也能完全掌握專案架構、資料格式與程式邏輯，並能直接產出可用的修改建議或完整程式碼。
+> 最後更新：2026-07-15
+
+---
+
+## 1. 專案是什麼
+
+**Qwen3-TTS 角色語音批次生成器**：讀取 CSV 台詞表與角色設定，透過 Qwen3-TTS 模型（本機直跑或經由 ComfyUI API）批次生成遊戲/影片角色配音 wav 檔，並產生 HTML 試聽頁供人工挑選。
+
+專案演進了三代，三代程式碼都還在：
+
+| 世代 | 進入點 | 生成方式 | 狀態 |
+|---|---|---|---|
+| v1 | `src/batch_generate.py` | 本機直接載入 `qwen-tts` 套件（CustomVoice 預設音色） | 保留，仍可用 |
+| v2 | `src/batch_generate_comfy.py` | ComfyUI API，單一 workflow | 保留 |
+| v3（現行主力） | `src/run_pipeline.py` 總控 | ComfyUI API，**兩階段流程**：Voice Design 設計音色 → Reference Voice 克隆生成正式台詞 | **目前主要使用** |
+
+### v3 兩階段流程（核心概念）
+
+```
+①  data/voice_design.csv          ← 人工填：角色音色描述 prompt + 試音文本
+        │ run_pipeline.bat voice-design
+        ▼
+    out/voice_design_candidates/<角色>/*.wav   ← 每列生成多個候選音色
+    out/voice_design_candidates/index.html     ← HTML 試聽頁
+    data/voice_selection.csv                   ← 自動產生的選音表（人工填 selected_candidate_path）
+        │ run_pipeline.bat apply-selection
+        ▼
+②  data/voice_profiles.csv        ← 每個角色定案的 reference 音檔 + ref_text
+    data/script.csv               ← 人工填：正式台詞表
+        │ run_pipeline.bat production
+        ▼
+    out/production/<角色>/*.wav   ← 正式台詞，每句多個 take
+    out/production/index.html     ← HTML 試聽頁
+```
+
+---
+
+## 2. 目錄結構
+
+```
+D:\AI_Voice_Batch\
+├── AGENTS.md                      # AI 協作規則（見 §3）
+├── PROJECT_OVERVIEW.md            # 本文件
+├── requirements.txt               # qwen-tts, soundfile, torch, pandas, websocket-client
+│
+├── run_pipeline.bat               # v3 總控入口：check / voice-design / apply-selection / production / review
+├── run_check.bat                  # = run_pipeline.py check
+├── run_voice_design.bat           # = run_pipeline.py voice-design
+├── run_apply_selection.bat        # = run_pipeline.py apply-selection
+├── run_production.bat             # = run_pipeline.py production
+├── run_review.bat                 # = run_pipeline.py review
+├── run_batch_generate.bat         # v1 入口（conda activate qwen3-tts 後跑 batch_generate.py）
+│
+├── src\
+│   ├── run_pipeline.py            # v3 總控（見 §5.1）
+│   ├── batch_voice_design.py      # v3 第一階段：候選音色生成（見 §5.2）
+│   ├── batch_generate_from_profile.py  # v3 第二階段：正式台詞生成（見 §5.3）
+│   ├── comfy_client.py            # ComfyUI HTTP/WebSocket API 客戶端（見 §5.4）
+│   ├── batch_generate.py          # v1：本機直跑 qwen-tts（見 §5.5）
+│   ├── batch_generate_comfy.py    # v2：ComfyUI 單 workflow 批次（見 §5.6）
+│   └── test_one_line.py           # 單句冒煙測試（Dylan 音色，輸出 out/test_one_line.wav）
+│
+├── data\
+│   ├── voice_design.csv           # 【階段① 輸入】音色設計表
+│   ├── voice_selection.csv        # 【階段①→② 橋接】選音表（voice-design 後自動產生/更新）
+│   ├── voice_profiles.csv         # 【階段② 輸入】角色 reference voice 定案表
+│   ├── script.csv                 # 【階段② 輸入】正式台詞表
+│   ├── characters.csv             # 【v1 輸入】角色 → 內建 speaker 對照
+│   ├── characters_template.csv    # 範本
+│   └── script_template.csv        # 範本
+│
+├── workflows\                     # ComfyUI 匯出的 API 格式 workflow JSON（見 §6）
+│   ├── qwen_tts_voice_design_api.json      # 階段① 用（Qwen3TTSVoiceDesign）
+│   ├── qwen_tts_reference_voice_api.json   # 階段② 用（Qwen3TTSVoiceClone）
+│   └── qwen_tts_single_line_api.json       # v2 用（內容同 voice_design 版）
+│
+├── logs\
+│   ├── manifest.csv               # v1/v2 成功紀錄
+│   ├── voice_design_manifest.csv  # 階段① 成功/略過紀錄
+│   ├── production_manifest.csv    # 階段② 成功/略過紀錄
+│   └── errors.csv                 # 全部階段共用的失敗紀錄（含 traceback）
+│
+├── out\
+│   ├── voices\<角色>\*.wav                    # v1/v2 輸出
+│   ├── voice_design_candidates\<角色>\*.wav   # 階段① 候選音色 + index.html
+│   ├── production\<角色>\*.wav                # 階段② 正式台詞 + index.html
+│   └── test_one_line.wav
+│
+└── omega-control-room\            # 獨立子專案：Next.js 音訊企劃控制台（見 §8）
+```
+
+---
+
+## 3. 工作規則（來自 AGENTS.md，修改程式時必須遵守）
+
+1. **不要覆蓋已存在的 wav**（程式遇到同名檔一律 skip 並記錄 `skipped_exists`）。
+2. **不要刪除 `out/voices` 裡的檔案**。
+3. **所有 Python 程式都要有中文註解**（docstring 與註解一律中文）。
+4. 失敗時要寫入 `logs/errors.csv`；成功時要寫入對應 manifest CSV。
+5. 所有 CSV 讀寫使用 **`utf-8-sig`** 編碼（讓 Excel 開啟不亂碼）。
+6. 檔名一律先經過 `safe_filename_part()` 清理 Windows 不合法字元（`<>:"/\|?*` 與空白 → `_`）。
+
+執行環境：Windows 11、Python 3.10/3.12、conda 環境名 `qwen3-tts`、ComfyUI 桌面版（input 目錄在 `~\Documents\ComfyUI\input`）。
+
+---
+
+## 4. 資料格式（CSV Schema）
+
+所有 CSV 皆為 `utf-8-sig` 編碼、逗號分隔、第一列表頭。
+
+### 4.1 `data/voice_design.csv`（階段① 輸入）
+
+| 欄位 | 說明 |
+|---|---|
+| `voice_id` | 音色編號；**同角色連續多列可留空沿用上一列** |
+| `character_id` | 角色 ID（會成為輸出子資料夾名，可為中文）；可留空沿用 |
+| `voice_design_prompt` | 給 Qwen3TTS VoiceDesign 的音色描述（英文較穩）；可留空沿用 |
+| `audition_text` | 試音文本（每列一句，**不可留空**） |
+| `audition_count` | 每句要生成幾個候選（正整數，不可留空） |
+
+實例：
+```csv
+voice_id,character_id,voice_design_prompt,audition_text,audition_count
+1,獅鷲獸,"One short fatal griffin cry. Deep lion-like chest impact...",HRRRGH—KRAAAAW! SKRREEEAAAH—rrrgh... hh...,10
+,,,RAAAGH! ...rrgh.,10
+,,,HRRGH—KRAAAAW! ...rrrugh...,10
+```
+同一 `(voice_id, character_id)` 的第 N 列會編為 `sampleNN`，輸出檔名：
+`out/voice_design_candidates/<character_id>/<voice_id>_<character_id>_sample{NN}_candidate{MM}.wav`
+
+### 4.2 `data/voice_selection.csv`（自動產生，人工只填一欄）
+
+| 欄位 | 說明 |
+|---|---|
+| `character_id` | 由 voice_design.csv 帶入 |
+| `selected_candidate_path` | **人工填**：選中的候選 wav 相對路徑 |
+| `ref_text` | 該候選音檔說的文字（預設帶入 audition_text，可改） |
+| `language` | 預設 `Chinese` |
+| `profile_id` | 預設 `<character_id>_PROFILE_001` |
+
+`voice-design` 指令會產生/更新此檔並**保留人工已填的值**；`apply-selection` 讀它寫進 voice_profiles.csv。
+
+### 4.3 `data/voice_profiles.csv`（階段② 輸入）
+
+| 欄位 | 說明 |
+|---|---|
+| `character_id` | 角色 ID，對應 script.csv |
+| `profile_id` | 如 `AKI_PROFILE_001` |
+| `ref_audio_path` | reference wav 路徑（相對於專案根目錄或絕對路徑） |
+| `ref_text` | reference wav 裡說的文字 |
+| `language` | 如 `Chinese` |
+
+### 4.4 `data/script.csv`（階段② / v1 / v2 共用輸入）
+
+| 欄位 | 說明 |
+|---|---|
+| `line_id` | 台詞編號，如 `S01_001` |
+| `character_id` | 角色 ID |
+| `text` | 台詞文字 |
+| `emotion` | 情緒標籤（進檔名；階段②也會填入 workflow 的 `instruct` 欄位） |
+| `take_count` | 每句生成幾個 take（正整數） |
+
+實例：
+```csv
+line_id,character_id,text,emotion,take_count
+S01_001,AKI,我們已經沒有退路了。,serious,3
+S01_002,LUNA,等一下，你真的要進去嗎？,nervous,3
+S01_003,BOSS,終於來到這裡了嗎。,dark,3
+```
+輸出檔名：`out/production/<character_id>/<line_id>_<character_id>_<emotion>_take{NN}.wav`
+
+### 4.5 `data/characters.csv`（僅 v1 使用）
+
+| 欄位 | 說明 |
+|---|---|
+| `character_id` | 角色 ID |
+| `speaker` | qwen-tts 內建說話人（Dylan / Vivian / Uncle_Fu…） |
+| `language` | 如 `Chinese` |
+| `base_instruct` | 基礎聲音描述；v1 會組合成 `{base_instruct}；這句台詞的情緒是：{emotion}` |
+
+### 4.6 logs 欄位
+
+- `voice_design_manifest.csv`：`created_at, voice_id, character_id, candidate, voice_design_prompt, audition_text, output_path, source_output, status`
+- `production_manifest.csv`：`created_at, line_id, character_id, profile_id, emotion, take, text, ref_audio_path, ref_text, language, output_path, source_output, status`
+- `manifest.csv`（v1/v2）：`created_at, line_id, character_id, emotion, take, text, output_path, status`
+- `errors.csv`（共用，append）：`created_at, stage, line_id/voice_id, character_id, profile_id, emotion, take/candidate, output_path, error, traceback`
+- status 值：`generated`（v1）、`generated_comfy`、`skipped_exists`
+
+---
+
+## 5. 程式碼細節
+
+### 5.1 `src/run_pipeline.py` — v3 總控（約 400 行）
+
+CLI：`python src/run_pipeline.py {check|status|voice-design|apply-selection|production|review} [--server 127.0.0.1:8188]`
+
+- **常數**：server 自動偵測候選 `("127.0.0.1:8000", "127.0.0.1:8188", "127.0.0.1:8189", "127.0.0.1:8190")`，用 `GET /system_stats` 判斷存活。
+- **`check`**：檢查 ComfyUI 連線與 queue、兩個 workflow JSON 是否存在、三個 CSV 欄位是否齊全、voice_profiles 的 ref wav 是否存在、輸出 wav 數量與 manifest 統計。
+- **`voice-design`**：`subprocess` 呼叫 `batch_voice_design.py --server <偵測到的server>` → `ensure_voice_selection()`（產生/合併 voice_selection.csv）→ 產生候選試聽頁 `out/voice_design_candidates/index.html`。
+- **`apply-selection`**：讀 voice_selection.csv，驗證 `selected_candidate_path` 存在後，以 character_id 為 key upsert 進 voice_profiles.csv。
+- **`production`**：`subprocess` 呼叫 `batch_generate_from_profile.py` → 產生 `out/production/index.html`。
+- **`review`**：只重新產生兩個 HTML 試聽頁。
+- **HTML 試聽頁**（`render_audio_table`）：表格含 檔案路徑 / `<audio controls>` / 長度 / 取樣率 / 聲道 / sha256 前12碼 hash / 重複標記（同 hash 出現多次標「是」）。
+
+### 5.2 `src/batch_voice_design.py` — 階段①（約 340 行）
+
+- 讀 `voice_design.csv`（含留空沿用邏輯、逐列驗證，錯誤訊息帶列號）。
+- 每列 × `audition_count` 個 candidate；輸出已存在 → skip 記 `skipped_exists`。
+- **seed 穩定化**：`sha256(voice_id|character_id|candidate_number)` 前 15 hex 轉 int，確保重跑同 candidate seed 相同、不同 candidate seed 不同。
+- 用 `replace_workflow_fields()` 把 workflow 裡的 `text`（=audition_text）、`filename_prefix`、`voice_instruction`/`voice_design_prompt`（=prompt）、`seed`、`max_new_tokens`（預設 **64**）遞迴替換後送 ComfyUI。
+- 下載結果：取 history 第一個 audio 輸出，若非 wav 用 `soundfile` 轉檔；**長度 > 20 秒視為生成雜音直接報錯**（`DEFAULT_MAX_DURATION_SECONDS = 20.0`）。先寫 `*.__comfy_tmp*` 暫存檔再 rename，失敗時清掉暫存。
+
+### 5.3 `src/batch_generate_from_profile.py` — 階段②（約 410 行）
+
+- 讀 `script.csv` + `voice_profiles.csv`；每句台詞用 `find_profile()` 找同 character_id 的第一筆 profile，找不到記 error 跳下一句。
+- **reference 音檔上傳方式**：複製到 ComfyUI input 目錄 `~\Documents\ComfyUI\input\{profile_id}_{sha256(路徑)前10碼}{副檔名}`；同名同大小直接沿用，同名不同大小報錯。
+- workflow 替換：`text`/`target_text`（台詞）、`ref_text`/`reference_text`/`prompt_text`（多欄位名相容不同 workflow）、`language`/`target_language`、`instruct`（=emotion 欄位）、`seed`（`sha256(line_id|character_id|profile_id|take)`）、`max_new_tokens=64`。另用 `replace_load_audio_filename()` 只改 **LoadAudio 節點**的 `audio` 欄位（避免破壞節點連線）。
+- 音長上限 **30 秒**（`DEFAULT_MAX_DURATION_SECONDS = 30.0`），其餘下載/防覆蓋邏輯同階段①。
+
+### 5.4 `src/comfy_client.py` — ComfyUI API 客戶端（約 245 行）
+
+純標準庫 + `websocket-client`，無其他依賴。公開介面：
+
+```python
+DEFAULT_SERVER = "127.0.0.1:8188"
+class ComfyUIError(RuntimeError)
+run_workflow(server, workflow) -> (prompt_id, history)
+    # 流程：先開 ws://{server}/ws?clientId={uuid}（timeout 3600 秒，模型首載很慢）
+    # → POST /prompt {"prompt": workflow, "client_id": ...}
+    # → 等 ws 訊息：type=executing 且 node=None 且 prompt_id 相符 = 完成
+    #             type=execution_error = 拋 ComfyUIError
+    # → GET /history/{prompt_id}
+replace_workflow_fields(workflow, text, filename_prefix, extra_inputs=None) -> dict
+    # deepcopy 後「遞迴依 key 名替換值」：任何節點 inputs 裡 key 名命中就換
+extract_output_files(history) -> [{"filename","subfolder","type","kind"}]
+    # 掃 history["outputs"]，收 audio/images/videos/gifs
+download_output_file(server, output_file) -> bytes   # GET /view?filename=...
+extract_output_paths(history) -> [str]               # v2 沿用的舊介面
+```
+
+已知小瑕疵：檔案頂部 `DEFAULT_SERVER` 重複定義兩次（無害）；`open_websocket` 的型別註解 `websocket.WebSocket` 寫在函式簽名上，但 `import websocket` 在函式內部（因 `from __future__ import annotations` 而不會爆，屬技術債）。
+
+### 5.5 `src/batch_generate.py` — v1（約 200 行）
+
+不經 ComfyUI，直接 `Qwen3TTSModel.from_pretrained("Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice")`（CUDA 用 bf16，否則 CPU fp32），對 `script.csv` × `characters.csv` 逐句呼叫 `model.generate_custom_voice(text, language, speaker, instruct)`，輸出到 `out/voices/`。
+
+### 5.6 `src/batch_generate_comfy.py` — v2（約 190 行）
+
+讀 `script.csv`，用 `workflows/qwen_tts_single_line_api.json` 經 ComfyUI 生成；只替換 `text` 與 `filename_prefix`，輸出留在 ComfyUI output 目錄（manifest 記 ComfyUI 端相對路徑），本機 `out/voices/` 僅用來判斷是否 skip。
+
+---
+
+## 6. ComfyUI Workflows（API 格式 JSON）
+
+依賴 ComfyUI 自訂節點包（Qwen3-TTS 節點）。節點結構：
+
+**`qwen_tts_voice_design_api.json`**（與 `qwen_tts_single_line_api.json` 內容相同）：
+- 節點 30 `Qwen3TTSLoader`：`model_repo="Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign"`, `download_source="ModelScope"`, `precision="bf16"`, `attn_mode="sdpa"`, `auto_download=true`
+- 節點 38 `Qwen3TTSVoiceDesign`：inputs 含 `text`, `voice_instruction`, `language="Chinese"`, `output_mode="Concatenate (Merge)"`, `seed`, `max_new_tokens`, `temperature=1`, `top_p=0.85`, `top_k=50`, `repetition_penalty=1.05`, `subtalker_*` 等
+- 節點 32 `SaveAudio`：輸出 **FLAC**（`filename_prefix` 會被腳本替換；因此 Python 端才需要 flac→wav 轉檔）
+
+**`qwen_tts_reference_voice_api.json`**：
+- 節點 6 `LoadAudio`（reference wav，檔名由 `replace_load_audio_filename()` 替換）
+- 節點 33 `Qwen3TTSLoader`
+- 節點 35 `Qwen3TTSVoiceClonePrompt`（吃 ref audio + ref_text）
+- 節點 38 `Qwen3TTSVoiceClone`（吃 target text + instruct + seed）
+- 節點 8 `SaveAudio`
+
+注意：JSON 內的中文字串目前是亂碼（當初以錯誤編碼匯出），但欄位替換是靠 key 名，執行不受影響；重新從 ComfyUI 匯出可修復。
+
+---
+
+## 7. 目前專案狀態（2026-07-15）
+
+- v1 測試輸出存在：`out/voices/` 有 AKI/LUNA/BOSS 各 3 takes（2026-06-11）。
+- v3 production 跑過：`out/production/` 有 AKI/LUNA/BOSS 各 3 takes + index.html（2026-06-15）。
+- 最近工作是「**獅鷲獸**」怪物叫聲設計：`data/voice_design.csv` 現有 3 句試音 × 10 candidates；`out/voice_design_candidates/獅鷲獸/` 已有部分輸出。
+- `logs/errors.csv` 有 160KB 歷史錯誤紀錄（開發期累積，屬正常）。
+- `data/voice_profiles.csv` 目前指向的 `VD_AKI_001_...` 等候選檔案是舊命名，**實際檔案可能已不存在**（`run_pipeline.bat check` 會回報）。
+- 本資料夾**不是 git repository**。
+
+---
+
+## 8. 子專案：`omega-control-room/`（獨立，與 TTS pipeline 無程式相依）
+
+Next.js + TypeScript + Tailwind + Vitest 的「音訊企劃控制台」，**尚在早期骨架階段**（只有 `lib/` 與 `data/`，還沒有 `app/` 頁面、沒有 node_modules）。
+
+概念：管理音訊專案案件（case），依 案件階段（intake/design/production/qa）× 輸出目標（BGM/SFX/Vocal/Cubase/Suno/MJ/ComfyUI）套用規則，把 markdown 知識文件（constitution/navigator/patches）組合成給 AI 的「context pack」。
+
+- `lib/types.ts`：核心型別（`ProjectCase`, `PatchManifest`, `StageRouter`, `OutputSchema`, `ContextPack`…）
+- `lib/paths.ts` / `file-store.ts` / `csv.ts` / `context-generator.ts`：檔案存取與 context pack 組裝邏輯
+- `data/constitution/main_constitution.md`、`data/navigator/system_navigator.md`：核心知識文件
+- `data/patches/*.md`：可插拔知識模組（audio_design, comfyui_export, red_team, stage_intake, stage_production）
+- `data/rules/*.yaml`：`patch_manifest.yaml`（patch 註冊表）、`stage_router.yaml`（階段→patch 路由）、`output_schema.yaml`（輸出格式定義）
+- `package.json` scripts：`dev` / `build` / `test`（vitest）
+
+---
+
+## 9. 常用操作速查
+
+```bat
+:: 健康檢查（ComfyUI 連線、CSV 欄位、檔案存在性）
+run_pipeline.bat check
+
+:: 階段①：編輯 data\voice_design.csv 後生成候選音色 + 試聽頁 + 選音表
+run_pipeline.bat voice-design
+
+:: 人工：開 out\voice_design_candidates\index.html 試聽，
+::       把選中的 wav 路徑填進 data\voice_selection.csv 的 selected_candidate_path
+
+:: 套用選音 → 寫入 data\voice_profiles.csv
+run_pipeline.bat apply-selection
+
+:: 階段②：編輯 data\script.csv 後生成正式台詞
+run_pipeline.bat production
+
+:: 只重建 HTML 試聽頁
+run_pipeline.bat review
+```
+
+前置條件：ComfyUI 已啟動（自動偵測 8000/8188/8189/8190 埠，或 `--server` 指定）且已安裝 Qwen3-TTS 自訂節點。
+
+## 10. 給 AI 的修改指引
+
+- 修改生成邏輯 → 動 `batch_voice_design.py`（階段①）或 `batch_generate_from_profile.py`（階段②）；兩檔有大量平行結構（`safe_filename_part`、`append_csv_row`、`save_comfy_audio_as_wav` 幾乎相同），改一邊時考慮同步另一邊，或提案抽共用模組。
+- 修改流程編排 / 檢查 / HTML 頁 → 動 `run_pipeline.py`。
+- 修改 ComfyUI 通訊 → 動 `comfy_client.py`（注意 `replace_workflow_fields` 是「遞迴依 key 名全域替換」，新增欄位時只要 workflow 節點 inputs 有那個 key 名就會被換掉）。
+- 新增 CSV 欄位 → 同步更新：對應 loader 的 `required_columns`、`run_pipeline.py` 的 `print_check` 檢查清單、manifest fieldnames。
+- 永遠遵守 §3 規則（不覆蓋 wav、中文註解、utf-8-sig、錯誤進 errors.csv）。

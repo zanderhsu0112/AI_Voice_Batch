@@ -1,0 +1,499 @@
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import html
+import json
+import subprocess
+import sys
+import wave
+from collections import Counter, defaultdict
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+from urllib.error import URLError
+from urllib.request import urlopen
+
+
+# 專案根目錄與常用資料夾。
+ROOT_DIR = Path(__file__).resolve().parents[1]
+DATA_DIR = ROOT_DIR / "data"
+LOG_DIR = ROOT_DIR / "logs"
+OUT_DIR = ROOT_DIR / "out"
+WORKFLOW_DIR = ROOT_DIR / "workflows"
+
+VOICE_DESIGN_CSV = DATA_DIR / "voice_design.csv"
+VOICE_SELECTION_CSV = DATA_DIR / "voice_selection.csv"
+VOICE_PROFILES_CSV = DATA_DIR / "voice_profiles.csv"
+SCRIPT_CSV = DATA_DIR / "script.csv"
+
+VOICE_DESIGN_WORKFLOW = WORKFLOW_DIR / "qwen_tts_voice_design_api.json"
+REFERENCE_WORKFLOW = WORKFLOW_DIR / "qwen_tts_reference_voice_api.json"
+
+VOICE_DESIGN_OUT = OUT_DIR / "voice_design_candidates"
+PRODUCTION_OUT = OUT_DIR / "production"
+
+VOICE_DESIGN_MANIFEST = LOG_DIR / "voice_design_manifest.csv"
+PRODUCTION_MANIFEST = LOG_DIR / "production_manifest.csv"
+ERRORS_CSV = LOG_DIR / "errors.csv"
+
+SERVER_CANDIDATES = ("127.0.0.1:8000", "127.0.0.1:8188", "127.0.0.1:8189", "127.0.0.1:8190")
+
+
+def read_csv_rows(path: Path) -> list[dict[str, str]]:
+    """用 utf-8-sig 讀取 CSV，缺檔時回傳空清單。"""
+    if not path.exists():
+        return []
+
+    with path.open("r", encoding="utf-8-sig", newline="") as file:
+        reader = csv.DictReader(file)
+        return [{key: value or "" for key, value in row.items()} for row in reader]
+
+
+def write_csv_rows(path: Path, fieldnames: list[str], rows: list[dict[str, Any]]) -> None:
+    """用 utf-8-sig 寫入 CSV，供人工用 Excel 開啟時不亂碼。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8-sig", newline="") as file:
+        writer = csv.DictWriter(file, fieldnames=fieldnames)
+        writer.writeheader()
+        for row in rows:
+            writer.writerow({fieldname: row.get(fieldname, "") for fieldname in fieldnames})
+
+
+def csv_fieldnames(path: Path) -> set[str]:
+    """讀取 CSV 表頭，用於 preflight 檢查欄位。"""
+    if not path.exists():
+        return set()
+
+    with path.open("r", encoding="utf-8-sig", newline="") as file:
+        reader = csv.DictReader(file)
+        return set(reader.fieldnames or [])
+
+
+def request_json(server: str, path: str, timeout: int = 5) -> dict[str, Any]:
+    """呼叫 ComfyUI JSON API。"""
+    with urlopen(f"http://{server}{path}", timeout=timeout) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
+def detect_server(preferred_server: str | None = None) -> str:
+    """自動偵測可用的 ComfyUI server。"""
+    servers = [preferred_server] if preferred_server else []
+    servers.extend(server for server in SERVER_CANDIDATES if server not in servers)
+
+    for server in servers:
+        if not server:
+            continue
+        try:
+            stats = request_json(server, "/system_stats")
+        except (OSError, URLError, TimeoutError, json.JSONDecodeError):
+            continue
+
+        if "system" in stats:
+            return server
+
+    raise RuntimeError("找不到可連線的 ComfyUI，請確認已啟動，或加上 --server 127.0.0.1:8000")
+
+
+def count_manifest_status(path: Path) -> Counter[str]:
+    """統計 manifest 裡各 status 的數量。"""
+    return Counter(row.get("status", "") for row in read_csv_rows(path))
+
+
+def audio_info(path: Path) -> dict[str, Any]:
+    """讀取 wav 基本資訊，失敗時回傳錯誤字串。"""
+    try:
+        with wave.open(str(path), "rb") as wav_file:
+            frames = wav_file.getnframes()
+            sample_rate = wav_file.getframerate()
+            channels = wav_file.getnchannels()
+            duration = frames / sample_rate if sample_rate else 0
+    except Exception as error:
+        return {"error": str(error)}
+
+    return {
+        "sample_rate": sample_rate,
+        "channels": channels,
+        "duration": duration,
+        "size": path.stat().st_size,
+        "hash": hashlib.sha256(path.read_bytes()).hexdigest()[:12],
+    }
+
+
+def validate_csv_columns(name: str, path: Path, required_columns: set[str]) -> list[str]:
+    """檢查 CSV 是否存在且欄位完整。"""
+    messages: list[str] = []
+    if not path.exists():
+        messages.append(f"[缺檔] {name}: {path}")
+        return messages
+
+    missing = required_columns - csv_fieldnames(path)
+    if missing:
+        messages.append(f"[缺欄位] {name}: {', '.join(sorted(missing))}")
+    else:
+        messages.append(f"[OK] {name}")
+    return messages
+
+
+def check_profiles() -> list[str]:
+    """檢查 voice_profiles.csv 的 reference wav 是否存在。"""
+    messages: list[str] = []
+    for row in read_csv_rows(VOICE_PROFILES_CSV):
+        character_id = row.get("character_id", "")
+        ref_audio_path = row.get("ref_audio_path", "").strip()
+        path = Path(ref_audio_path)
+        resolved_path = path if path.is_absolute() else ROOT_DIR / path
+        if not ref_audio_path:
+            messages.append(f"[缺 ref_audio_path] {character_id}")
+        elif not resolved_path.exists():
+            messages.append(f"[找不到 reference wav] {character_id}: {resolved_path}")
+    return messages
+
+
+def _check_item(status: str, cli_line: str, message: str = "", fix: str = "") -> dict[str, str]:
+    """組出健康檢查單項結果；cli_line 是 CLI 逐行輸出用的原文。"""
+    return {
+        "status": status,
+        "cli_line": cli_line,
+        "message": message or cli_line,
+        "fix": fix,
+    }
+
+
+def collect_comfyui_section(preferred_server: str | None) -> dict[str, Any]:
+    """蒐集 ComfyUI 連線與 queue 狀態。"""
+    items: list[dict[str, str]] = []
+    server = ""
+    try:
+        server = detect_server(preferred_server)
+        queue = request_json(server, "/queue")
+        running = len(queue.get("queue_running", []))
+        pending = len(queue.get("queue_pending", []))
+        items.append(_check_item("pass", f"[OK] server: {server}", f"已連線 ComfyUI：{server}"))
+        items.append(
+            _check_item(
+                "pass",
+                f"[OK] queue: running={running} pending={pending}",
+                f"佇列狀態：執行中 {running}、等待中 {pending}",
+            )
+        )
+    except Exception as error:
+        items.append(
+            _check_item(
+                "fail",
+                f"[失敗] {error}",
+                str(error),
+                "請先啟動 ComfyUI，或在設定與工具指定正確的伺服器位址後重新偵測。",
+            )
+        )
+    return {"id": "comfyui", "title": "ComfyUI", "server": server, "items": items}
+
+
+def collect_workflows_section() -> dict[str, Any]:
+    """蒐集 workflow JSON 檔案存在性。"""
+    items: list[dict[str, str]] = []
+    for path in (VOICE_DESIGN_WORKFLOW, REFERENCE_WORKFLOW):
+        exists = path.exists()
+        relative = path.relative_to(ROOT_DIR)
+        items.append(
+            _check_item(
+                "pass" if exists else "fail",
+                f"[{'OK' if exists else '缺檔'}] {relative}",
+                f"{relative}{'' if exists else '（缺檔）'}",
+                "" if exists else "請從 ComfyUI 以 API 格式重新匯出 workflow 並放到 workflows/ 資料夾。",
+            )
+        )
+    return {"id": "workflows", "title": "Workflows", "items": items}
+
+
+def collect_csv_section() -> dict[str, Any]:
+    """蒐集 CSV 欄位完整性與 voice_profiles 的 reference wav 存在性。"""
+    items: list[dict[str, str]] = []
+    checks = [
+        ("voice_design.csv", VOICE_DESIGN_CSV, {"voice_id", "character_id", "voice_design_prompt", "audition_text", "audition_count"}),
+        ("voice_profiles.csv", VOICE_PROFILES_CSV, {"character_id", "profile_id", "ref_audio_path", "ref_text", "language"}),
+        ("script.csv", SCRIPT_CSV, {"line_id", "character_id", "text", "emotion", "take_count"}),
+    ]
+    for name, path, columns in checks:
+        for message in validate_csv_columns(name, path, columns):
+            failed = not message.startswith("[OK]")
+            items.append(
+                _check_item(
+                    "fail" if failed else "pass",
+                    message,
+                    message,
+                    "請檢查 data/ 底下的 CSV 是否存在且表頭欄位完整。" if failed else "",
+                )
+            )
+
+    for message in check_profiles():
+        items.append(
+            _check_item(
+                "warn",
+                message,
+                message,
+                "到「試聽選音」重新選音後套用，或到「角色檔案」修正 ref_audio_path。",
+            )
+        )
+    return {"id": "csv", "title": "CSV", "items": items}
+
+
+def collect_outputs_section() -> dict[str, Any]:
+    """蒐集輸出 wav 數量與 manifest / errors 統計。"""
+    voice_design_count = len(list(VOICE_DESIGN_OUT.rglob("*.wav"))) if VOICE_DESIGN_OUT.exists() else 0
+    production_count = len(list(PRODUCTION_OUT.rglob("*.wav"))) if PRODUCTION_OUT.exists() else 0
+    voice_manifest = dict(count_manifest_status(VOICE_DESIGN_MANIFEST))
+    production_manifest = dict(count_manifest_status(PRODUCTION_MANIFEST))
+    error_count = len(read_csv_rows(ERRORS_CSV))
+
+    items = [
+        _check_item("pass", f"voice design wav: {voice_design_count}"),
+        _check_item("pass", f"production wav: {production_count}"),
+        _check_item("pass", f"voice manifest: {voice_manifest}"),
+        _check_item("pass", f"production manifest: {production_manifest}"),
+        _check_item("pass", f"errors: {error_count}"),
+    ]
+    return {
+        "id": "outputs",
+        "title": "Outputs",
+        "items": items,
+        "stats": {
+            "voice_design_wav": voice_design_count,
+            "production_wav": production_count,
+            "voice_design_manifest": voice_manifest,
+            "production_manifest": production_manifest,
+            "errors": error_count,
+        },
+    }
+
+
+def collect_check_report(preferred_server: str | None = None) -> dict[str, Any]:
+    """蒐集整體流程健康檢查，回傳結構化報告供 CLI 列印與 Web API 使用。"""
+    return {
+        "generated_at": datetime.now().isoformat(timespec="seconds"),
+        "sections": [
+            collect_comfyui_section(preferred_server),
+            collect_workflows_section(),
+            collect_csv_section(),
+            collect_outputs_section(),
+        ],
+    }
+
+
+def print_check(args: argparse.Namespace) -> None:
+    """輸出整體流程健康檢查。"""
+    report = collect_check_report(args.server)
+    for index, section in enumerate(report["sections"]):
+        prefix = "" if index == 0 else "\n"
+        print(f"{prefix}== {section['title']} ==")
+        for item in section["items"]:
+            print(item["cli_line"])
+
+
+def run_subprocess(script_name: str, server: str) -> None:
+    """呼叫既有批次腳本，避免重複維護生成邏輯。"""
+    command = [sys.executable, str(ROOT_DIR / "src" / script_name), "--server", server]
+    subprocess.run(command, cwd=ROOT_DIR, check=True)
+
+
+def ensure_voice_selection() -> None:
+    """依 voice_design.csv 與候選 wav 產生或更新 voice_selection.csv。"""
+    design_rows = read_csv_rows(VOICE_DESIGN_CSV)
+    existing_rows = {row.get("character_id", ""): row for row in read_csv_rows(VOICE_SELECTION_CSV)}
+    rows: list[dict[str, Any]] = []
+
+    for design in design_rows:
+        character_id = design.get("character_id", "").strip()
+        if not character_id:
+            continue
+
+        existing = existing_rows.get(character_id, {})
+        rows.append(
+            {
+                "character_id": character_id,
+                "selected_candidate_path": existing.get("selected_candidate_path", ""),
+                "ref_text": existing.get("ref_text", design.get("audition_text", "")),
+                "language": existing.get("language", "Chinese"),
+                "profile_id": existing.get("profile_id", f"{character_id}_PROFILE_001"),
+            }
+        )
+
+    write_csv_rows(
+        VOICE_SELECTION_CSV,
+        ["character_id", "selected_candidate_path", "ref_text", "language", "profile_id"],
+        rows,
+    )
+    print(f"已更新 {VOICE_SELECTION_CSV.relative_to(ROOT_DIR)}")
+
+
+def apply_voice_selection(_: argparse.Namespace) -> None:
+    """把 voice_selection.csv 轉成 voice_profiles.csv。"""
+    ensure_voice_selection()
+    selection_rows = read_csv_rows(VOICE_SELECTION_CSV)
+    profile_rows = read_csv_rows(VOICE_PROFILES_CSV)
+    profiles_by_character = {row.get("character_id", ""): row for row in profile_rows}
+    applied_count = 0
+
+    for row in selection_rows:
+        character_id = row.get("character_id", "").strip()
+        selected_candidate_path = row.get("selected_candidate_path", "").strip()
+        if not character_id or not selected_candidate_path:
+            continue
+
+        candidate_path = Path(selected_candidate_path)
+        resolved_path = candidate_path if candidate_path.is_absolute() else ROOT_DIR / candidate_path
+        if not resolved_path.exists():
+            raise FileNotFoundError(f"找不到選中的候選音檔：{resolved_path}")
+
+        profiles_by_character[character_id] = {
+            "character_id": character_id,
+            "profile_id": row.get("profile_id", "").strip() or f"{character_id}_PROFILE_001",
+            "ref_audio_path": selected_candidate_path,
+            "ref_text": row.get("ref_text", ""),
+            "language": row.get("language", "Chinese"),
+        }
+        applied_count += 1
+
+    write_csv_rows(
+        VOICE_PROFILES_CSV,
+        ["character_id", "profile_id", "ref_audio_path", "ref_text", "language"],
+        list(profiles_by_character.values()),
+    )
+    print(f"已套用 {applied_count} 個角色到 {VOICE_PROFILES_CSV.relative_to(ROOT_DIR)}")
+
+
+def relative_audio_src(index_path: Path, audio_path: Path) -> str:
+    """產生 HTML audio src 使用的相對路徑。"""
+    return html.escape(audio_path.relative_to(index_path.parent).as_posix())
+
+
+def render_audio_table(title: str, index_path: Path, files: list[Path]) -> str:
+    """把 wav 清單轉成可試聽的 HTML 表格。"""
+    rows = []
+    hash_counter = Counter()
+    info_by_file: dict[Path, dict[str, Any]] = {}
+
+    for wav_path in files:
+        info = audio_info(wav_path)
+        info_by_file[wav_path] = info
+        if "hash" in info:
+            hash_counter[info["hash"]] += 1
+
+    for wav_path in files:
+        info = info_by_file[wav_path]
+        duplicate = "是" if info.get("hash") and hash_counter[info["hash"]] > 1 else ""
+        duration = f"{info.get('duration', 0):.2f}s" if "duration" in info else html.escape(info.get("error", "讀取失敗"))
+        rows.append(
+            "<tr>"
+            f"<td>{html.escape(str(wav_path.relative_to(ROOT_DIR)))}</td>"
+            f"<td><audio controls src=\"{relative_audio_src(index_path, wav_path)}\"></audio></td>"
+            f"<td>{duration}</td>"
+            f"<td>{html.escape(str(info.get('sample_rate', '')))}</td>"
+            f"<td>{html.escape(str(info.get('channels', '')))}</td>"
+            f"<td>{html.escape(str(info.get('hash', '')))}</td>"
+            f"<td>{duplicate}</td>"
+            "</tr>"
+        )
+
+    return f"""
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <title>{html.escape(title)}</title>
+  <style>
+    body {{ font-family: system-ui, sans-serif; margin: 24px; line-height: 1.5; }}
+    table {{ border-collapse: collapse; width: 100%; }}
+    th, td {{ border: 1px solid #ddd; padding: 8px; vertical-align: middle; }}
+    th {{ background: #f4f4f4; text-align: left; }}
+    audio {{ width: 260px; }}
+    code {{ background: #f4f4f4; padding: 2px 4px; }}
+  </style>
+</head>
+<body>
+  <h1>{html.escape(title)}</h1>
+  <p>產生時間：{html.escape(datetime.now().isoformat(timespec="seconds"))}</p>
+  <table>
+    <thead>
+      <tr><th>檔案</th><th>試聽</th><th>長度</th><th>取樣率</th><th>聲道</th><th>Hash</th><th>重複</th></tr>
+    </thead>
+    <tbody>
+      {''.join(rows)}
+    </tbody>
+  </table>
+</body>
+</html>
+"""
+
+
+def generate_voice_design_review() -> None:
+    """產生候選音色 HTML 試聽頁。"""
+    files = sorted(VOICE_DESIGN_OUT.rglob("*.wav")) if VOICE_DESIGN_OUT.exists() else []
+    index_path = VOICE_DESIGN_OUT / "index.html"
+    index_path.parent.mkdir(parents=True, exist_ok=True)
+    index_path.write_text(render_audio_table("Voice Design Candidates", index_path, files), encoding="utf-8")
+    print(f"已產生 {index_path}")
+
+
+def generate_production_review() -> None:
+    """產生正式台詞 HTML 試聽頁。"""
+    files = sorted(PRODUCTION_OUT.rglob("*.wav")) if PRODUCTION_OUT.exists() else []
+    index_path = PRODUCTION_OUT / "index.html"
+    index_path.parent.mkdir(parents=True, exist_ok=True)
+    index_path.write_text(render_audio_table("Production Takes", index_path, files), encoding="utf-8")
+    print(f"已產生 {index_path}")
+
+
+def run_voice_design(args: argparse.Namespace) -> None:
+    """執行第一階段並產生選音輔助檔。"""
+    server = detect_server(args.server)
+    run_subprocess("batch_voice_design.py", server)
+    ensure_voice_selection()
+    generate_voice_design_review()
+
+
+def run_production(args: argparse.Namespace) -> None:
+    """執行第二階段並產生正式台詞試聽頁。"""
+    server = detect_server(args.server)
+    run_subprocess("batch_generate_from_profile.py", server)
+    generate_production_review()
+
+
+def run_review(_: argparse.Namespace) -> None:
+    """重新產生所有 HTML 試聽頁。"""
+    generate_voice_design_review()
+    generate_production_review()
+
+
+def parse_args() -> argparse.Namespace:
+    """解析總控命令列參數。"""
+    parser = argparse.ArgumentParser(description="Qwen3-TTS 兩階段角色聲音流程總控")
+    parser.add_argument(
+        "command",
+        choices=["check", "status", "voice-design", "apply-selection", "production", "review"],
+        help="要執行的流程步驟",
+    )
+    parser.add_argument("--server", default="", help="ComfyUI server；留空時自動偵測")
+    return parser.parse_args()
+
+
+def main() -> None:
+    """依命令執行對應流程。"""
+    args = parse_args()
+    args.server = args.server or None
+
+    if args.command in {"check", "status"}:
+        print_check(args)
+    elif args.command == "voice-design":
+        run_voice_design(args)
+    elif args.command == "apply-selection":
+        apply_voice_selection(args)
+    elif args.command == "production":
+        run_production(args)
+    elif args.command == "review":
+        run_review(args)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,92 @@
+{
+  "6": {
+    "inputs": {
+      "audio": "ComfyUI_00675_.flac",
+      "audioUI": "/api/view?filename=ComfyUI_00675_.flac&type=input&subfolder=&rand=0.4028896638430475"
+    },
+    "class_type": "LoadAudio",
+    "_meta": {
+      "title": "Load Audio"
+    }
+  },
+  "8": {
+    "inputs": {
+      "filename_prefix": "audio/ComfyUI",
+      "audioUI": "",
+      "audio": [
+        "38",
+        0
+      ]
+    },
+    "class_type": "SaveAudio",
+    "_meta": {
+      "title": "Save Audio (FLAC)"
+    }
+  },
+  "33": {
+    "inputs": {
+      "model_repo": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+      "download_source": "ModelScope",
+      "precision": "bf16",
+      "attn_mode": "sdpa",
+      "auto_download": true
+    },
+    "class_type": "Qwen3TTSLoader",
+    "_meta": {
+      "title": "Qwen3-TTS Loader 🚀"
+    }
+  },
+  "35": {
+    "inputs": {
+      "x_vector_only": false,
+      "ref_text": "第三个登场的可就厉害了 现在都找不到人跟他结婚 没办法 相亲对象看到这个宣传视频掉头就跑 卡特使用的武器名为剁刀 和上期的杀猪刀有点像\n",
+      "model_obj": [
+        "33",
+        0
+      ],
+      "ref_audio": [
+        "6",
+        0
+      ]
+    },
+    "class_type": "Qwen3TTSVoiceClonePrompt",
+    "_meta": {
+      "title": "Qwen3-TTS Clone Prompt 🧠"
+    }
+  },
+  "38": {
+    "inputs": {
+      "target_text": "我想用这个声音说这句话，效果不错。\n",
+      "target_language": "Chinese",
+      "output_mode": "Batch (Separate)",
+      "seed": 318111163214531,
+      "ref_text": "",
+      "instruct": false,
+      "enable_x_vector_instant": true,
+      "max_new_tokens": 64,
+      "temperature": 0.8,
+      "top_p": 1,
+      "top_k": 1.05,
+      "repetition_penalty": 1.05,
+      "subtalker_temperature": 0.9,
+      "subtalker_top_p": 1,
+      "subtalker_top_k": 50,
+      "model_obj": [
+        "33",
+        0
+      ],
+      "ref_audio": [
+        "6",
+        0
+      ],
+      "voice_clone_prompt": [
+        "35",
+        0
+      ]
+    },
+    "class_type": "Qwen3TTSVoiceClone",
+    "_meta": {
+      "title": "Qwen3-TTS Voice Clone 👥"
+    }
+  }
+}

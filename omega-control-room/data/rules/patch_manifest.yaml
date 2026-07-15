@@ -1,0 +1,21 @@
+patches:
+  audio_design:
+    title: Audio Design Patch
+    file: audio_design.md
+    applies_to_targets: [BGM, SFX, Vocal, Cubase]
+  comfyui_export:
+    title: ComfyUI Export Patch
+    file: comfyui_export.md
+    applies_to_targets: [ComfyUI]
+  red_team:
+    title: Red Team Patch
+    file: red_team.md
+    applies_to_targets: [BGM, SFX, Vocal, Cubase, Suno, MJ, ComfyUI]
+  stage_intake:
+    title: Intake Stage Patch
+    file: stage_intake.md
+    applies_to_stages: [intake]
+  stage_production:
+    title: Production Stage Patch
+    file: stage_production.md
+    applies_to_stages: [production]
