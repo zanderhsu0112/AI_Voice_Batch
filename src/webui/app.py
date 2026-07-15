@@ -8,6 +8,8 @@ from fastapi.responses import FileResponse, JSONResponse
 
 import run_pipeline
 
+from webui.csv_store import CsvStore, CsvValidationError, csv_store
+
 
 # 專案根目錄與前端單檔頁面位置。
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -86,7 +88,7 @@ def recent_errors(limit: int = 5) -> list[dict[str, str]]:
     ]
 
 
-def create_app() -> FastAPI:
+def create_app(store: CsvStore | None = None) -> FastAPI:
     """組裝 FastAPI 應用：靜態頁與 API 路由。"""
     app = FastAPI(title="AI_Voice_Batch Web 控制台", docs_url=None, redoc_url=None)
 
@@ -102,5 +104,49 @@ def create_app() -> FastAPI:
         report["flow"] = character_flow_status()
         report["recent_errors"] = recent_errors()
         return JSONResponse(report)
+
+    @app.get('/api/csv/{name}')
+    def api_get_csv(name: str) -> JSONResponse:
+        '''讀取白名單內 CSV，回傳固定欄序與逐列資料。'''
+        target_store = store or csv_store
+        try:
+            schema = target_store.schema(name)
+            rows = target_store.read(name)
+        except KeyError as error:
+            return JSONResponse(status_code=404, content={'message': str(error)})
+        except FileNotFoundError:
+            return JSONResponse(status_code=404, content={'message': f'找不到 CSV：{name}'})
+        except CsvValidationError as error:
+            return JSONResponse(
+                status_code=422,
+                content={'errors': [issue.as_dict() for issue in error.issues]},
+            )
+        return JSONResponse({'name': name, 'columns': list(schema.columns), 'rows': rows})
+
+    @app.put('/api/csv/{name}')
+    def api_put_csv(name: str, payload: dict[str, Any]) -> JSONResponse:
+        '''驗證、備份並原子寫入白名單內 CSV。'''
+        target_store = store or csv_store
+        try:
+            schema = target_store.schema(name)
+        except KeyError as error:
+            return JSONResponse(status_code=404, content={'message': str(error)})
+
+        rows = payload.get('rows')
+        if not isinstance(rows, list):
+            return JSONResponse(
+                status_code=422,
+                content={'errors': [{'row': 0, 'column': '__root__', 'message': 'rows 必須是陣列'}]},
+            )
+        try:
+            saved_rows = target_store.write(name, rows)
+        except CsvValidationError as error:
+            return JSONResponse(
+                status_code=422,
+                content={'errors': [issue.as_dict() for issue in error.issues]},
+            )
+        return JSONResponse(
+            {'name': name, 'columns': list(schema.columns), 'rows': saved_rows, 'saved': len(saved_rows)}
+        )
 
     return app
