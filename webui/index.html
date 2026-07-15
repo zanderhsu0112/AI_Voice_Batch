@@ -366,6 +366,32 @@
   }
   .char-wall-empty button { margin-top: 16px; font-size: 15px; padding: 10px 26px; }
 
+  /* ===== 新增角色精靈（U2.5）===== */
+  #wizard-dialog { width: min(640px, 94vw); }
+  .wizard-steps { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 8px 0 14px; }
+  .wizard-steps .wstep {
+    padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px;
+    color: var(--ink-dim); font-size: 11px;
+  }
+  .wizard-steps .wstep.current { color: var(--bg); background: var(--accent); border-color: var(--accent); font-weight: 700; }
+  .wizard-steps .wstep.done { color: var(--ok); border-color: rgba(70,179,126,.5); }
+  #wizard-body { min-height: 220px; }
+  .wizard-sentence { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-bottom: 8px; }
+  .wizard-sentence textarea {
+    width: 100%; min-height: 40px; padding: 6px 8px; resize: vertical;
+    color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 4px;
+    font: 12px var(--font-body); line-height: 1.5;
+  }
+  .wizard-candidates { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin-top: 10px; max-height: 300px; overflow-y: auto; }
+  .wizard-candidate {
+    padding: 9px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg);
+  }
+  .wizard-candidate.chosen { border-color: var(--ok); box-shadow: inset 3px 0 var(--ok); }
+  .wizard-candidate-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+  .wizard-candidate-head .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 11px var(--font-mono); }
+  .wizard-candidate button.pick { width: 100%; margin-top: 6px; font-size: 11px; padding: 4px 8px; }
+  .wizard-progress { display: flex; align-items: center; gap: 10px; margin-top: 12px; color: var(--ink-dim); font: 12px var(--font-mono); }
+
   /* ===== 台詞工作區（U2.4）===== */
   .view-toggle { display: inline-flex; gap: 2px; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
   .view-toggle button { border: 0; border-radius: 999px; padding: 4px 14px; font-size: 12px; background: transparent; }
@@ -1122,6 +1148,19 @@
   </div>
 </dialog>
 
+<dialog id="wizard-dialog" aria-label="新增角色精靈">
+  <h2>＋ 新增角色</h2>
+  <div class="wizard-steps" id="wizard-steps"></div>
+  <div id="wizard-body"></div>
+  <div class="dialog-actions">
+    <button type="button" id="btn-wizard-workspace" title="帶著目前輸入切換到音色工作區">切換到完整工作區</button>
+    <span style="flex:1"></span>
+    <button type="button" id="btn-wizard-cancel">關閉</button>
+    <button type="button" id="btn-wizard-back" hidden>上一步</button>
+    <button type="button" class="primary" id="btn-wizard-next">下一步</button>
+  </div>
+</dialog>
+
 <dialog id="global-shortcuts-dialog">
   <h2>鍵盤快捷鍵總表</h2>
   <div class="shortcut-grid">
@@ -1269,6 +1308,10 @@ function renderJobPanel() {
   document.querySelectorAll("[data-job-type]").forEach(button => { button.disabled = active; });
 
   if (typeof updateCharacterWallProgress === "function") updateCharacterWallProgress();
+  const wizardProgress = $("#wizard-progress-label");
+  if (wizardProgress && active) {
+    wizardProgress.textContent = total ? `生成中 ${percent}%（${index} / ${total}）` : "生成中…";
+  }
 
   const pill = $("#pill-job");
   pill.classList.toggle("busy", active);
@@ -1284,6 +1327,10 @@ function acceptJobState(job) {
   jobSnapshot = {...job, progress: job.progress || {}, logs: job.logs || []};
   renderJobPanel();
   if (previousId === job.id && ACTIVE_JOB_STATES.has(previousState) && !ACTIVE_JOB_STATES.has(job.state)) {
+    if (job.type === "voice_design" && $("#wizard-dialog").open && wizardState.step === 2) {
+      // 精靈的內嵌候選區：生成結束（成功與否）都刷新，失敗時顯示空狀態可重試。
+      wizardShowCandidates();
+    }
     if (job.state === "done") {
       const nextStep = {
         voice_design: {label: "前往選音", run: () => {
@@ -2118,6 +2165,7 @@ document.addEventListener("keydown", event => {
     if ($("#global-shortcuts-dialog").open) $("#global-shortcuts-dialog").close();
     else if ($("#audition-shortcuts-dialog").open) $("#audition-shortcuts-dialog").close();
     else if ($("#finalize-dialog").open) $("#finalize-dialog").close();
+    else if ($("#wizard-dialog").open) $("#wizard-dialog").close();
     else if ($("#tools-drawer").classList.contains("open")) closeToolsDrawer();
     else closeJobDrawer();
   }
@@ -4267,24 +4315,325 @@ $("#profiles-editor").addEventListener("click", async event => {
 $("#btn-refresh").addEventListener("click", () => refreshCheck(true));
 $("#pill-comfy").addEventListener("click", () => refreshCheck(true));
 
-/* ===== 新增角色入口（U2.5 精靈接手前的基本流程）===== */
-async function startNewCharacter() {
-  const name = (window.prompt("新角色名稱（會成為輸出資料夾名）：") || "").trim();
-  if (!name) return;
-  location.hash = "voices";
-  if (!voiceDesignEditor.columns.length) await voiceDesignEditor.load();
-  if (voicesCharacterList().some(item => item.name === name)) {
-    selectVoicesCharacter(name);
-    toast(`角色「${name}」已存在，已切換過去。`, "warn");
-    return;
-  }
-  addCharacterRows(name);
-  selectVoicesCharacter(name);
-  toast(`已建立角色「${name}」；填好音色描述與試音句後按「生成候選」。`, "ok");
+/* ===== 新增角色精靈（U2.5）：四步 stepper，全程重用既有 API 與資料格式 ===== */
+const WIZARD_STEP_LABELS = ["① 命名角色", "② 描述音色", "③ 生成試聽", "④ 定音完成"];
+const WIZARD_TEMPLATE_SENTENCES = [
+  "你好，我是這個故事的新角色，很高興認識你。",
+  "事情已經到了這一步，我們沒有回頭路了。",
+];
+const wizardState = {
+  step: 0, name: "", prompt: "", count: 3, sentences: [""],
+  chosen: null, generating: false, written: false,
+};
+
+function openWizard() {
+  Object.assign(wizardState, {
+    step: 0, name: "", prompt: "", count: uiDefaults.audition_count,
+    sentences: [""], chosen: null, generating: false, written: false,
+  });
+  renderWizard();
+  const dialog = $("#wizard-dialog");
+  if (!dialog.open) dialog.showModal();
 }
 
-$("#btn-add-character").addEventListener("click", startNewCharacter);
-$("#btn-add-character-side").addEventListener("click", startNewCharacter);
+function renderWizardSteps() {
+  $("#wizard-steps").innerHTML = WIZARD_STEP_LABELS.map((label, index) =>
+    `<span class="wstep${index === wizardState.step ? " current" : (index < wizardState.step ? " done" : "")}">${label}</span>`
+  ).join('<span class="arrow dim">›</span>');
+}
+
+function syncWizardInputs() {
+  // 換頁前把目前輸入收回狀態，避免重繪時遺失。
+  const nameInput = $("#wizard-name");
+  if (nameInput) wizardState.name = nameInput.value.trim();
+  const promptInput = $("#wizard-prompt");
+  if (promptInput) wizardState.prompt = promptInput.value;
+  const countInput = $("#wizard-count");
+  if (countInput) {
+    const value = Number.parseInt(countInput.value, 10);
+    if (Number.isInteger(value) && value > 0) wizardState.count = value;
+  }
+  document.querySelectorAll("[data-wizard-sentence]").forEach(area => {
+    wizardState.sentences[Number(area.dataset.wizardSentence)] = area.value;
+  });
+}
+
+function renderWizard() {
+  renderWizardSteps();
+  const body = $("#wizard-body");
+  const back = $("#btn-wizard-back");
+  const next = $("#btn-wizard-next");
+  back.hidden = wizardState.step === 0 || wizardState.step === 3;
+  next.hidden = false;
+  if (wizardState.step === 0) {
+    next.textContent = "下一步";
+    body.innerHTML = `<div class="final-fields">
+      <label>角色名稱（會成為輸出資料夾名，可為中文）
+        <input id="wizard-name" value="${escapeAttr(wizardState.name)}" placeholder="例：獅鷲獸">
+      </label>
+    </div>`;
+    $("#wizard-name").focus();
+  } else if (wizardState.step === 1) {
+    next.textContent = "生成候選";
+    body.innerHTML = `<div class="final-fields">
+      <label>音色描述（英文較穩）
+        <textarea id="wizard-prompt" placeholder="例：Deep, husky male voice with a slow pace…">${escapeHtml(wizardState.prompt)}</textarea>
+      </label>
+      <label>每句候選數
+        <input id="wizard-count" class="mono" type="number" min="1" value="${escapeAttr(String(wizardState.count))}" style="width:110px">
+      </label>
+    </div>
+    <div style="margin:10px 0 6px;display:flex;align-items:center;gap:8px">
+      <b style="font-size:12px">試音句</b>
+      <button type="button" id="btn-wizard-template" style="font-size:11px;padding:3px 9px">一鍵套用模板句</button>
+    </div>
+    <div id="wizard-sentences">
+      ${wizardState.sentences.map((text, index) => `<div class="wizard-sentence">
+        <textarea data-wizard-sentence="${index}" placeholder="這個角色會怎麼說話？寫一句台詞當試音句。">${escapeHtml(text)}</textarea>
+        <button type="button" class="danger" data-wizard-remove="${index}" ${wizardState.sentences.length <= 1 ? "disabled" : ""}>刪</button>
+      </div>`).join("")}
+    </div>
+    <button type="button" id="btn-wizard-add-sentence" style="font-size:11px;padding:3px 9px">＋ 再加一句</button>`;
+  } else if (wizardState.step === 2) {
+    next.textContent = "定音";
+    next.hidden = !wizardState.chosen;
+    body.innerHTML = wizardState.generating
+      ? `<div class="dim">正在生成候選音色，完成後會直接列在這裡試聽。</div>
+         <div class="wizard-progress"><span class="job-state-led running"></span><span id="wizard-progress-label">生成中…</span></div>`
+      : `<div class="dim">試聽下列候選，選一個當正式音色：</div>
+         <div class="wizard-candidates" id="wizard-candidates"></div>
+         <div id="wizard-confirm" ${wizardState.chosen ? "" : "hidden"} style="margin-top:12px">
+           <div class="final-fields">
+             <label>這段音檔說的文字（需與所選候選一致，可修改）
+               <textarea id="wizard-ref-text">${escapeHtml(wizardState.chosen?.text || "")}</textarea>
+             </label>
+           </div>
+         </div>`;
+    if (!wizardState.generating) wizardRenderCandidates();
+  } else {
+    next.textContent = "去寫台詞";
+    body.innerHTML = `<div class="empty" style="border-style:solid;border-color:rgba(70,179,126,.4)">
+      <b>✓ 「${escapeHtml(wizardState.name)}」已完成定音</b>
+      正式音色已寫入角色檔案，之後的台詞都會用它生成。
+    </div>`;
+  }
+}
+
+function wizardCandidateEntries() {
+  const group = auditionState.groups.find(item => item.character_id === wizardState.name);
+  if (!group) return [];
+  return group.voices.flatMap(voice => voice.samples.flatMap(sample =>
+    sample.candidates.map(candidate => ({
+      path: candidate.path,
+      label: `sample${String(sample.sample_number).padStart(2, "0")}／candidate${String(candidate.candidate_number).padStart(2, "0")}`,
+      text: sample.audition_text || "",
+    }))
+  ));
+}
+
+function wizardRenderCandidates() {
+  const host = $("#wizard-candidates");
+  if (!host) return;
+  const entries = wizardCandidateEntries();
+  host.innerHTML = entries.length ? entries.map(entry => `
+    <div class="wizard-candidate${wizardState.chosen?.path === entry.path ? " chosen" : ""}">
+      <div class="wizard-candidate-head"><span class="name" title="${escapeAttr(entry.path)}">${escapeHtml(entry.label)}</span></div>
+      <audio controls preload="none" src="/api/audio?path=${encodeURIComponent(entry.path)}"></audio>
+      <button type="button" class="pick" data-wizard-pick="${escapeAttr(entry.path)}">
+        ${wizardState.chosen?.path === entry.path ? "✓ 已選這個" : "選這個當正式音色"}
+      </button>
+    </div>`).join("") : '<div class="dim">還掃不到這個角色的候選；可按「重新整理」或稍後再試。</div>';
+}
+
+async function wizardShowCandidates() {
+  wizardState.generating = false;
+  try {
+    const response = await fetch("/api/scan/candidates?with_hash=false");
+    if (response.ok) {
+      const scan = await response.json();
+      auditionState.groups = scan.groups || [];
+      auditionState.loaded = true;
+    }
+  } catch (error) {
+    // 掃描失敗時仍渲染空狀態，讓使用者可重試。
+  }
+  if ($("#wizard-dialog").open && wizardState.step === 2) renderWizard();
+}
+
+async function wizardWriteDesignRows() {
+  if (!voiceDesignEditor.columns.length) await voiceDesignEditor.load();
+  const sentences = wizardState.sentences.map(text => text.trim()).filter(Boolean);
+  // 先移除該角色既有列（精靈重試時整組重寫），再以留空沿用格式寫回。
+  const metadata = voiceDesignMetadata(voiceDesignEditor.rows);
+  voiceDesignEditor.rows = voiceDesignEditor.rows.filter((row, index) => metadata[index].character_id !== wizardState.name);
+  const voiceId = nextVoiceId();
+  sentences.forEach((text, index) => {
+    voiceDesignEditor.rows.push({
+      voice_id: index === 0 ? voiceId : "",
+      character_id: index === 0 ? wizardState.name : "",
+      voice_design_prompt: index === 0 ? wizardState.prompt : "",
+      audition_text: text,
+      audition_count: String(wizardState.count),
+    });
+  });
+  voiceDesignEditor.setDirty(true);
+  if (voiceDesignEditor.columns.length) voiceDesignEditor.renderRows();
+  const saved = await voiceDesignEditor.save();
+  if (saved) {
+    wizardState.written = true;
+    saveUiDefaults({audition_count: wizardState.count});
+    renderVoicesWorkspace();
+  }
+  return saved;
+}
+
+async function wizardFinalize() {
+  const name = wizardState.name;
+  const ensureResponse = await fetch("/api/selection/ensure", {method: "POST"});
+  const ensurePayload = await ensureResponse.json().catch(() => ({}));
+  if (!ensureResponse.ok) throw new Error(ensurePayload.message || `HTTP ${ensureResponse.status}`);
+  const rows = Array.isArray(ensurePayload.rows) ? ensurePayload.rows : [];
+  let row = rows.find(item => item.character_id === name);
+  if (!row) {
+    row = {character_id: name, selected_candidate_path: "", ref_text: "", language: "Chinese", profile_id: `${name}_PROFILE_001`};
+    rows.push(row);
+  }
+  row.selected_candidate_path = wizardState.chosen.path;
+  row.ref_text = $("#wizard-ref-text")?.value || wizardState.chosen.text;
+  row.language = row.language || "Chinese";
+  row.profile_id = row.profile_id || `${name}_PROFILE_001`;
+  const putResponse = await fetch("/api/csv/voice_selection", {
+    method: "PUT",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({rows}),
+  });
+  const putPayload = await putResponse.json().catch(() => ({}));
+  if (!putResponse.ok) throw new Error(putPayload.errors?.[0]?.message || `HTTP ${putResponse.status}`);
+  auditionState.selectionRows = putPayload.rows || rows;
+  const applyResponse = await fetch("/api/selection/apply", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({character_id: name}),
+  });
+  const applyPayload = await applyResponse.json().catch(() => ({}));
+  if (!applyResponse.ok) throw new Error(applyPayload.message || `HTTP ${applyResponse.status}`);
+  if (!applyPayload.ok || !applyPayload.applied) {
+    const reason = (applyPayload.results || []).find(item => item.status !== "applied")?.message || "沒有可套用的選音";
+    throw new Error(reason);
+  }
+  await loadProfileCharacters().catch(() => {});
+  renderVoicesWorkspace();
+  refreshCheck();
+}
+
+$("#btn-wizard-next").addEventListener("click", async () => {
+  const next = $("#btn-wizard-next");
+  syncWizardInputs();
+  if (wizardState.step === 0) {
+    if (!wizardState.name) {
+      toast("請先填角色名稱。", "err");
+      return;
+    }
+    if (!voiceDesignEditor.columns.length) await voiceDesignEditor.load();
+    if (voicesCharacterList().some(item => item.name === wizardState.name)) {
+      toast(`角色「${wizardState.name}」已存在；請換個名稱，或到音色工作區直接編輯。`, "err", 6000);
+      return;
+    }
+    wizardState.step = 1;
+    renderWizard();
+  } else if (wizardState.step === 1) {
+    if (!wizardState.prompt.trim()) {
+      toast("請填音色描述。", "err");
+      return;
+    }
+    if (!wizardState.sentences.some(text => text.trim())) {
+      toast("至少要有一句試音句。", "err");
+      return;
+    }
+    next.disabled = true;
+    try {
+      if (!(await wizardWriteDesignRows())) return;
+      wizardState.generating = true;
+      wizardState.step = 2;
+      renderWizard();
+      await startWebJob("voice_design");
+      closeJobDrawer();
+    } finally {
+      next.disabled = false;
+    }
+  } else if (wizardState.step === 2) {
+    if (!wizardState.chosen) return;
+    next.disabled = true;
+    next.textContent = "定音中…";
+    try {
+      await wizardFinalize();
+      wizardState.step = 3;
+      renderWizard();
+    } catch (error) {
+      toast(`定音失敗：${error.message}`, "err", 6500);
+    } finally {
+      next.disabled = false;
+    }
+  } else {
+    $("#wizard-dialog").close();
+    location.hash = "lines";
+  }
+});
+
+$("#btn-wizard-back").addEventListener("click", () => {
+  syncWizardInputs();
+  wizardState.step = Math.max(0, wizardState.step - 1);
+  renderWizard();
+});
+
+$("#btn-wizard-cancel").addEventListener("click", () => $("#wizard-dialog").close());
+
+$("#btn-wizard-workspace").addEventListener("click", async () => {
+  syncWizardInputs();
+  $("#wizard-dialog").close();
+  location.hash = "voices";
+  if (!wizardState.name) return;
+  if (!voiceDesignEditor.columns.length) await voiceDesignEditor.load();
+  // 把精靈裡的輸入帶進設計區（未儲存狀態），續寫不重來。
+  if (!wizardState.written && !voicesCharacterList().some(item => item.name === wizardState.name)) {
+    const sentences = wizardState.sentences.map(text => text.trim()).filter(Boolean);
+    addCharacterRows(wizardState.name, wizardState.prompt, sentences.length ? sentences : [""]);
+  }
+  selectVoicesCharacter(wizardState.name);
+});
+
+$("#wizard-body").addEventListener("click", event => {
+  if (event.target.closest("#btn-wizard-template")) {
+    syncWizardInputs();
+    wizardState.sentences = [...WIZARD_TEMPLATE_SENTENCES];
+    renderWizard();
+    return;
+  }
+  if (event.target.closest("#btn-wizard-add-sentence")) {
+    syncWizardInputs();
+    wizardState.sentences.push("");
+    renderWizard();
+    return;
+  }
+  const removeButton = event.target.closest("[data-wizard-remove]");
+  if (removeButton) {
+    syncWizardInputs();
+    wizardState.sentences.splice(Number(removeButton.dataset.wizardRemove), 1);
+    if (!wizardState.sentences.length) wizardState.sentences = [""];
+    renderWizard();
+    return;
+  }
+  const pickButton = event.target.closest("[data-wizard-pick]");
+  if (pickButton) {
+    const entry = wizardCandidateEntries().find(item => item.path === pickButton.dataset.wizardPick);
+    if (!entry) return;
+    wizardState.chosen = entry;
+    renderWizard();
+  }
+});
+
+$("#btn-add-character").addEventListener("click", openWizard);
+$("#btn-add-character-side").addEventListener("click", openWizard);
 
 switchTab(location.hash.replace("#", ""));
 loadSettings().then(() => refreshCheck());
