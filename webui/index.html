@@ -285,6 +285,41 @@
   }
   .flow-steps .arrow { color: var(--ink-dim); font-size: 10px; }
 
+  /* ===== 音色工作區（U2.3）===== */
+  .voices-main-col { min-width: 0; display: flex; flex-direction: column; }
+  .voices-main-col > .panel { margin-bottom: 12px; }
+  .expert-toggle {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px;
+    color: var(--ink-dim); font-size: 12px; cursor: pointer; user-select: none;
+  }
+  .expert-toggle:hover { border-color: var(--accent); color: var(--ink); }
+  .expert-toggle input { accent-color: var(--accent); }
+  .finalized-bar { border-color: rgba(70,179,126,.4); }
+  .finalized-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .finalized-line b { font-size: 13px; }
+  .finalized-line .path { flex: 1; min-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 11px var(--font-mono); color: var(--ink-dim); }
+  .finalized-bar audio { width: min(100%, 460px); height: 30px; display: block; margin-top: 8px; }
+  .design-sentence {
+    display: grid; grid-template-columns: 72px minmax(200px, 1fr) 86px auto;
+    gap: 8px; align-items: start; padding: 6px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .design-sentence:last-child { border-bottom: 0; }
+  .design-sentence .sample-tag { padding-top: 8px; color: var(--accent); font: 11px var(--font-mono); }
+  .design-sentence textarea {
+    width: 100%; min-height: 36px; padding: 6px 8px; resize: vertical;
+    color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 4px;
+    font: 12px var(--font-body); line-height: 1.5;
+  }
+  .design-sentence input {
+    width: 100%; padding: 6px; color: var(--ink); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 4px; font-family: var(--font-mono);
+  }
+  .design-sentence button { padding: 5px 9px; font-size: 11px; }
+  #design-guided .final-fields textarea { min-height: 56px; }
+  .design-add-row { margin-top: 8px; }
+
   /* ===== 總覽：阻斷橫幅與角色卡片牆（U2.2）===== */
   #blocking-banner {
     display: flex; align-items: flex-start; gap: 12px;
@@ -736,45 +771,46 @@
     <section class="page" id="page-voices">
       <div class="flow-steps" data-flow-tab="voices"></div>
 
-      <div id="voices-design-zone">
-        <h2>設計音色</h2>
-        <p class="sub">描述角色音色、寫試音句，生成候選音色</p>
-        <div class="page-action-bar">
-          <span class="warning-note">拖曳列可重排；sample 編號會跟著列序改變，既有 wav 不會重新命名。</span>
-          <span class="spacer"></span>
-          <button type="button" class="primary" id="btn-voice-design-generate" data-job-type="voice_design">開始生成</button>
-        </div>
-        <div class="panel"><div id="voice-design-editor"></div></div>
-      </div>
-
-      <div id="voices-audition-zone">
-      <h2>試聽・定音</h2>
-      <p class="sub">試聽候選音色，為每個角色定音</p>
-      <div class="audition-toolbar">
-        <span class="shortcut-hint"><span class="mono">Space / ← → / ↑ ↓ / Enter / A / B / ?</span> 可全鍵盤操作</span>
+      <div class="page-action-bar">
+        <h2 style="margin:0">音色工作區</h2>
+        <span class="dim">左欄選角色 → 設計 → 生成 → 一步定音</span>
         <span class="spacer"></span>
+        <span class="shortcut-hint"><span class="mono">Space / ← → / ↑ ↓ / Enter / A / B</span></span>
         <button type="button" id="btn-audition-shortcuts">快捷鍵</button>
         <button type="button" id="btn-audition-refresh">重新掃描</button>
-        <button type="button" id="btn-apply-selection" disabled title="手動套用所有已選角色（專家用；一般情況用候選卡上的「設為正式音色」）">套用選音</button>
+        <label class="expert-toggle" title="顯示 v1.0 完整表格層（全欄編輯、Excel 貼上、手動套用）">
+          <input type="checkbox" id="expert-mode-toggle"> 專家模式
+        </label>
       </div>
+
       <div id="audition-loading" class="panel"><span class="dim">掃描候選音檔中…</span></div>
-      <div id="audition-empty" class="empty" hidden>
-        <b>目前沒有候選音檔</b>
-        請先在上方「設計音色」區填好描述與試音句，按「開始生成」。
-        <div style="margin-top:12px"><button type="button" data-goto-design>回到設計區</button></div>
-      </div>
       <div class="audition-layout" id="audition-layout" hidden>
         <aside class="panel audition-sidebar">
           <h3>角色</h3>
           <div class="character-list" id="audition-characters"></div>
+          <button type="button" id="btn-add-character-side" style="margin-top:10px;width:100%">＋ 新增角色</button>
         </aside>
-        <section class="panel audition-main">
-          <div class="sample-tabs" id="audition-samples"></div>
-          <div class="audition-text" id="audition-text"></div>
-          <div class="candidate-grid" id="audition-candidates"></div>
-          <div class="ab-panel">
-            <button type="button" class="ab-slot" id="audition-pin-a">A：尚未釘選</button>
-            <button type="button" class="ab-slot" id="audition-pin-b">B：尚未釘選</button>
+        <section class="voices-main-col">
+          <div class="panel finalized-bar" id="finalized-bar" hidden></div>
+          <div class="panel" id="voices-design-zone">
+            <h3>① 設計區 <span class="dim" style="font-weight:400">描述音色與試音句（自動帶入、可改）</span></h3>
+            <div id="design-guided"><span class="dim">載入中…</span></div>
+            <div class="page-action-bar" style="margin:12px 0 0">
+              <span class="dim" id="design-dirty-hint"></span>
+              <span class="spacer"></span>
+              <button type="button" class="primary" id="btn-voice-design-generate" data-job-type="voice_design">生成候選</button>
+            </div>
+          </div>
+          <div class="panel audition-main" id="voices-audition-zone">
+            <h3>② 候選區 <span class="dim" style="font-weight:400">點「設為正式音色」一步定音</span></h3>
+            <div id="audition-none" class="dim" hidden>這個角色還沒有候選音檔；請在上方設計區按「生成候選」。</div>
+            <div class="sample-tabs" id="audition-samples"></div>
+            <div class="audition-text" id="audition-text"></div>
+            <div class="candidate-grid" id="audition-candidates"></div>
+            <div class="ab-panel">
+              <button type="button" class="ab-slot" id="audition-pin-a">A：尚未釘選</button>
+              <button type="button" class="ab-slot" id="audition-pin-b">B：尚未釘選</button>
+            </div>
           </div>
         </section>
         <aside class="panel audition-final">
@@ -798,13 +834,31 @@
         </aside>
       </div>
       <div class="panel" id="selection-results" hidden></div>
-      </div>
 
-      <div id="voices-profiles-zone">
-        <h2>角色檔案</h2>
-        <p class="sub">管理各角色的正式音色與 reference 音檔</p>
-        <div class="warning-note">刪除列只會修改 CSV，不會刪除任何 reference wav 或其他音檔。</div>
-        <div class="panel" style="margin-top:12px"><div id="profiles-editor"></div></div>
+      <!-- 專家模式：v1.0 完整表格層 -->
+      <div id="voices-expert" hidden>
+        <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
+        <div class="page-action-bar">
+          <h2 style="margin:0">專家模式</h2>
+          <span class="warning-note">拖曳列可重排；sample 編號會跟著列序改變，既有 wav 不會重新命名。</span>
+          <span class="spacer"></span>
+          <button type="button" id="btn-apply-selection" disabled title="手動套用所有已選角色（一般情況用候選卡上的「設為正式音色」）">套用選音</button>
+        </div>
+        <div class="panel">
+          <h3>音色設計全表（voice_design.csv）</h3>
+          <div id="voice-design-editor"></div>
+        </div>
+        <div id="voices-profiles-zone">
+          <div class="panel">
+            <h3>角色檔案（voice_profiles.csv）</h3>
+            <div class="warning-note" style="margin-bottom:10px">刪除列只會修改 CSV，不會刪除任何 reference wav 或其他音檔。</div>
+            <div id="profiles-editor"></div>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>選音表檢視（voice_selection.csv）</h3>
+          <div id="selection-view"><span class="dim">載入選音資料後顯示。</span></div>
+        </div>
       </div>
     </section>
 
@@ -1352,6 +1406,7 @@ async function loadSettings() {
     if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
     configuredComfyServer = String(payload.server || "");
     acceptUiDefaults(payload);
+    applyExpertMode();
     $("#settings-server").value = configuredComfyServer;
     $("#settings-save-state").textContent = configuredComfyServer
       ? `目前固定使用 ${configuredComfyServer}`
@@ -2535,9 +2590,14 @@ const voiceDesignEditor = new CsvEditor({
     {key: "filename", label: "輸出檔名預覽", render: voiceDesignFilenamePreview},
     {key: "error", label: "錯誤", render: voiceDesignErrorBadge},
   ],
+  onChange: () => {
+    // 專家表格的編輯同步回引導層設計區。
+    renderDesignZone();
+  },
   afterLoad: async editor => {
     await loadRecentErrorIds();
     editor.refreshDerived();
+    renderVoicesWorkspace();
   },
 });
 
@@ -2548,10 +2608,16 @@ $("#voice-design-editor").addEventListener("click", event => {
 
 $("#btn-voice-design-generate").addEventListener("click", async () => {
   if (!voiceDesignEditor.columns.length) await voiceDesignEditor.load();
-  if (voiceDesignEditor.dirty && !(await voiceDesignEditor.save())) return;
+  if (voiceDesignEditor.dirty && !(await voiceDesignEditor.save())) {
+    const issues = voiceDesignEditor.validateRows();
+    if (issues.length) toast(`無法生成：${issues[0].message}`, "err", 6000);
+    return;
+  }
+  renderVoicesWorkspace();
   const issues = voiceDesignEditor.validateRows();
   if (issues.length) {
     voiceDesignEditor.focusIssue(issues[0]);
+    toast(`無法生成：${issues[0].message}`, "err", 6000);
     return;
   }
   const lastCount = Number.parseInt(
@@ -3053,9 +3119,9 @@ function gotoAuditionCharacter(characterId) {
 
 function focusPendingAuditionCharacter() {
   if (!auditionState.pendingCharacter) return;
-  const index = auditionState.groups.findIndex(group => group.character_id === auditionState.pendingCharacter);
+  const name = auditionState.pendingCharacter;
   auditionState.pendingCharacter = "";
-  if (index >= 0) setAuditionCharacter(index);
+  selectVoicesCharacter(name);
 }
 
 async function loadAudition(force = false) {
@@ -3067,7 +3133,6 @@ async function loadAudition(force = false) {
   auditionState.loading = true;
   $("#btn-apply-selection").disabled = true;
   $("#audition-loading").hidden = false;
-  $("#audition-empty").hidden = true;
   $("#audition-layout").hidden = true;
   try {
     const [scanResponse, selectionRows] = await Promise.all([
@@ -3076,18 +3141,14 @@ async function loadAudition(force = false) {
     ]);
     if (!scanResponse.ok) throw new Error(`候選掃描 HTTP ${scanResponse.status}`);
     const scan = await scanResponse.json();
-    const previousCharacter = currentAuditionCharacter()?.character_id || "";
     auditionState.groups = scan.groups || [];
     auditionState.selectionRows = selectionRows;
-    auditionState.characterIndex = Math.max(0, auditionState.groups.findIndex(group => group.character_id === previousCharacter));
     auditionState.loaded = true;
     if (auditionState.pendingCharacter) {
-      const pendingIndex = auditionState.groups.findIndex(group => group.character_id === auditionState.pendingCharacter);
+      voicesState.selected = auditionState.pendingCharacter;
       auditionState.pendingCharacter = "";
-      if (pendingIndex >= 0) auditionState.characterIndex = pendingIndex;
     }
-    positionOnSavedSelection();
-    renderAudition();
+    renderVoicesWorkspace();
     $("#btn-apply-selection").disabled = false;
   } catch (error) {
     $("#audition-loading").innerHTML = `<span class="dim">載入失敗：${escapeHtml(error.message)}</span>`;
@@ -3114,6 +3175,276 @@ function positionOnSavedSelection() {
   auditionState.candidateIndex = candidateIndex;
 }
 
+/* ===== 音色工作區：角色為中心的三段式（U2.3）===== */
+const voicesState = {selected: ""};
+
+function voicesCharacterList() {
+  // 角色來源＝音色設計表 ∪ 掃描到的候選 ∪ 已定音 profile（保序）。
+  const names = [];
+  voiceDesignMetadata(voiceDesignEditor.rows || []).forEach(meta => {
+    if (meta.character_id && !names.includes(meta.character_id)) names.push(meta.character_id);
+  });
+  auditionState.groups.forEach(group => {
+    if (!names.includes(group.character_id)) names.push(group.character_id);
+  });
+  profileCharacters.forEach(name => {
+    if (!names.includes(name)) names.push(name);
+  });
+  const counts = new Map(auditionState.groups.map(group => [group.character_id, group.candidate_count]));
+  return names.map(name => ({
+    name,
+    candidates: counts.get(name) || 0,
+    finalized: profileCharacters.has(name),
+  }));
+}
+
+function renderVoicesCharacters(list) {
+  $("#audition-characters").innerHTML = list.length ? list.map(item => `
+    <button type="button" class="character-button${item.name === voicesState.selected ? " active" : ""}" data-character-name="${escapeAttr(item.name)}">
+      <span class="mono">${escapeHtml(item.name)}</span><span class="count">${item.candidates}</span>
+      <span class="selection-state${item.finalized ? " done" : ""}">${item.finalized ? "已定音 ✓" : (item.candidates ? "待選音" : "未設計")}</span>
+    </button>`).join("") : '<div class="dim">還沒有角色；按下方「＋ 新增角色」。</div>';
+}
+
+function selectVoicesCharacter(name) {
+  voicesState.selected = name;
+  auditionState.pins = {A: null, B: null};
+  auditionState.characterIndex = auditionState.groups.findIndex(group => group.character_id === name);
+  auditionState.sampleIndex = 0;
+  auditionState.candidateIndex = 0;
+  positionOnSavedSelection();
+  renderVoicesWorkspace();
+}
+
+function renderVoicesWorkspace() {
+  const list = voicesCharacterList();
+  if (!voicesState.selected || !list.some(item => item.name === voicesState.selected)) {
+    voicesState.selected = list[0]?.name || "";
+  }
+  auditionState.characterIndex = auditionState.groups.findIndex(group => group.character_id === voicesState.selected);
+  renderVoicesCharacters(list);
+  renderDesignZone();
+  renderFinalizedBar();
+  renderSelectionView();
+  renderAudition();
+}
+
+/* ===== ① 設計區：以角色為單位編輯 voice_design（落盤仍為留空沿用格式）===== */
+function designEntriesForCharacter(name) {
+  const metadata = voiceDesignMetadata(voiceDesignEditor.rows || []);
+  return (voiceDesignEditor.rows || [])
+    .map((row, index) => ({row, index, meta: metadata[index]}))
+    .filter(entry => entry.meta.character_id === name);
+}
+
+function nextVoiceId() {
+  let max = 0;
+  voiceDesignMetadata(voiceDesignEditor.rows || []).forEach(meta => {
+    const number = Number(meta.voice_id);
+    if (Number.isInteger(number)) max = Math.max(max, number);
+  });
+  return String(max + 1);
+}
+
+function addCharacterRows(name, prompt = "", sentences = [""]) {
+  const voiceId = nextVoiceId();
+  sentences.forEach((text, index) => {
+    voiceDesignEditor.rows.push({
+      voice_id: index === 0 ? voiceId : "",
+      character_id: index === 0 ? name : "",
+      voice_design_prompt: index === 0 ? prompt : "",
+      audition_text: text,
+      audition_count: String(uiDefaults.audition_count),
+    });
+  });
+  voiceDesignEditor.setDirty(true);
+  if (voiceDesignEditor.columns.length) voiceDesignEditor.renderRows();
+}
+
+function updateDesignDirtyHint() {
+  const hint = $("#design-dirty-hint");
+  if (hint) hint.textContent = voiceDesignEditor.dirty ? "有未儲存的設計變更；按「生成候選」會先自動儲存。" : "";
+}
+
+function renderDesignZone() {
+  const host = $("#design-guided");
+  if (!host) return;
+  const name = voicesState.selected;
+  if (!voiceDesignEditor.columns.length) {
+    host.innerHTML = '<span class="dim">載入音色設計資料中…</span>';
+    return;
+  }
+  if (!name) {
+    host.innerHTML = '<span class="dim">先在左欄選擇或新增角色。</span>';
+    updateDesignDirtyHint();
+    return;
+  }
+  const entries = designEntriesForCharacter(name);
+  const promptValue = entries.length
+    ? (String(entries[0].row.voice_design_prompt || "").trim() || entries[0].meta.voice_design_prompt)
+    : "";
+  host.innerHTML = `
+    <div class="final-fields" style="margin-bottom:10px">
+      <label>音色描述（英文較穩）
+        <textarea id="design-prompt-input" placeholder="例：Deep, husky male voice with a slow pace…">${escapeHtml(promptValue)}</textarea>
+      </label>
+    </div>
+    <div class="design-sentences">
+      ${entries.map((entry, order) => `<div class="design-sentence">
+        <span class="sample-tag">sample${String(order + 1).padStart(2, "0")}</span>
+        <textarea data-design-text="${entry.index}" placeholder="試音句（不可為空）">${escapeHtml(entry.row.audition_text)}</textarea>
+        <input type="number" min="1" data-design-count="${entry.index}" value="${escapeAttr(entry.row.audition_count)}" title="這句要生成幾個候選">
+        <button type="button" class="danger" data-design-delete="${entry.index}" title="刪除這句試音句">刪</button>
+      </div>`).join("") || '<div class="dim">還沒有試音句。</div>'}
+    </div>
+    <button type="button" class="design-add-row" data-design-add>＋ 新增試音句</button>`;
+  updateDesignDirtyHint();
+}
+
+$("#design-guided").addEventListener("input", event => {
+  const name = voicesState.selected;
+  if (!name) return;
+  if (event.target.id === "design-prompt-input") {
+    const entries = designEntriesForCharacter(name);
+    if (!entries.length) {
+      addCharacterRows(name, event.target.value, [""]);
+      renderDesignZone();
+      return;
+    }
+    // 描述一律寫回該角色第一列（顯式值），其餘列留空沿用。
+    voiceDesignEditor.rows[entries[0].index].voice_design_prompt = event.target.value;
+    voiceDesignEditor.setDirty(true);
+    updateDesignDirtyHint();
+    return;
+  }
+  const textIndex = event.target.dataset.designText;
+  if (textIndex !== undefined) {
+    voiceDesignEditor.rows[Number(textIndex)].audition_text = event.target.value;
+    voiceDesignEditor.setDirty(true);
+    updateDesignDirtyHint();
+    return;
+  }
+  const countIndex = event.target.dataset.designCount;
+  if (countIndex !== undefined) {
+    voiceDesignEditor.rows[Number(countIndex)].audition_count = event.target.value;
+    voiceDesignEditor.setDirty(true);
+    updateDesignDirtyHint();
+  }
+});
+
+$("#design-guided").addEventListener("click", event => {
+  const name = voicesState.selected;
+  if (!name) return;
+  if (event.target.closest("[data-design-add]")) {
+    const entries = designEntriesForCharacter(name);
+    if (!entries.length) {
+      addCharacterRows(name);
+    } else {
+      const insertAt = entries[entries.length - 1].index + 1;
+      voiceDesignEditor.rows.splice(insertAt, 0, {
+        voice_id: "", character_id: "", voice_design_prompt: "",
+        audition_text: "", audition_count: String(uiDefaults.audition_count),
+      });
+      voiceDesignEditor.setDirty(true);
+      if (voiceDesignEditor.columns.length) voiceDesignEditor.renderRows();
+    }
+    renderDesignZone();
+    return;
+  }
+  const deleteButton = event.target.closest("[data-design-delete]");
+  if (deleteButton) {
+    const rowIndex = Number(deleteButton.dataset.designDelete);
+    const [removed] = voiceDesignEditor.rows.splice(rowIndex, 1);
+    // 若刪掉的是角色第一列（帶顯式值），把顯式值搬到下一列，避免留空沿用斷鏈。
+    const next = voiceDesignEditor.rows[rowIndex];
+    if (removed && next !== undefined) {
+      for (const column of ["voice_id", "character_id", "voice_design_prompt"]) {
+        if (String(removed[column] || "").trim() && !String(next[column] || "").trim()) {
+          next[column] = removed[column];
+        }
+      }
+    }
+    voiceDesignEditor.setDirty(true);
+    if (voiceDesignEditor.columns.length) voiceDesignEditor.renderRows();
+    renderDesignZone();
+    toast("已刪除試音句（儲存前不影響磁碟）。", "warn", 8000, {
+      label: "復原",
+      run: () => {
+        voiceDesignEditor.rows.splice(Math.min(rowIndex, voiceDesignEditor.rows.length), 0, removed);
+        voiceDesignEditor.setDirty(true);
+        if (voiceDesignEditor.columns.length) voiceDesignEditor.renderRows();
+        renderDesignZone();
+      },
+    });
+  }
+});
+
+/* ===== ③ 定音狀態列 ===== */
+function renderFinalizedBar() {
+  const bar = $("#finalized-bar");
+  if (!bar) return;
+  const name = voicesState.selected;
+  if (!name || !profileCharacters.has(name)) {
+    bar.hidden = true;
+    bar.innerHTML = "";
+    return;
+  }
+  const refPath = profileRefPaths.get(name) || "";
+  bar.hidden = false;
+  bar.innerHTML = `
+    <div class="finalized-line">
+      <span class="char-badge finalized">已定音</span>
+      <b>目前正式音色</b>
+      <span class="path" title="${escapeAttr(refPath)}">${escapeHtml(refPath || "（沒有音檔路徑）")}</span>
+      <button type="button" data-refinalize>重新選音</button>
+    </div>
+    ${refPath ? `<audio controls preload="none" src="/api/audio?path=${encodeURIComponent(refPath)}"></audio>` : ""}`;
+  bar.querySelector("[data-refinalize]").addEventListener("click", () => {
+    if (!confirm(`重新選音會在下次定音時取代「${name}」現有的正式音色。繼續？`)) return;
+    $("#voices-audition-zone")?.scrollIntoView({block: "start"});
+  });
+}
+
+/* ===== 專家模式：selection 檢視 ===== */
+function renderSelectionView() {
+  const host = $("#selection-view");
+  if (!host) return;
+  const rows = auditionState.selectionRows || [];
+  if (!rows.length) {
+    host.innerHTML = '<span class="dim">尚無選音資料。</span>';
+    return;
+  }
+  host.innerHTML = `<div class="csv-table-wrap"><table class="csv-table">
+    <thead><tr><th>character_id</th><th>selected_candidate_path</th><th>ref_text</th><th>language</th><th>profile_id</th></tr></thead>
+    <tbody>${rows.map(row => `<tr>
+      <td class="mono" style="padding:7px 8px">${escapeHtml(row.character_id)}</td>
+      <td class="mono" style="padding:7px 8px;word-break:break-all">${escapeHtml(row.selected_candidate_path || "—")}</td>
+      <td style="padding:7px 8px">${escapeHtml(row.ref_text)}</td>
+      <td class="mono" style="padding:7px 8px">${escapeHtml(row.language)}</td>
+      <td class="mono" style="padding:7px 8px">${escapeHtml(row.profile_id)}</td>
+    </tr>`).join("")}</tbody>
+  </table></div>
+  <p class="dim" style="margin:8px 0 0">此表由候選區的定音動作自動維護；需要手動改值請直接編輯定音資料欄位或使用「套用選音」。</p>`;
+}
+
+/* ===== 專家模式開關（狀態記憶於 webui_config.json）===== */
+function applyExpertMode() {
+  const expert = $("#voices-expert");
+  if (expert) expert.hidden = !expertModeEnabled;
+  const toggle = $("#expert-mode-toggle");
+  if (toggle) toggle.checked = expertModeEnabled;
+  if (expertModeEnabled && voiceDesignEditor.columns.length) {
+    voiceDesignEditor.renderRows();
+    renderSelectionView();
+  }
+}
+
+$("#expert-mode-toggle").addEventListener("change", event => {
+  expertModeEnabled = event.target.checked;
+  saveUiDefaults({});
+  applyExpertMode();
+});
+
 function auditionCandidateWindow(candidates) {
   if (candidates.length <= CANDIDATE_VIRTUAL_THRESHOLD) {
     return {start: 0, end: candidates.length, virtual: false};
@@ -3128,25 +3459,26 @@ function auditionCandidateWindow(candidates) {
 
 function renderAudition() {
   $("#audition-loading").hidden = true;
-  const hasCandidates = auditionState.groups.some(group => group.candidate_count > 0);
-  $("#audition-empty").hidden = hasCandidates;
-  $("#audition-layout").hidden = !hasCandidates;
-  if (!hasCandidates) return;
+  $("#audition-layout").hidden = false;
 
   const group = currentAuditionCharacter();
+  const hasCandidates = !!group && group.candidate_count > 0;
+  $("#audition-none").hidden = hasCandidates;
+  $("#audition-samples").hidden = !hasCandidates;
+  $("#audition-text").hidden = !hasCandidates;
+  $("#audition-candidates").hidden = !hasCandidates;
+  if (!hasCandidates) {
+    $("#audition-samples").innerHTML = "";
+    $("#audition-candidates").innerHTML = "";
+    renderAuditionFinal(voicesState.selected);
+    renderAuditionPins();
+    return;
+  }
   const samples = auditionSamples(group);
   auditionState.sampleIndex = Math.min(auditionState.sampleIndex, Math.max(0, samples.length - 1));
   const sample = currentAuditionSample();
   auditionState.candidateIndex = Math.min(auditionState.candidateIndex, Math.max(0, (sample?.candidates.length || 1) - 1));
   const selectedPath = selectionFor(group.character_id)?.selected_candidate_path || "";
-
-  $("#audition-characters").innerHTML = auditionState.groups.map((item, index) => {
-    const selected = !!selectionFor(item.character_id)?.selected_candidate_path;
-    return `<button type="button" class="character-button${index === auditionState.characterIndex ? " active" : ""}" data-character-index="${index}">
-      <span class="mono">${escapeHtml(item.character_id)}</span><span class="count">${item.candidate_count}</span>
-      <span class="selection-state${selected ? " done" : ""}">${selected ? "已定音 ✓" : "待選音"}</span>
-    </button>`;
-  }).join("");
 
   $("#audition-samples").innerHTML = samples.map((item, index) => `
     <button type="button" class="sample-tab${index === auditionState.sampleIndex ? " active" : ""}" data-sample-index="${index}">
@@ -3319,7 +3651,8 @@ async function confirmFinalize() {
       throw new Error(reason);
     }
     $("#finalize-dialog").close();
-    renderAudition();
+    await loadProfileCharacters().catch(() => {});
+    renderVoicesWorkspace();
     toast(`已將候選定為「${finalizeState.characterId}」的正式音色。`, "ok", 4000,
       {label: "去寫台詞", run: () => { location.hash = "lines"; }});
     if (profilesEditor.columns.length && !profilesEditor.dirty) await profilesEditor.load();
@@ -3334,13 +3667,6 @@ async function confirmFinalize() {
 
 $("#btn-finalize-confirm").addEventListener("click", confirmFinalize);
 $("#btn-finalize-cancel").addEventListener("click", () => $("#finalize-dialog").close());
-
-function setAuditionCharacter(index) {
-  auditionState.characterIndex = Math.max(0, Math.min(index, auditionState.groups.length - 1));
-  auditionState.pins = {A: null, B: null};
-  positionOnSavedSelection();
-  renderAudition();
-}
 
 function moveAuditionSample(delta) {
   const samples = auditionSamples();
@@ -3546,8 +3872,8 @@ async function drawAuditionWaveform(canvas) {
 }
 
 $("#audition-characters").addEventListener("click", event => {
-  const button = event.target.closest("[data-character-index]");
-  if (button) setAuditionCharacter(Number(button.dataset.characterIndex));
+  const button = event.target.closest("[data-character-name]");
+  if (button) selectVoicesCharacter(button.dataset.characterName);
 });
 
 $("#audition-samples").addEventListener("click", event => {
@@ -3634,10 +3960,6 @@ $("#btn-audition-shortcuts").addEventListener("click", () => $("#audition-shortc
 $("#btn-close-audition-shortcuts").addEventListener("click", () => $("#audition-shortcuts-dialog").close());
 $("#audition-pin-a").addEventListener("click", () => auditionPin("A"));
 $("#audition-pin-b").addEventListener("click", () => auditionPin("B"));
-$("#audition-empty").addEventListener("click", event => {
-  const button = event.target.closest("[data-goto-design]");
-  if (button) $("#voices-design-zone")?.scrollIntoView({block: "start"});
-});
 
 function renderSelectionResults(payload) {
   const host = $("#selection-results");
@@ -3669,6 +3991,8 @@ $("#btn-apply-selection").addEventListener("click", async () => {
     renderSelectionResults(payload);
     if (payload.ok) {
       toast(`已套用 ${payload.applied} 個角色的正式音色。`, "ok");
+      await loadProfileCharacters().catch(() => {});
+      renderVoicesWorkspace();
       if (profilesEditor.columns.length && !profilesEditor.dirty) await profilesEditor.load();
       refreshCheck();
     } else {
@@ -3805,7 +4129,25 @@ $("#profiles-editor").addEventListener("click", async event => {
 
 $("#btn-refresh").addEventListener("click", () => refreshCheck(true));
 $("#pill-comfy").addEventListener("click", () => refreshCheck(true));
-$("#btn-add-character").addEventListener("click", () => gotoFlowTarget("design"));
+
+/* ===== 新增角色入口（U2.5 精靈接手前的基本流程）===== */
+async function startNewCharacter() {
+  const name = (window.prompt("新角色名稱（會成為輸出資料夾名）：") || "").trim();
+  if (!name) return;
+  location.hash = "voices";
+  if (!voiceDesignEditor.columns.length) await voiceDesignEditor.load();
+  if (voicesCharacterList().some(item => item.name === name)) {
+    selectVoicesCharacter(name);
+    toast(`角色「${name}」已存在，已切換過去。`, "warn");
+    return;
+  }
+  addCharacterRows(name);
+  selectVoicesCharacter(name);
+  toast(`已建立角色「${name}」；填好音色描述與試音句後按「生成候選」。`, "ok");
+}
+
+$("#btn-add-character").addEventListener("click", startNewCharacter);
+$("#btn-add-character-side").addEventListener("click", startNewCharacter);
 
 switchTab(location.hash.replace("#", ""));
 loadSettings().then(() => refreshCheck());
