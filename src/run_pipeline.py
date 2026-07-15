@@ -297,18 +297,36 @@ def run_subprocess(script_name: str, server: str) -> None:
     subprocess.run(command, cwd=ROOT_DIR, check=True)
 
 
-def ensure_voice_selection() -> None:
-    """依 voice_design.csv 與候選 wav 產生或更新 voice_selection.csv。"""
-    design_rows = read_csv_rows(VOICE_DESIGN_CSV)
-    existing_rows = {row.get("character_id", ""): row for row in read_csv_rows(VOICE_SELECTION_CSV)}
+def ensure_voice_selection(
+    design_csv: Path | None = None,
+    selection_csv: Path | None = None,
+    *,
+    write: bool = True,
+    announce: bool = True,
+) -> dict[str, Any]:
+    """合併選音表並回傳結構化結果；既有人工欄位一律保留。"""
+    design_path = design_csv or VOICE_DESIGN_CSV
+    selection_path = selection_csv or VOICE_SELECTION_CSV
+    design_rows = read_csv_rows(design_path)
+    original_rows = read_csv_rows(selection_path)
+    existing_rows = {row.get("character_id", ""): row for row in original_rows}
     rows: list[dict[str, Any]] = []
+    seen_characters: set[str] = set()
+    inherited_character = ""
+    preserved = 0
 
     for design in design_rows:
-        character_id = design.get("character_id", "").strip()
-        if not character_id:
+        explicit_character = design.get("character_id", "").strip()
+        if explicit_character:
+            inherited_character = explicit_character
+        character_id = inherited_character
+        if not character_id or character_id in seen_characters:
             continue
+        seen_characters.add(character_id)
 
         existing = existing_rows.get(character_id, {})
+        if existing:
+            preserved += 1
         rows.append(
             {
                 "character_id": character_id,
@@ -319,48 +337,139 @@ def ensure_voice_selection() -> None:
             }
         )
 
-    write_csv_rows(
-        VOICE_SELECTION_CSV,
-        ["character_id", "selected_candidate_path", "ref_text", "language", "profile_id"],
-        rows,
-    )
-    print(f"已更新 {VOICE_SELECTION_CSV.relative_to(ROOT_DIR)}")
+    changed = rows != original_rows
+    if write:
+        write_csv_rows(
+            selection_path,
+            ["character_id", "selected_candidate_path", "ref_text", "language", "profile_id"],
+            rows,
+        )
+    if announce:
+        try:
+            shown_path = selection_path.relative_to(ROOT_DIR)
+        except ValueError:
+            shown_path = selection_path
+        print(f"已更新 {shown_path}")
+    return {
+        "rows": rows,
+        "count": len(rows),
+        "preserved": preserved,
+        "created": len(rows) - preserved,
+        "changed": changed,
+        "written": write,
+    }
 
 
-def apply_voice_selection(_: argparse.Namespace) -> None:
-    """把 voice_selection.csv 轉成 voice_profiles.csv。"""
-    ensure_voice_selection()
-    selection_rows = read_csv_rows(VOICE_SELECTION_CSV)
-    profile_rows = read_csv_rows(VOICE_PROFILES_CSV)
+def apply_selection(
+    design_csv: Path | None = None,
+    selection_csv: Path | None = None,
+    profiles_csv: Path | None = None,
+    root_dir: Path | None = None,
+    *,
+    write: bool = True,
+    ensure: bool = True,
+    announce: bool = False,
+) -> dict[str, Any]:
+    """驗證全部選檔後原子式套用；任一缺檔時不寫入 profile。"""
+    design_path = design_csv or VOICE_DESIGN_CSV
+    selection_path = selection_csv or VOICE_SELECTION_CSV
+    profiles_path = profiles_csv or VOICE_PROFILES_CSV
+    project_root = (root_dir or ROOT_DIR).resolve()
+    ensured_rows: list[dict[str, str]] | None = None
+    if ensure:
+        ensure_result = ensure_voice_selection(
+            design_path,
+            selection_path,
+            write=write,
+            announce=announce,
+        )
+        ensured_rows = ensure_result["rows"]
+    selection_rows = ensured_rows if ensured_rows is not None else read_csv_rows(selection_path)
+    profile_rows = read_csv_rows(profiles_path)
     profiles_by_character = {row.get("character_id", ""): row for row in profile_rows}
-    applied_count = 0
+    pending_profiles: dict[str, dict[str, str]] = {}
+    results: list[dict[str, str]] = []
 
     for row in selection_rows:
         character_id = row.get("character_id", "").strip()
         selected_candidate_path = row.get("selected_candidate_path", "").strip()
-        if not character_id or not selected_candidate_path:
+        if not character_id:
+            continue
+        if not selected_candidate_path:
+            results.append(
+                {"character_id": character_id, "status": "skipped", "message": "尚未選擇候選音檔"}
+            )
             continue
 
         candidate_path = Path(selected_candidate_path)
-        resolved_path = candidate_path if candidate_path.is_absolute() else ROOT_DIR / candidate_path
-        if not resolved_path.exists():
-            raise FileNotFoundError(f"找不到選中的候選音檔：{resolved_path}")
+        resolved_path = candidate_path if candidate_path.is_absolute() else project_root / candidate_path
+        if not resolved_path.is_file():
+            results.append(
+                {
+                    "character_id": character_id,
+                    "status": "failed",
+                    "message": f"找不到選中的候選音檔：{resolved_path}",
+                }
+            )
+            continue
 
-        profiles_by_character[character_id] = {
+        profile = {
             "character_id": character_id,
             "profile_id": row.get("profile_id", "").strip() or f"{character_id}_PROFILE_001",
             "ref_audio_path": selected_candidate_path,
             "ref_text": row.get("ref_text", ""),
             "language": row.get("language", "Chinese"),
         }
-        applied_count += 1
+        pending_profiles[character_id] = profile
+        results.append(
+            {
+                "character_id": character_id,
+                "status": "applied",
+                "message": f"將套用 {profile['profile_id']}",
+            }
+        )
 
-    write_csv_rows(
-        VOICE_PROFILES_CSV,
-        ["character_id", "profile_id", "ref_audio_path", "ref_text", "language"],
-        list(profiles_by_character.values()),
-    )
-    print(f"已套用 {applied_count} 個角色到 {VOICE_PROFILES_CSV.relative_to(ROOT_DIR)}")
+    failed = [item for item in results if item["status"] == "failed"]
+    if failed:
+        for item in results:
+            if item["status"] == "applied":
+                item["status"] = "blocked"
+                item["message"] = "因其他角色驗證失敗，本次未寫入"
+    applied_count = sum(item["status"] == "applied" for item in results)
+    written = bool(write and applied_count and not failed)
+    if not failed:
+        profiles_by_character.update(pending_profiles)
+    final_rows = list(profiles_by_character.values())
+    if written:
+        write_csv_rows(
+            profiles_path,
+            ["character_id", "profile_id", "ref_audio_path", "ref_text", "language"],
+            final_rows,
+        )
+    if announce and not failed:
+        try:
+            shown_path = profiles_path.relative_to(ROOT_DIR)
+        except ValueError:
+            shown_path = profiles_path
+        print(f"已套用 {applied_count} 個角色到 {shown_path}")
+    return {
+        "ok": not failed,
+        "written": written,
+        "applied": applied_count,
+        "blocked": sum(item["status"] == "blocked" for item in results),
+        "skipped": sum(item["status"] == "skipped" for item in results),
+        "failed": len(failed),
+        "results": results,
+        "profile_rows": final_rows,
+    }
+
+
+def apply_voice_selection(_: argparse.Namespace) -> None:
+    """保留既有 CLI 入口，缺檔時仍以 FileNotFoundError 結束。"""
+    result = apply_selection(announce=True)
+    failed = [item for item in result["results"] if item["status"] == "failed"]
+    if failed:
+        raise FileNotFoundError(failed[0]["message"])
 
 
 def relative_audio_src(index_path: Path, audio_path: Path) -> str:

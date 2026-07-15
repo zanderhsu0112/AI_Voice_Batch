@@ -431,6 +431,16 @@
   .selection-save-state { min-height: 20px; color: var(--ink-dim); font-size: 11px; }
   .selection-save-state.ok { color: var(--ok); }
   .selection-save-state.err { color: var(--err); }
+  .selection-result-list { display: flex; flex-direction: column; gap: 5px; }
+  .selection-result {
+    display: grid; grid-template-columns: minmax(120px, 180px) 74px 1fr;
+    gap: 8px; padding: 6px 8px; border: 1px solid var(--line);
+    border-radius: 4px; background: var(--bg); font-size: 12px;
+  }
+  .selection-result .status { font-family: var(--font-mono); }
+  .selection-result.applied .status { color: var(--ok); }
+  .selection-result.failed .status { color: var(--err); }
+  .selection-result.blocked .status, .selection-result.skipped .status { color: var(--warn); }
   .shortcut-hint { color: var(--ink-dim); font-size: 11px; }
   dialog {
     max-width: 560px; color: var(--ink); background: var(--panel);
@@ -513,7 +523,7 @@
         <span class="spacer"></span>
         <button type="button" id="btn-audition-shortcuts">快捷鍵</button>
         <button type="button" id="btn-audition-refresh">重新掃描</button>
-        <button type="button" class="primary" id="btn-apply-selection" disabled title="T2.5 接上套用 API">套用選音</button>
+        <button type="button" class="primary" id="btn-apply-selection" disabled>套用選音</button>
       </div>
       <div id="audition-loading" class="panel"><span class="dim">掃描候選音檔中…</span></div>
       <div id="audition-empty" class="empty" hidden>
@@ -1503,6 +1513,7 @@ async function fetchSelectionRows() {
 async function loadAudition(force = false) {
   if (auditionState.loading || (auditionState.loaded && !force)) return;
   auditionState.loading = true;
+  $("#btn-apply-selection").disabled = true;
   $("#audition-loading").hidden = false;
   $("#audition-empty").hidden = true;
   $("#audition-layout").hidden = true;
@@ -1520,6 +1531,7 @@ async function loadAudition(force = false) {
     auditionState.loaded = true;
     positionOnSavedSelection();
     renderAudition();
+    $("#btn-apply-selection").disabled = false;
   } catch (error) {
     $("#audition-loading").innerHTML = `<span class="dim">載入失敗：${escapeHtml(error.message)}</span>`;
     toast(`載入候選音檔失敗：${error.message}`, "err", 6000);
@@ -1638,8 +1650,8 @@ function updateSelectionRow(changes) {
   return row;
 }
 
-function queueSelectionSave(showToast = false) {
-  auditionState.saveQueue = auditionState.saveQueue.then(async () => {
+function queueSelectionSave(showToast = false, propagate = false) {
+  const operation = auditionState.saveQueue.then(async () => {
     const revision = auditionState.revision;
     const rows = auditionState.selectionRows.map(row => ({...row}));
     const state = $("#selection-save-state");
@@ -1661,10 +1673,11 @@ function queueSelectionSave(showToast = false) {
     state.className = "selection-save-state ok";
     state.textContent = "已寫入 voice_selection.csv";
     if (showToast) toast("候選已選定並寫入 voice_selection.csv。", "ok");
-  }).catch(error => {
+  });
+  auditionState.saveQueue = operation.catch(error => {
     toast(`寫入選音表失敗：${error.message}`, "err", 6000);
   });
-  return auditionState.saveQueue;
+  return propagate ? operation : auditionState.saveQueue;
 }
 
 async function selectFocusedCandidate() {
@@ -1871,6 +1884,49 @@ $("#audition-pin-b").addEventListener("click", () => auditionPin("B"));
 $("#audition-empty").addEventListener("click", event => {
   const button = event.target.closest("[data-goto-audition]");
   if (button) location.hash = button.dataset.gotoAudition;
+});
+
+function renderSelectionResults(payload) {
+  const host = $("#selection-results");
+  const results = payload.results || [];
+  host.hidden = false;
+  host.innerHTML = `<h3>套用結果</h3>
+    <div class="selection-result-list">
+      ${results.map(item => `<div class="selection-result ${escapeAttr(item.status)}">
+        <span class="mono">${escapeHtml(item.character_id)}</span>
+        <span class="status">${escapeHtml(item.status)}</span>
+        <span>${escapeHtml(item.message)}</span>
+      </div>`).join("") || '<div class="dim">沒有已選擇、可套用的角色。</div>'}
+    </div>`;
+}
+
+$("#btn-apply-selection").addEventListener("click", async () => {
+  if (!confirm("套用選音會更新 voice_profiles.csv 中同角色的資料。確定繼續？")) return;
+  const button = $("#btn-apply-selection");
+  button.disabled = true;
+  button.textContent = "套用中…";
+  try {
+    clearTimeout(auditionState.saveTimer);
+    await queueSelectionSave(false, true);
+    const response = await fetch("/api/selection/apply", {method: "POST"});
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(payload.errors?.[0]?.message || payload.message || `HTTP ${response.status}`);
+    }
+    renderSelectionResults(payload);
+    if (payload.ok) {
+      toast(`已套用 ${payload.applied} 個角色到 voice_profiles.csv。`, "ok");
+      if (profilesEditor.columns.length && !profilesEditor.dirty) await profilesEditor.load();
+      refreshCheck();
+    } else {
+      toast(`有 ${payload.failed} 個角色驗證失敗，voice_profiles.csv 未寫入。`, "err", 6500);
+    }
+  } catch (error) {
+    toast(`套用選音失敗：${error.message}`, "err", 6500);
+  } finally {
+    button.disabled = false;
+    button.textContent = "套用選音";
+  }
 });
 
 document.addEventListener("keydown", event => {

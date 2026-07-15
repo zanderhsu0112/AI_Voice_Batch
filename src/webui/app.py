@@ -238,6 +238,70 @@ def create_app(
             payload['row_meta'] = profile_path_metadata(target_store.root_dir, saved_rows)
         return JSONResponse(payload)
 
+    @app.post('/api/selection/ensure')
+    def api_selection_ensure() -> JSONResponse:
+        '''合併選音表、保留人工值，變更時透過 CsvStore 備份並原子寫入。'''
+        target_store = store or csv_store
+        result = run_pipeline.ensure_voice_selection(
+            target_store.path('voice_design'),
+            target_store.path('voice_selection'),
+            write=False,
+            announce=False,
+        )
+        try:
+            saved_rows = (
+                target_store.write('voice_selection', result['rows'])
+                if result['changed']
+                else result['rows']
+            )
+        except CsvValidationError as error:
+            return JSONResponse(
+                status_code=422,
+                content={'errors': [issue.as_dict() for issue in error.issues]},
+            )
+        result['rows'] = saved_rows
+        result['written'] = bool(result['changed'])
+        return JSONResponse(result)
+
+    @app.post('/api/selection/apply')
+    def api_selection_apply() -> JSONResponse:
+        '''先確保選音表，再驗證全部候選；全數通過才原子更新 profiles。'''
+        target_store = store or csv_store
+        ensure_result = run_pipeline.ensure_voice_selection(
+            target_store.path('voice_design'),
+            target_store.path('voice_selection'),
+            write=False,
+            announce=False,
+        )
+        try:
+            if ensure_result['changed']:
+                target_store.write('voice_selection', ensure_result['rows'])
+        except CsvValidationError as error:
+            return JSONResponse(
+                status_code=422,
+                content={'errors': [issue.as_dict() for issue in error.issues]},
+            )
+
+        result = run_pipeline.apply_selection(
+            target_store.path('voice_design'),
+            target_store.path('voice_selection'),
+            target_store.path('voice_profiles'),
+            target_store.root_dir,
+            write=False,
+            ensure=False,
+            announce=False,
+        )
+        if result['ok'] and result['applied']:
+            try:
+                result['profile_rows'] = target_store.write('voice_profiles', result['profile_rows'])
+            except CsvValidationError as error:
+                return JSONResponse(
+                    status_code=422,
+                    content={'errors': [issue.as_dict() for issue in error.issues]},
+                )
+            result['written'] = True
+        return JSONResponse(result)
+
     @app.get('/api/scan/candidates')
     def api_scan_candidates(with_hash: bool = Query(default=False)) -> JSONResponse:
         '''掃描候選音檔；with_hash 會補算尚未快取的 sha256。'''

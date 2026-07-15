@@ -57,6 +57,10 @@ def test_csv_editor_features_are_embedded() -> None:
         'playAuditionCandidate',
         '重複 ×',
         'candidate.hash12',
+        '"/api/selection/apply"',
+        'function renderSelectionResults',
+        '套用選音會更新 voice_profiles.csv',
+        'payload.failed',
     )
     for marker in expected_markers:
         assert marker in html
