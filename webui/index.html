@@ -340,6 +340,7 @@
   .chips { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
   .chip { padding: 3px 8px; border-radius: 999px; font-size: 11px; }
   .csv-table input.warning { border-color: var(--warn); background: rgba(217,160,54,.08); }
+  .csv-table input.path-missing { border-color: var(--err); background: rgba(229,72,77,.07); }
   .profile-badge {
     display: inline-block; padding: 2px 7px; border-radius: 999px;
     border: 1px solid var(--line); font-size: 11px; white-space: nowrap;
@@ -352,6 +353,16 @@
   .plan-stat { padding: 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
   .plan-stat b { display: block; color: var(--ink); font: 18px var(--font-mono); }
   .plan-stat span { color: var(--ink-dim); font-size: 11px; }
+  .ref-status { min-width: 190px; }
+  .ref-status-line { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
+  .ref-status audio { width: 180px; height: 28px; display: block; }
+  .path-badge {
+    display: inline-block; padding: 2px 7px; border-radius: 999px;
+    border: 1px solid var(--line); font-size: 11px; white-space: nowrap;
+  }
+  .path-badge.ok { color: var(--ok); border-color: rgba(70,179,126,.5); }
+  .path-badge.fail { color: var(--err); border-color: rgba(229,72,77,.55); }
+  .path-badge.pending { color: var(--warn); border-color: rgba(217,160,54,.55); }
 </style>
 </head>
 <body>
@@ -422,7 +433,8 @@
     <section class="page" id="page-profiles">
       <h2>角色檔案</h2>
       <p class="sub">管理 <span class="mono">data/voice_profiles.csv</span></p>
-      <div class="empty"><b>此分頁將於 Phase 1 實作</b>目前請先用 Excel 編輯 CSV。</div>
+      <div class="warning-note">刪除列只會修改 CSV，不會刪除任何 reference wav 或其他音檔。</div>
+      <div class="panel" style="margin-top:12px"><div id="profiles-editor"></div></div>
     </section>
     <section class="page" id="page-script">
       <h2>台詞生成</h2>
@@ -595,6 +607,7 @@ class CsvEditor {
       this.columns = payload.columns;
       this.rows = payload.rows;
       this.options = payload.options || {};
+      this.rowMeta = payload.row_meta || [];
       this.setDirty(false);
       this.render();
       if (this.afterLoad) await this.afterLoad(this);
@@ -637,6 +650,7 @@ class CsvEditor {
         throw new Error(payload.message || `HTTP ${response.status}`);
       }
       this.rows = payload.rows;
+      this.rowMeta = payload.row_meta || this.rowMeta || [];
       this.setDirty(false);
       this.showErrors([]);
       toast(`已儲存 ${this.name}.csv（${payload.saved} 列）`, "ok");
@@ -1294,6 +1308,108 @@ $("#btn-production-generate").addEventListener("click", async () => {
     return;
   }
   toast("台詞表已儲存；生成前預估與任務執行將於 Phase 3 接上。", "warn", 5500);
+});
+
+/* ===== 角色檔案分頁 ===== */
+function validateProfileRows(rows) {
+  const issues = [];
+  const characters = new Map();
+  rows.forEach((row, index) => {
+    for (const column of ["character_id", "profile_id", "ref_audio_path", "ref_text", "language"]) {
+      if (!String(row[column] || "").trim()) {
+        issues.push({row: index + 1, column, message: `${column} 不可為空`});
+      }
+    }
+    const character = String(row.character_id || "").trim();
+    if (character && characters.has(character)) {
+      issues.push({row: index + 1, column: "character_id", message: `character_id 與第 ${characters.get(character)} 列重複`});
+    } else if (character) {
+      characters.set(character, index + 1);
+    }
+  });
+  return issues;
+}
+
+function profileMetaForRow(row, rowIndex, editor) {
+  return editor.rowMeta?.[rowIndex] || {path: "", resolved_path: "", exists: false};
+}
+
+function decorateProfileInput(input, rowIndex, column, editor) {
+  if (column !== "ref_audio_path") return;
+  const currentPath = String(editor.rows[rowIndex].ref_audio_path || "").trim();
+  const meta = profileMetaForRow(editor.rows[rowIndex], rowIndex, editor);
+  const pending = currentPath !== String(meta.path || "").trim();
+  input.classList.toggle("warning", pending);
+  input.classList.toggle("path-missing", !pending && !!currentPath && !meta.exists);
+  input.title = pending
+    ? "路徑尚未儲存；儲存後可重新檢查。"
+    : (meta.exists ? `檔案存在：${meta.resolved_path}` : `找不到檔案：${meta.resolved_path || currentPath}`);
+}
+
+function renderProfileReference(row, rowIndex, editor) {
+  const currentPath = String(row.ref_audio_path || "").trim();
+  const meta = profileMetaForRow(row, rowIndex, editor);
+  const pending = currentPath !== String(meta.path || "").trim();
+  const badge = pending
+    ? '<span class="path-badge pending">待儲存檢查</span>'
+    : (meta.exists
+      ? '<span class="path-badge ok">檔案存在</span>'
+      : '<span class="path-badge fail">找不到檔案</span>');
+  const player = !pending && meta.exists
+    ? `<audio controls preload="none" src="/api/audio?path=${encodeURIComponent(currentPath)}"></audio>`
+    : "";
+  return `<div class="ref-status">
+    <div class="ref-status-line">${badge}<button type="button" data-profile-check="${rowIndex}">檢查</button></div>
+    ${player}
+  </div>`;
+}
+
+async function refreshProfileMetadata(editor) {
+  const response = await fetch("/api/csv/voice_profiles");
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const payload = await response.json();
+  editor.rowMeta = editor.rows.map(row => {
+    const matchIndex = payload.rows.findIndex(saved =>
+      saved.character_id === row.character_id && saved.ref_audio_path === row.ref_audio_path
+    );
+    return matchIndex >= 0 ? payload.row_meta[matchIndex] : {path: "", resolved_path: "", exists: false};
+  });
+  editor.refreshDerived();
+}
+
+const profilesEditor = new CsvEditor({
+  name: "voice_profiles",
+  tab: "profiles",
+  host: "#profiles-editor",
+  labels: {
+    character_id: "character_id",
+    profile_id: "profile_id",
+    ref_audio_path: "reference wav 路徑",
+    ref_text: "reference 文字",
+    language: "語言",
+  },
+  multiline: ["ref_text"],
+  mono: ["character_id", "profile_id", "ref_audio_path", "language"],
+  validate: validateProfileRows,
+  decorateInput: decorateProfileInput,
+  computedColumns: [
+    {key: "reference", label: "檔案狀態／試聽", render: renderProfileReference},
+  ],
+});
+
+$("#profiles-editor").addEventListener("click", async event => {
+  const button = event.target.closest("[data-profile-check]");
+  if (!button) return;
+  try {
+    await refreshProfileMetadata(profilesEditor);
+    const rowIndex = Number(button.dataset.profileCheck);
+    const row = profilesEditor.rows[rowIndex];
+    const meta = profileMetaForRow(row, rowIndex, profilesEditor);
+    const pending = String(row.ref_audio_path || "").trim() !== String(meta.path || "").trim();
+    toast(pending ? "路徑已修改，請先儲存再檢查。" : (meta.exists ? "reference wav 檔案存在。" : "找不到 reference wav，請修正路徑。"), pending || !meta.exists ? "warn" : "ok");
+  } catch (error) {
+    toast(`重新檢查 reference wav 失敗：${error.message}`, "err");
+  }
 });
 
 $("#btn-refresh").addEventListener("click", () => refreshCheck(true));

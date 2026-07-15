@@ -35,6 +35,23 @@ def script_emotion_options(root_dir: Path) -> list[str]:
         return []
 
 
+def profile_path_metadata(root_dir: Path, rows: list[dict[str, str]]) -> list[dict[str, Any]]:
+    """整理角色檔案每列 reference wav 的解析路徑與存在性。"""
+    metadata: list[dict[str, Any]] = []
+    for row in rows:
+        raw_path = str(row.get('ref_audio_path', '') or '').strip()
+        path = Path(raw_path)
+        resolved = path if path.is_absolute() else root_dir / path
+        metadata.append(
+            {
+                'path': raw_path,
+                'resolved_path': str(resolved.resolve()) if raw_path else '',
+                'exists': bool(raw_path) and resolved.exists() and resolved.is_file(),
+            }
+        )
+    return metadata
+
+
 def character_flow_status() -> list[dict[str, Any]]:
     """統計每個角色在兩階段流程中的進度，供儀表板流程訊號條使用。"""
     design_rows = run_pipeline.read_csv_rows(run_pipeline.VOICE_DESIGN_CSV)
@@ -143,6 +160,8 @@ def create_app(store: CsvStore | None = None) -> FastAPI:
         payload: dict[str, Any] = {'name': name, 'columns': list(schema.columns), 'rows': rows}
         if name == 'script':
             payload['options'] = {'emotion': script_emotion_options(target_store.root_dir)}
+        elif name == 'voice_profiles':
+            payload['row_meta'] = profile_path_metadata(target_store.root_dir, rows)
         return JSONResponse(payload)
 
     @app.put('/api/csv/{name}')
@@ -167,8 +186,14 @@ def create_app(store: CsvStore | None = None) -> FastAPI:
                 status_code=422,
                 content={'errors': [issue.as_dict() for issue in error.issues]},
             )
-        return JSONResponse(
-            {'name': name, 'columns': list(schema.columns), 'rows': saved_rows, 'saved': len(saved_rows)}
-        )
+        payload: dict[str, Any] = {
+            'name': name,
+            'columns': list(schema.columns),
+            'rows': saved_rows,
+            'saved': len(saved_rows),
+        }
+        if name == 'voice_profiles':
+            payload['row_meta'] = profile_path_metadata(target_store.root_dir, saved_rows)
+        return JSONResponse(payload)
 
     return app

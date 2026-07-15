@@ -144,3 +144,36 @@ def test_script_get_includes_manifest_emotion_options(tmp_path: Path) -> None:
 
     assert response.status_code == 200
     assert response.json()['options']['emotion'] == ['serious', 'nervous']
+
+
+def test_profiles_get_and_put_include_path_metadata(tmp_path: Path) -> None:
+    '''profiles API 需逐列回報 reference wav 是否存在。'''
+    store = CsvStore(tmp_path)
+    ref_path = tmp_path / 'out' / 'reference.wav'
+    ref_path.parent.mkdir()
+    ref_path.write_bytes(b'RIFF')
+    rows = [
+        {
+            'character_id': 'A',
+            'profile_id': 'A_PROFILE',
+            'ref_audio_path': 'out/reference.wav',
+            'ref_text': '甲',
+            'language': 'Chinese',
+        },
+        {
+            'character_id': 'B',
+            'profile_id': 'B_PROFILE',
+            'ref_audio_path': 'out/missing.wav',
+            'ref_text': '乙',
+            'language': 'Chinese',
+        },
+    ]
+    store.write('voice_profiles', rows)
+    client = TestClient(create_app(store))
+
+    response = client.get('/api/csv/voice_profiles')
+
+    assert response.status_code == 200
+    assert [item['exists'] for item in response.json()['row_meta']] == [True, False]
+    put_response = client.put('/api/csv/voice_profiles', json={'rows': rows})
+    assert [item['exists'] for item in put_response.json()['row_meta']] == [True, False]

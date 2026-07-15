@@ -31,6 +31,11 @@ def test_csv_editor_features_are_embedded() -> None:
         'profile-character-options',
         '生成前預估',
         'Phase 3 接上',
+        'const profilesEditor = new CsvEditor',
+        'data-profile-check',
+        '找不到 reference wav',
+        '/api/audio?path=',
+        '刪除列只會修改 CSV，不會刪除任何 reference wav',
     )
     for marker in expected_markers:
         assert marker in html
