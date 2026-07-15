@@ -544,6 +544,10 @@
   .candidate-card.focused { border-color: var(--accent); background: rgba(240,166,60,.045); }
   .candidate-card.selected { box-shadow: inset 3px 0 var(--ok); }
   .candidate-card.playing { box-shadow: inset 3px 0 var(--accent); }
+  .candidate-card.heard .name::after {
+    content: "●"; margin-left: 6px; vertical-align: middle;
+    color: var(--accent); opacity: .55; font-size: 8px;
+  }
   .candidate-card-head { display: flex; align-items: center; gap: 7px; margin-bottom: 7px; }
   .candidate-card-head .name { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .play-button { width: 32px; height: 30px; padding: 0; color: var(--accent); font-size: 15px; }
@@ -696,7 +700,7 @@
         <span class="spacer"></span>
         <button type="button" id="btn-audition-shortcuts">快捷鍵</button>
         <button type="button" id="btn-audition-refresh">重新掃描</button>
-        <button type="button" class="primary" id="btn-apply-selection" disabled>套用選音</button>
+        <button type="button" id="btn-apply-selection" disabled title="手動套用所有已選角色（專家用；一般情況用候選卡上的「設為正式音色」）">套用選音</button>
       </div>
       <div id="audition-loading" class="panel"><span class="dim">掃描候選音檔中…</span></div>
       <div id="audition-empty" class="empty" hidden>
@@ -808,7 +812,7 @@
           <label>狀態<input id="log-status-filter" placeholder="generated / skipped…"></label>
           <label>關鍵字<input id="log-query-filter" placeholder="搜尋所有欄位"></label>
           <label>每頁<select id="log-page-size"><option>25</option><option selected>50</option><option>100</option><option>200</option></select></label>
-          <button type="button" id="btn-log-filter" class="primary">套用篩選</button>
+          <button type="button" id="btn-log-filter">套用篩選</button>
           <button type="button" id="btn-log-clear">清除</button>
           <span class="spacer"></span>
           <button type="button" id="btn-log-refresh">重新整理</button>
@@ -861,7 +865,7 @@
       </div>
       <div class="panel" style="margin-top:16px">
         <h3>單句冒煙測試</h3>
-        <button type="button" class="primary" id="btn-smoke-job" data-job-type="test_one_line">開始冒煙測試</button>
+        <button type="button" id="btn-smoke-job" data-job-type="test_one_line">開始冒煙測試</button>
         <span class="dim" style="margin-left:8px">任務完成後可直接播放 <span class="mono">out/test_one_line.wav</span>。</span>
         <div class="smoke-player" id="smoke-player" hidden>
           <span class="mono" id="smoke-player-state">冒煙輸出可播放</span>
@@ -1014,6 +1018,20 @@ function escapeAttr(text) {
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   })[char]);
 }
+
+/* ===== 全站單一播放（§2.6）：播新的自動停舊的 ===== */
+document.addEventListener("play", event => {
+  if (!(event.target instanceof HTMLMediaElement)) return;
+  document.querySelectorAll("audio").forEach(audio => {
+    if (audio !== event.target && !audio.paused) audio.pause();
+  });
+  // 試聽選音的共用播放器不在 DOM 內，需另外停下。
+  if (typeof auditionPlayer !== "undefined" && event.target !== auditionPlayer && !auditionPlayer.paused) {
+    auditionPlayer.pause();
+    auditionState.playingPath = "";
+    updateAuditionPlaybackClasses();
+  }
+}, true);
 
 /* ===== 全域任務面板 ===== */
 const JOB_LABELS = {
@@ -1400,6 +1418,8 @@ class CsvEditor {
     this.displayName = options.displayName || `${options.name}.csv`;
     this.newRow = options.newRow || null;
     this.beforeSave = options.beforeSave || null;
+    // 一頁最多一顆主色按鈕（§2.6）：只有以「儲存」為主要動作的頁面才把儲存鈕設為主色。
+    this.savePrimary = !!options.savePrimary;
     this.columns = [];
     this.rows = [];
     this.dirty = false;
@@ -1511,7 +1531,7 @@ Object.assign(CsvEditor.prototype, {
           <span class="status">已與磁碟同步</span>
           <span class="spacer"></span>
           <button type="button" data-action="reload">重新載入</button>
-          <button type="button" class="primary" data-action="save">儲存變更</button>
+          <button type="button" class="${this.savePrimary ? "primary" : ""}" data-action="save">儲存變更</button>
         </div>
         <p class="paste-hint">可直接從 Excel／試算表複製多格，點選起始儲存格後貼上；支援 TSV 與 CSV。</p>
         <div class="csv-error-summary" role="alert"></div>
@@ -1620,7 +1640,9 @@ Object.assign(CsvEditor.prototype, {
       const rowIndex = Number(input.dataset.row);
       this.rows[rowIndex][input.dataset.column] = input.value;
       this.setDirty(true);
-      this.validateRows();
+      // 驗證時機（§2.6）：輸入過程不跳紅，只清掉這一格既有的錯誤標記；儲存／生成時才阻擋。
+      input.classList.remove("invalid");
+      input.removeAttribute("title");
       this.refreshDerived();
       if (this.onChange) this.onChange(this.rows, rowIndex, input.dataset.column, this);
     });
@@ -1642,14 +1664,20 @@ Object.assign(CsvEditor.prototype, {
         this.rows.splice(rowIndex + 1, 0, {...this.rows[rowIndex]});
         this.renderRows();
         this.setDirty(true);
-        this.validateRows();
       } else if (action === "delete") {
+        // 刪列不彈確認框，改用可復原的 Toast（§2.6）；只改記憶體，儲存前不動磁碟。
         const rowIndex = Number(button.dataset.row);
-        if (!confirm(`確定刪除第 ${rowIndex + 1} 列？只會修改 CSV，不會刪除任何 wav。`)) return;
-        this.rows.splice(rowIndex, 1);
+        const [removed] = this.rows.splice(rowIndex, 1);
         this.renderRows();
         this.setDirty(true);
-        this.validateRows();
+        toast(`已刪除第 ${rowIndex + 1} 列（儲存前不影響磁碟）。`, "warn", 8000, {
+          label: "復原",
+          run: () => {
+            this.rows.splice(Math.min(rowIndex, this.rows.length), 0, removed);
+            this.renderRows();
+            this.setDirty(true);
+          },
+        });
       } else if (action === "reload") {
         if (this.dirty && !confirm("重新載入會放棄尚未儲存的變更，確定繼續？")) return;
         await this.load();
@@ -1695,7 +1723,6 @@ Object.assign(CsvEditor.prototype, {
       this.rows.splice(to, 0, moved);
       this.renderRows();
       this.setDirty(true);
-      this.validateRows();
     });
     this.host.addEventListener("dragend", () => {
       this.dragRow = undefined;
@@ -1723,12 +1750,11 @@ Object.assign(CsvEditor.prototype, {
     });
     this.renderRows();
     this.setDirty(true);
-    this.validateRows();
     if (this.onChange) this.onChange(this.rows, startRow, target.dataset.column, this);
     const endRow = Math.min(this.rows.length - 1, startRow + matrix.length - 1);
     const endColumn = this.columns[Math.min(this.columns.length - 1, startColumn + matrix[0].length - 1)];
     this.host.querySelector(`[data-row="${endRow}"][data-column="${CSS.escape(endColumn)}"]`)?.focus();
-    toast(`已貼上 ${matrix.length} 列資料，儲存前請確認標紅欄位。`, "ok");
+    toast(`已貼上 ${matrix.length} 列資料。`, "ok");
   },
 });
 
@@ -2482,7 +2508,6 @@ $("#emotion-chips").addEventListener("click", event => {
     input.focus();
   }
   scriptEditor.setDirty(true);
-  scriptEditor.validateRows();
 });
 
 $("#btn-fill-line-ids").addEventListener("click", async () => {
@@ -2509,8 +2534,7 @@ $("#btn-fill-line-ids").addEventListener("click", async () => {
   }
   scriptEditor.renderRows();
   scriptEditor.setDirty(true);
-  scriptEditor.validateRows();
-  toast(`已補齊 ${filled} 個 line_id，請確認後儲存。`, "ok");
+  toast(`已補齊 ${filled} 個台詞編號，請確認後儲存。`, "ok");
 });
 
 $("#btn-production-generate").addEventListener("click", async () => {
@@ -2651,6 +2675,16 @@ const CANDIDATE_VIRTUAL_THRESHOLD = 200;
 const CANDIDATE_WINDOW_SIZE = 60;
 const auditionPlayer = new Audio();
 auditionPlayer.preload = "metadata";
+// 聽過標記（§2.6）：本次瀏覽聽過的候選加小圓點。
+const auditionHeard = new Set();
+
+function markCandidateHeard(path) {
+  if (!path || auditionHeard.has(path)) return;
+  auditionHeard.add(path);
+  document.querySelectorAll(`[data-candidate-path="${CSS.escape(path)}"]`).forEach(card => {
+    card.classList.add("heard");
+  });
+}
 
 function currentAuditionCharacter() {
   return auditionState.groups[auditionState.characterIndex] || null;
@@ -2809,7 +2843,7 @@ function renderAudition() {
   $("#audition-candidates").innerHTML = windowBar + candidates.slice(candidateWindow.start, candidateWindow.end).map((candidate, localIndex) => {
     const index = candidateWindow.start + localIndex;
     const pinNames = Object.entries(auditionState.pins).filter(([, path]) => path === candidate.path).map(([name]) => name);
-    return `<article class="candidate-card${index === auditionState.candidateIndex ? " focused" : ""}${candidate.path === selectedPath ? " selected" : ""}${candidate.path === auditionState.playingPath ? " playing" : ""}"
+    return `<article class="candidate-card${index === auditionState.candidateIndex ? " focused" : ""}${candidate.path === selectedPath ? " selected" : ""}${candidate.path === auditionState.playingPath ? " playing" : ""}${auditionHeard.has(candidate.path) ? " heard" : ""}"
         data-candidate-index="${index}" data-candidate-path="${escapeAttr(candidate.path)}" tabindex="0" aria-label="候選 ${candidate.candidate_number}">
       <div class="candidate-card-head">
         <button type="button" class="play-button" data-play-path="${escapeAttr(candidate.path)}" aria-label="播放候選">▶</button>
@@ -3056,6 +3090,11 @@ auditionPlayer.addEventListener("seeked", updateAuditionPlayheads);
 auditionPlayer.addEventListener("loadedmetadata", applyPendingAuditionSeek);
 let auditionAnimationFrame = 0;
 auditionPlayer.addEventListener("play", () => {
+  // 全站單一播放：共用播放器啟動時停掉頁面內所有 <audio>。
+  document.querySelectorAll("audio").forEach(audio => {
+    if (!audio.paused) audio.pause();
+  });
+  if (auditionState.audioPath) markCandidateHeard(auditionState.audioPath);
   cancelAnimationFrame(auditionAnimationFrame);
   const animate = () => {
     updateAuditionPlayheads();
@@ -3412,6 +3451,7 @@ const profilesEditor = new CsvEditor({
   tab: "profiles",
   host: "#profiles-editor",
   displayName: "角色檔案表",
+  savePrimary: true,
   labels: {
     character_id: "character_id",
     profile_id: "profile_id",
