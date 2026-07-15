@@ -366,6 +366,18 @@
   }
   .char-wall-empty button { margin-top: 16px; font-size: 15px; padding: 10px 26px; }
 
+  /* ===== 台詞工作區（U2.4）===== */
+  .view-toggle { display: inline-flex; gap: 2px; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+  .view-toggle button { border: 0; border-radius: 999px; padding: 4px 14px; font-size: 12px; background: transparent; }
+  .view-toggle button.active { color: var(--bg); background: var(--accent); font-weight: 700; }
+  .line-takes-button {
+    padding: 3px 8px; font-size: 11px; font-family: var(--font-mono);
+    color: var(--ok); border-color: rgba(70,179,126,.5);
+  }
+  .line-takes-button:hover { border-color: var(--ok); }
+  .inline-takes-row td { padding: 10px 12px !important; background: rgba(70,179,126,.04); border-left: 3px solid var(--ok); }
+  .inline-takes-row .production-takes { margin-top: 6px; }
+
   /* ===== 列上就地錯誤（U1.4）===== */
   .line-error-button {
     padding: 3px 8px; font-size: 11px; font-family: var(--font-mono);
@@ -866,23 +878,31 @@
     <section class="page" id="page-lines">
       <div class="flow-steps" data-flow-tab="lines"></div>
 
-      <div id="lines-table-zone">
-      <h2>台詞生成</h2>
-      <p class="sub">填台詞並生成正式配音</p>
       <div class="page-action-bar">
-        <span class="dim">角色可自由輸入；尚未定音的角色會以黃色標記。</span>
+        <h2 style="margin:0">台詞工作區</h2>
+        <div class="view-toggle">
+          <button type="button" id="btn-view-table" class="active">表格</button>
+          <button type="button" id="btn-view-gallery">畫廊</button>
+        </div>
+        <label class="expert-toggle" title="顯示 line_id、take 數與定音狀態等完整欄位">
+          <input type="checkbox" id="expert-mode-toggle-lines"> 專家模式
+        </label>
         <span class="spacer"></span>
-        <span class="dim" id="retry-hint" hidden>重跑整批：已存在的成品自動略過，只補失敗與缺漏</span>
-        <button type="button" id="btn-retry-failed" data-job-type="production" hidden>重試失敗</button>
-        <button type="button" class="primary" id="btn-production-generate" data-job-type="production">開始生成</button>
+        <span class="dim" id="plan-inline">預估載入中…</span>
+        <button type="button" id="btn-retry-failed" data-job-type="production" hidden
+          title="重跑整批：已存在的成品自動略過，只補失敗與缺漏">重試失敗</button>
+        <button type="button" class="primary" id="btn-production-generate" data-job-type="production">生成</button>
       </div>
+
+      <div id="lines-table-zone">
       <div class="panel">
-        <h3>台詞編號規則（自動）</h3>
+        <h3>表頭設定</h3>
         <div class="generator-bar">
-          <label>前綴<input id="line-prefix" value="S01_" aria-label="line_id 前綴"></label>
+          <label>編號前綴<input id="line-prefix" value="S01_" aria-label="line_id 前綴"></label>
           <label>起始號<input id="line-start" type="number" min="0" value="1" aria-label="line_id 起始號"></label>
           <button type="button" id="btn-fill-line-ids">立即補齊</button>
-          <span class="dim">空白編號會在儲存與生成時依前綴自動補齊，不改既有編號。</span>
+          <label>每句 take 數（新列預設）<input id="take-default" type="number" min="1" value="3" aria-label="take 數預設"></label>
+          <span class="dim">空白編號會在儲存與生成時自動補齊；角色與情緒沿用上一列。</span>
         </div>
         <div class="chips" id="emotion-chips"><span class="dim">載入常用情緒中…</span></div>
       </div>
@@ -899,9 +919,7 @@
       <datalist id="profile-character-options"></datalist>
       </div>
 
-      <div id="lines-gallery-zone">
-      <h2>成品試聽</h2>
-      <p class="sub">瀏覽正式台詞成品，逐 take 比對</p>
+      <div id="lines-gallery-zone" hidden>
       <div class="production-filters">
         <label>角色<select id="production-character-filter"><option value="">全部角色</option></select></label>
         <label>關鍵字<input id="production-query-filter" placeholder="line_id、台詞、emotion、檔名"></label>
@@ -1379,6 +1397,8 @@ function acceptUiDefaults(payload) {
   if (Number.isInteger(defaults.audition_count)) uiDefaults.audition_count = defaults.audition_count;
   if (Number.isInteger(defaults.take_count)) uiDefaults.take_count = defaults.take_count;
   if (Array.isArray(defaults.emotions)) uiDefaults.emotions = defaults.emotions;
+  const takeInput = $("#take-default");
+  if (takeInput) takeInput.value = String(uiDefaults.take_count);
 }
 
 async function saveUiDefaults(partial) {
@@ -1583,6 +1603,8 @@ class CsvEditor {
     this.beforeSave = options.beforeSave || null;
     // 一頁最多一顆主色按鈕（§2.6）：只有以「儲存」為主要動作的頁面才把儲存鈕設為主色。
     this.savePrimary = !!options.savePrimary;
+    // 引導層／專家層欄位分層（U2.4）：visibleColumns 回傳目前要顯示的欄位子集。
+    this.visibleColumns = options.visibleColumns || null;
     this.columns = [];
     this.rows = [];
     this.dirty = false;
@@ -1680,11 +1702,19 @@ class CsvEditor {
 }
 
 Object.assign(CsvEditor.prototype, {
+  viewColumns() {
+    return this.visibleColumns ? this.visibleColumns(this) : this.columns;
+  },
+
+  viewComputedColumns() {
+    return this.computedColumns.filter(column => !column.expertOnly || expertModeEnabled);
+  },
+
   render() {
-    const headings = this.columns.map(column =>
+    const headings = this.viewColumns().map(column =>
       `<th>${escapeHtml(this.labels[column] || column)}</th>`
     ).join("");
-    const computedHeadings = this.computedColumns.map(column =>
+    const computedHeadings = this.viewComputedColumns().map(column =>
       `<th>${escapeHtml(column.label)}</th>`
     ).join("");
     this.host.innerHTML = `
@@ -1712,19 +1742,21 @@ Object.assign(CsvEditor.prototype, {
 
   renderRows() {
     const body = this.host.querySelector("tbody");
+    const viewColumns = this.viewColumns();
+    const viewComputed = this.viewComputedColumns();
     if (!this.rows.length) {
-      body.innerHTML = `<tr><td class="csv-empty-row" colspan="${this.columns.length + this.computedColumns.length + 2}">尚無資料。按「新增一列」開始。</td></tr>`;
+      body.innerHTML = `<tr><td class="csv-empty-row" colspan="${viewColumns.length + viewComputed.length + 2}">尚無資料。按「新增一列」開始。</td></tr>`;
       return;
     }
     body.innerHTML = this.rows.map((row, rowIndex) => {
-      const cells = this.columns.map(column => {
+      const cells = viewColumns.map(column => {
         const classes = this.mono.has(column) ? "mono" : "";
         if (this.multiline.has(column)) {
           return `<td><textarea class="${classes}" data-row="${rowIndex}" data-column="${escapeAttr(column)}">${escapeHtml(row[column])}</textarea></td>`;
         }
         return `<td><input class="${classes}" data-row="${rowIndex}" data-column="${escapeAttr(column)}" value="${escapeAttr(row[column])}"></td>`;
       }).join("");
-      const computed = this.computedColumns.map(column =>
+      const computed = viewComputed.map(column =>
         `<td class="computed-cell" data-computed="${escapeAttr(column.key)}">${column.render(row, rowIndex, this)}</td>`
       ).join("");
       const rowClass = this.rowClass ? this.rowClass(row, rowIndex, this) : "";
@@ -1780,7 +1812,7 @@ Object.assign(CsvEditor.prototype, {
     this.host.querySelectorAll("tbody tr[data-row-index]").forEach((rowElement, rowIndex) => {
       const row = this.rows[rowIndex];
       if (this.rowClass) rowElement.className = this.rowClass(row, rowIndex, this);
-      for (const column of this.computedColumns) {
+      for (const column of this.viewComputedColumns()) {
         const cell = rowElement.querySelector(`[data-computed="${CSS.escape(column.key)}"]`);
         if (cell) cell.innerHTML = column.render(row, rowIndex, this);
       }
@@ -1902,12 +1934,16 @@ Object.assign(CsvEditor.prototype, {
     if (!matrix.length || (matrix.length === 1 && matrix[0].length === 1)) return;
     event.preventDefault();
 
+    const viewColumns = this.viewColumns();
     const startRow = Number(target.dataset.row);
-    const startColumn = this.columns.indexOf(target.dataset.column);
-    while (this.rows.length < startRow + matrix.length) this.rows.push(this.emptyRow());
+    const startColumn = viewColumns.indexOf(target.dataset.column);
+    // 貼上產生的新列沿用 newRow 預設（上一列角色與情緒、記憶的 take 數）。
+    while (this.rows.length < startRow + matrix.length) {
+      this.rows.push(this.newRow ? this.newRow(this) : this.emptyRow());
+    }
     matrix.forEach((cells, rowOffset) => {
       cells.forEach((value, columnOffset) => {
-        const column = this.columns[startColumn + columnOffset];
+        const column = viewColumns[startColumn + columnOffset];
         if (column) this.rows[startRow + rowOffset][column] = value;
       });
     });
@@ -1915,7 +1951,7 @@ Object.assign(CsvEditor.prototype, {
     this.setDirty(true);
     if (this.onChange) this.onChange(this.rows, startRow, target.dataset.column, this);
     const endRow = Math.min(this.rows.length - 1, startRow + matrix.length - 1);
-    const endColumn = this.columns[Math.min(this.columns.length - 1, startColumn + matrix[0].length - 1)];
+    const endColumn = viewColumns[Math.min(viewColumns.length - 1, startColumn + matrix[0].length - 1)];
     this.host.querySelector(`[data-row="${endRow}"][data-column="${CSS.escape(endColumn)}"]`)?.focus();
     toast(`已貼上 ${matrix.length} 列資料。`, "ok");
   },
@@ -1981,7 +2017,7 @@ function switchTab(tab, force = false) {
   if (tab === "voices") loadAudition();
   if (tab === "lines") {
     if (scriptEditor.columns.length) loadProductionPlan();
-    loadProductionAudition();
+    if (!$("#lines-gallery-zone").hidden) loadProductionAudition();
   }
   return true;
 }
@@ -2770,13 +2806,78 @@ function renderScriptStatus(row) {
   if (!plan) return '<span class="dim mono">尚未預估</span>';
   if (plan.missing_profile) return '<span class="profile-badge warn">角色未定音</span>';
   if (plan.take_count > 0 && plan.exists >= plan.take_count) {
-    return `<span class="profile-badge ok">✓ ${plan.exists} takes</span>`;
+    return `<button type="button" class="line-takes-button" data-line-takes="${escapeAttr(lineId)}"
+      title="全部 take 已生成；點擊行內試聽">✓ ${plan.exists} takes</button>`;
   }
   if (productionPlanState.errorIds.has(lineId)) {
     return `<button type="button" class="line-error-button" data-line-error="${escapeAttr(lineId)}"
       title="已生成 ${plan.exists}/${plan.take_count}，曾有失敗紀錄；點擊查看最近一筆錯誤">⚠ ${plan.exists}/${plan.take_count}</button>`;
   }
   return `<span class="profile-badge">待生成 ${plan.pending}</span>`;
+}
+
+/* ===== 行內 takes 展開（U2.4）===== */
+function takesForLine(lineId) {
+  for (const group of productionAuditionState.payload.groups || []) {
+    for (const line of group.lines || []) {
+      if (line.line_id === lineId) return line.takes || [];
+    }
+  }
+  return [];
+}
+
+async function toggleInlineTakes(button, lineId) {
+  const anchorRow = button.closest("tr");
+  if (!anchorRow) return;
+  const next = anchorRow.nextElementSibling;
+  if (next?.classList.contains("inline-takes-row")) {
+    next.remove();
+    return;
+  }
+  anchorRow.closest("tbody")?.querySelectorAll(".inline-takes-row, .inline-error-row").forEach(el => el.remove());
+  const detailRow = document.createElement("tr");
+  detailRow.className = "inline-takes-row";
+  const cell = document.createElement("td");
+  cell.colSpan = anchorRow.children.length;
+  cell.textContent = "載入成品中…";
+  detailRow.appendChild(cell);
+  anchorRow.after(detailRow);
+  if (!productionAuditionState.loaded) await loadProductionAudition(true);
+  const takes = takesForLine(lineId);
+  if (!takes.length) {
+    cell.textContent = "掃描不到這一句的成品；可到畫廊檢視重新整理。";
+    return;
+  }
+  cell.innerHTML = `<div class="mono dim">${escapeHtml(lineId)}・${takes.length} takes</div>
+    <div class="production-takes">${takes.map(take => `<div class="production-take${take.duplicate ? " duplicate" : ""}">
+      <div class="production-take-head">
+        <b>take ${String(take.take_number).padStart(2, "0")}</b>
+        ${take.duplicate ? `<span class="duplicate-badge">重複 × ${take.duplicate_count}</span>` : ""}
+      </div>
+      <canvas class="waveform" data-wave-path="${escapeAttr(take.path)}" aria-label="${escapeAttr(take.name)} 波形"></canvas>
+      <audio controls preload="none" src="/api/audio?path=${encodeURIComponent(take.path)}"></audio>
+      <div class="candidate-meta">
+        <span>${Number(take.duration || 0).toFixed(2)}s</span><span>${Number(take.sample_rate || 0)} Hz</span>
+        <span>${Number(take.channels || 0)} ch</span><span class="hash" title="${escapeAttr(take.sha256)}">sha256 ${escapeHtml(take.hash12 || "尚無 hash")}</span>
+      </div>
+    </div>`).join("")}</div>`;
+  observeAuditionWaveforms();
+}
+
+// 常駐預估（U2.4）：顯示在「生成」主按鈕旁，未定音角色可點擊直達選音。
+function renderPlanInline(payload) {
+  const host = $("#plan-inline");
+  if (!host) return;
+  const missing = payload.missing_profiles || [];
+  host.innerHTML = `${payload.pending} 個 take 待生成、${payload.skipped_exists} 個已存在將略過` + (
+    missing.length
+      ? `、<button type="button" class="line-error-button" data-plan-missing="${escapeAttr(missing[0])}"
+          title="點擊直達該角色的選音">${missing.length} 角色未定音</button>`
+      : ""
+  );
+  host.querySelector("[data-plan-missing]")?.addEventListener("click", event => {
+    gotoAuditionCharacter(event.currentTarget.dataset.planMissing);
+  });
 }
 
 let productionPlanLoading = false;
@@ -2801,7 +2902,7 @@ async function loadProductionPlan() {
     // 只有「部分成品已存在、又有洞可補」時才顯示重試失敗。
     const retryable = payload.pending > 0 && payload.skipped_exists > 0;
     $("#btn-retry-failed").hidden = !retryable;
-    $("#retry-hint").hidden = !retryable;
+    renderPlanInline(payload);
     if (scriptEditor.columns.length) scriptEditor.refreshDerived();
     return payload;
   } catch (error) {
@@ -2862,6 +2963,10 @@ const scriptEditor = new CsvEditor({
   },
   multiline: ["text"],
   mono: ["line_id", "character_id", "emotion", "take_count"],
+  // 引導層只露出 台詞｜角色｜情緒；line_id 與 take 數收進專家層（自動產生／全域預設）。
+  visibleColumns: () => expertModeEnabled
+    ? ["line_id", "character_id", "text", "emotion", "take_count"]
+    : ["text", "character_id", "emotion"],
   validate: validateScriptRows,
   decorateInput: decorateScriptInput,
   onChange: (rows, rowIndex, column, editor) => renderEmotionChips(editor),
@@ -2871,14 +2976,19 @@ const scriptEditor = new CsvEditor({
     await loadProductionPlan();
   },
   computedColumns: [
-    {key: "profile", label: "定音狀態", render: renderScriptProfileBadge},
+    {key: "profile", label: "定音狀態", render: renderScriptProfileBadge, expertOnly: true},
     {key: "status", label: "狀態", render: renderScriptStatus},
   ],
 });
 
 $("#script-editor").addEventListener("click", event => {
-  const button = event.target.closest("[data-line-error]");
-  if (button) toggleInlineError(button, {line_id: button.dataset.lineError});
+  const errorButton = event.target.closest("[data-line-error]");
+  if (errorButton) {
+    toggleInlineError(errorButton, {line_id: errorButton.dataset.lineError});
+    return;
+  }
+  const takesButton = event.target.closest("[data-line-takes]");
+  if (takesButton) toggleInlineTakes(takesButton, takesButton.dataset.lineTakes);
 });
 
 $("#emotion-chips").addEventListener("click", event => {
@@ -3043,6 +3153,26 @@ async function loadProductionAudition(force = false) {
     productionAuditionState.loading = false;
   }
 }
+
+/* ===== 台詞工作區：表格／畫廊檢視切換（U2.4）===== */
+function setLinesView(view) {
+  const gallery = view === "gallery";
+  $("#lines-table-zone").hidden = gallery;
+  $("#lines-gallery-zone").hidden = !gallery;
+  $("#btn-view-table").classList.toggle("active", !gallery);
+  $("#btn-view-gallery").classList.toggle("active", gallery);
+  if (gallery) loadProductionAudition();
+}
+
+$("#btn-view-table").addEventListener("click", () => setLinesView("table"));
+$("#btn-view-gallery").addEventListener("click", () => setLinesView("gallery"));
+
+/* 表頭全域 take 數預設（記憶上次值） */
+$("#take-default").addEventListener("change", event => {
+  const value = Number.parseInt(event.target.value, 10);
+  if (Number.isInteger(value) && value > 0) saveUiDefaults({take_count: value});
+  else event.target.value = String(uiDefaults.take_count);
+});
 
 $("#production-character-filter").addEventListener("change", renderProductionAudition);
 $("#production-query-filter").addEventListener("input", renderProductionAudition);
@@ -3431,19 +3561,26 @@ function renderSelectionView() {
 function applyExpertMode() {
   const expert = $("#voices-expert");
   if (expert) expert.hidden = !expertModeEnabled;
-  const toggle = $("#expert-mode-toggle");
-  if (toggle) toggle.checked = expertModeEnabled;
+  for (const selector of ["#expert-mode-toggle", "#expert-mode-toggle-lines"]) {
+    const toggle = $(selector);
+    if (toggle) toggle.checked = expertModeEnabled;
+  }
   if (expertModeEnabled && voiceDesignEditor.columns.length) {
     voiceDesignEditor.renderRows();
     renderSelectionView();
   }
+  // 台詞表引導層／專家層欄位不同，切換時整表重繪。
+  if (scriptEditor.columns.length) scriptEditor.render();
 }
 
-$("#expert-mode-toggle").addEventListener("change", event => {
+function onExpertToggleChange(event) {
   expertModeEnabled = event.target.checked;
   saveUiDefaults({});
   applyExpertMode();
-});
+}
+
+$("#expert-mode-toggle").addEventListener("change", onExpertToggleChange);
+$("#expert-mode-toggle-lines").addEventListener("change", onExpertToggleChange);
 
 function auditionCandidateWindow(candidates) {
   if (candidates.length <= CANDIDATE_VIRTUAL_THRESHOLD) {
