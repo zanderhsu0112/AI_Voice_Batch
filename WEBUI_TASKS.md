@@ -1,5 +1,7 @@
 # AI_Voice_Batch — Web 控制台 功能規劃與 Claude Code 任務書
 
+> v1.1 UX 改版進行中：UI 規格自 U 系列任務起以 `WEBUI_UX_TASKS.md` §2 為準；本檔 §4–§6 規則繼續有效。
+
 > 目的：把現有 Qwen3-TTS 批次生成系統的**全部功能**整合進單一 HTML 控制台，取代「Excel 改 CSV → 跑 bat → 開靜態 HTML 試聽」的工作流。
 > 使用方式：將本檔存到專案根目錄（`D:\AI_Voice_Batch\WEBUI_TASKS.md`），讓 Claude Code 依 §7 的 Phase 順序實作。
 > 前置閱讀（必讀）：`PROJECT_OVERVIEW.md`、`AGENTS.md`。
