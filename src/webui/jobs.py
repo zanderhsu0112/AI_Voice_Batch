@@ -1,0 +1,327 @@
+'''管理 Web UI 單一併發子行程、進度串流、取消與 WebSocket 訂閱。'''
+
+from __future__ import annotations
+
+import asyncio
+import csv
+import json
+import os
+import signal
+import subprocess
+import sys
+import threading
+import traceback
+import uuid
+from collections import deque
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Callable
+from urllib.request import Request, urlopen
+
+
+PROGRESS_PREFIX = '@@PROGRESS '
+ACTIVE_STATES = {'running', 'cancelling'}
+JOB_TYPES = {'voice_design', 'production', 'v1', 'v2', 'test_one_line', 'review'}
+
+
+class JobConflictError(RuntimeError):
+    '''代表同時間已有任務，不能再啟動第二個。'''
+
+
+class UnknownJobTypeError(ValueError):
+    '''代表 API 傳入不在白名單內的任務類型。'''
+
+
+CommandBuilder = Callable[[str, str], list[str]]
+InterruptCallback = Callable[[str], None]
+
+
+class JobManager:
+    '''以單一活動任務模型管理 subprocess 與廣播訊息。'''
+
+    def __init__(
+        self,
+        root_dir: Path,
+        *,
+        max_logs: int = 2000,
+        cancel_timeout: float = 10.0,
+        command_builder: CommandBuilder | None = None,
+        interrupt_callback: InterruptCallback | None = None,
+    ) -> None:
+        self.root_dir = Path(root_dir).resolve()
+        self.max_logs = max_logs
+        self.cancel_timeout = cancel_timeout
+        self.command_builder = command_builder or self._default_command
+        self.interrupt_callback = interrupt_callback or self._interrupt_comfyui
+        self._lock = asyncio.Lock()
+        self._error_lock = threading.Lock()
+        self._subscribers: set[asyncio.Queue[dict[str, Any]]] = set()
+        self._process: subprocess.Popen[str] | None = None
+        self._task: asyncio.Task[None] | None = None
+        self._cancel_requested = False
+        self._logs: deque[str] = deque(maxlen=max_logs)
+        self._job: dict[str, Any] = self._idle_job()
+
+    @staticmethod
+    def _idle_job() -> dict[str, Any]:
+        '''建立尚未執行任何任務時的狀態。'''
+        return {
+            'id': '',
+            'type': '',
+            'state': 'idle',
+            'server': '',
+            'started_at': '',
+            'ended_at': '',
+            'returncode': None,
+            'error': '',
+            'progress': {},
+            'logs': [],
+        }
+
+    def _default_command(self, job_type: str, server: str) -> list[str]:
+        '''依白名單任務類型組出不經 shell 的 python -u 命令。'''
+        scripts = {
+            'voice_design': 'batch_voice_design.py',
+            'production': 'batch_generate_from_profile.py',
+            'v1': 'batch_generate.py',
+            'v2': 'batch_generate_comfy.py',
+            'test_one_line': 'test_one_line.py',
+        }
+        if job_type == 'review':
+            return [sys.executable, '-u', str(self.root_dir / 'src' / 'run_pipeline.py'), 'review']
+        try:
+            script = scripts[job_type]
+        except KeyError as error:
+            raise UnknownJobTypeError(f'不支援的任務類型：{job_type}') from error
+        command = [sys.executable, '-u', str(self.root_dir / 'src' / script)]
+        if job_type in {'voice_design', 'production'}:
+            command.append('--progress-json')
+        if server and job_type in {'voice_design', 'production', 'v2'}:
+            command.extend(['--server', server])
+        return command
+
+    async def start(self, job_type: str, server: str = '') -> dict[str, Any]:
+        '''啟動白名單任務；已有活動任務時回報衝突。'''
+        if job_type not in JOB_TYPES:
+            raise UnknownJobTypeError(f'不支援的任務類型：{job_type}')
+        async with self._lock:
+            if self._job['state'] in ACTIVE_STATES:
+                raise JobConflictError('目前有任務執行中')
+            command = self.command_builder(job_type, server)
+            self._logs = deque(maxlen=self.max_logs)
+            self._cancel_requested = False
+            self._job = {
+                'id': uuid.uuid4().hex,
+                'type': job_type,
+                'state': 'running',
+                'server': server,
+                'started_at': datetime.now().isoformat(timespec='seconds'),
+                'ended_at': '',
+                'returncode': None,
+                'error': '',
+                'progress': {},
+                'logs': [],
+            }
+            self._task = asyncio.create_task(self._run(command))
+            snapshot = self.current()
+        self._publish({'type': 'state', 'job': snapshot})
+        return snapshot
+
+    def current(self) -> dict[str, Any]:
+        '''回傳可安全序列化的目前任務快照與 ring buffer。'''
+        snapshot = dict(self._job)
+        snapshot['progress'] = dict(self._job.get('progress') or {})
+        snapshot['logs'] = list(self._logs)
+        return snapshot
+
+    async def wait(self, timeout: float | None = None) -> dict[str, Any]:
+        '''等待目前任務結束，主要供 API 協作與隔離測試使用。'''
+        task = self._task
+        if task is not None:
+            await asyncio.wait_for(asyncio.shield(task), timeout=timeout)
+        return self.current()
+
+    async def cancel(self) -> dict[str, Any]:
+        '''送 CTRL_BREAK，逾時後 terminate，並 best-effort 中斷 ComfyUI。'''
+        async with self._lock:
+            if self._job['state'] not in ACTIVE_STATES:
+                return self.current()
+            self._cancel_requested = True
+            self._job['state'] = 'cancelling'
+            process = self._process
+            task = self._task
+            server = str(self._job.get('server') or '')
+            snapshot = self.current()
+        self._publish({'type': 'state', 'job': snapshot})
+
+        if server:
+            try:
+                await asyncio.to_thread(self.interrupt_callback, server)
+            except Exception:
+                # ComfyUI interrupt 是 best-effort，不可阻止本機子行程取消。
+                pass
+        if process is None and task is not None:
+            for _ in range(50):
+                if self._process is not None or task.done():
+                    break
+                await asyncio.sleep(0.01)
+            process = self._process
+        if process is not None and process.poll() is None:
+            self._send_break(process)
+            try:
+                await asyncio.to_thread(process.wait, self.cancel_timeout)
+            except subprocess.TimeoutExpired:
+                process.terminate()
+        if task is not None:
+            try:
+                await asyncio.wait_for(asyncio.shield(task), timeout=3.0)
+            except asyncio.TimeoutError:
+                if self._process is not None and self._process.poll() is None:
+                    self._process.kill()
+                await asyncio.wait_for(asyncio.shield(task), timeout=3.0)
+        return self.current()
+
+    @staticmethod
+    def _send_break(process: subprocess.Popen[str]) -> None:
+        '''Windows 使用 CTRL_BREAK；其他平台以 terminate 作測試相容。'''
+        try:
+            if os.name == 'nt':
+                process.send_signal(signal.CTRL_BREAK_EVENT)
+            else:
+                process.terminate()
+        except (OSError, ValueError):
+            process.terminate()
+
+    async def _run(self, command: list[str]) -> None:
+        '''啟動行程、逐行解析輸出，最後統一收斂任務狀態。'''
+        try:
+            creationflags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == 'nt' else 0
+            process = subprocess.Popen(
+                command,
+                cwd=self.root_dir,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                stdin=subprocess.DEVNULL,
+                text=True,
+                encoding='utf-8',
+                errors='replace',
+                bufsize=1,
+                creationflags=creationflags,
+            )
+            self._process = process
+            if self._cancel_requested and process.poll() is None:
+                self._send_break(process)
+            assert process.stdout is not None
+            while True:
+                line = await asyncio.to_thread(process.stdout.readline)
+                if line == '' and process.poll() is not None:
+                    break
+                if line:
+                    self._consume_line(line.rstrip('\r\n'))
+            returncode = await asyncio.to_thread(process.wait)
+            self._job['returncode'] = returncode
+            if self._cancel_requested:
+                self._job['state'] = 'cancelled'
+            elif returncode == 0:
+                self._job['state'] = 'done'
+            else:
+                self._job['state'] = 'failed'
+                self._job['error'] = f'子行程結束碼：{returncode}'
+                self._write_webui_error(self._job['error'])
+        except Exception as error:
+            self._job['state'] = 'cancelled' if self._cancel_requested else 'failed'
+            self._job['error'] = str(error)
+            if not self._cancel_requested:
+                self._write_webui_error(str(error))
+        finally:
+            await asyncio.to_thread(self._cleanup_temporary_outputs)
+            self._job['ended_at'] = datetime.now().isoformat(timespec='seconds')
+            self._process = None
+            self._publish({'type': 'state', 'job': self.current()})
+
+    def _consume_line(self, line: str) -> None:
+        '''合法進度行轉為 progress；解析失敗或普通行都留在日誌。'''
+        if line.startswith(PROGRESS_PREFIX):
+            try:
+                payload = json.loads(line.removeprefix(PROGRESS_PREFIX))
+                if isinstance(payload, dict):
+                    self._job['progress'] = payload
+                    self._publish({'type': 'progress', 'progress': payload})
+                    return
+            except (json.JSONDecodeError, TypeError):
+                pass
+        self._logs.append(line)
+        self._publish({'type': 'log', 'line': line})
+
+    def subscribe(self) -> asyncio.Queue[dict[str, Any]]:
+        '''新增一個 WebSocket 訂閱佇列。'''
+        queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=256)
+        self._subscribers.add(queue)
+        return queue
+
+    def unsubscribe(self, queue: asyncio.Queue[dict[str, Any]]) -> None:
+        '''移除已斷線的 WebSocket 訂閱。'''
+        self._subscribers.discard(queue)
+
+    def _publish(self, message: dict[str, Any]) -> None:
+        '''非阻塞廣播；慢速訂閱者滿載時丟棄最舊訊息。'''
+        for queue in tuple(self._subscribers):
+            if queue.full():
+                try:
+                    queue.get_nowait()
+                except asyncio.QueueEmpty:
+                    pass
+            queue.put_nowait(message)
+
+    def _cleanup_temporary_outputs(self) -> None:
+        '''只清除 out 下明確帶 __comfy_tmp 的暫存檔。'''
+        out_dir = (self.root_dir / 'out').resolve()
+        if not out_dir.exists():
+            return
+        for path in out_dir.rglob('*.__comfy_tmp*'):
+            try:
+                resolved = path.resolve()
+                if resolved.is_file() and resolved.is_relative_to(out_dir):
+                    resolved.unlink(missing_ok=True)
+            except OSError:
+                continue
+
+    @staticmethod
+    def _interrupt_comfyui(server: str) -> None:
+        '''best-effort 呼叫 ComfyUI interrupt，失敗不影響取消流程。'''
+        try:
+            request = Request(f'http://{server}/interrupt', data=b'', method='POST')
+            with urlopen(request, timeout=2):
+                pass
+        except Exception:
+            return
+
+    def _write_webui_error(self, message: str) -> None:
+        '''將任務啟動或子行程重大失敗追加到既有 errors.csv schema。'''
+        path = self.root_dir / 'logs' / 'errors.csv'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with self._error_lock:
+            fieldnames = ['created_at', 'stage', 'error', 'traceback']
+            if path.exists():
+                try:
+                    with path.open('r', encoding='utf-8-sig', newline='') as file:
+                        fieldnames = list(csv.DictReader(file).fieldnames or fieldnames)
+                except OSError:
+                    pass
+            should_write_header = not path.exists()
+            with path.open('a', encoding='utf-8-sig', newline='') as file:
+                writer = csv.DictWriter(file, fieldnames=fieldnames, extrasaction='ignore')
+                if should_write_header:
+                    writer.writeheader()
+                writer.writerow(
+                    {
+                        'created_at': datetime.now().isoformat(timespec='seconds'),
+                        'stage': 'webui',
+                        'error': message,
+                        'traceback': traceback.format_exc(),
+                    }
+                )
+
+
+ROOT_DIR = Path(__file__).resolve().parents[2]
+job_manager = JobManager(ROOT_DIR)

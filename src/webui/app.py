@@ -1,16 +1,18 @@
 from __future__ import annotations
 
+import asyncio
 import csv
 import mimetypes
 from pathlib import Path
 from typing import Any, Iterator
 
-from fastapi import FastAPI, Query, Request
+from fastapi import FastAPI, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 
 import run_pipeline
 
 from webui.csv_store import CsvStore, CsvValidationError, csv_store
+from webui.jobs import JobConflictError, JobManager, UnknownJobTypeError, job_manager
 from webui.scan import AudioScanner, audio_scanner
 from webui.security import PathSecurity, UnsafePathError, path_security
 
@@ -166,6 +168,7 @@ def create_app(
     store: CsvStore | None = None,
     scanner: AudioScanner | None = None,
     path_guard: PathSecurity | None = None,
+    manager: JobManager | None = None,
 ) -> FastAPI:
     """組裝 FastAPI 應用：靜態頁與 API 路由。"""
     app = FastAPI(title="AI_Voice_Batch Web 控制台", docs_url=None, redoc_url=None)
@@ -301,6 +304,60 @@ def create_app(
                 )
             result['written'] = True
         return JSONResponse(result)
+
+    @app.post('/api/jobs')
+    async def api_start_job(payload: dict[str, Any]) -> JSONResponse:
+        '''啟動白名單任務；同時間已有任務時回 409。'''
+        target_manager = manager or job_manager
+        job_type = str(payload.get('type') or '').strip()
+        server = str(payload.get('server') or '').strip()
+        try:
+            snapshot = await target_manager.start(job_type, server)
+        except UnknownJobTypeError as error:
+            return JSONResponse(status_code=422, content={'message': str(error)})
+        except JobConflictError as error:
+            return JSONResponse(status_code=409, content={'message': str(error)})
+        return JSONResponse(snapshot)
+
+    @app.get('/api/jobs/current')
+    async def api_current_job() -> JSONResponse:
+        '''回傳斷線重連所需的目前任務完整快照。'''
+        target_manager = manager or job_manager
+        return JSONResponse(target_manager.current())
+
+    @app.post('/api/jobs/current/cancel')
+    async def api_cancel_job() -> JSONResponse:
+        '''取消目前任務；沒有活動任務時回傳現況。'''
+        target_manager = manager or job_manager
+        return JSONResponse(await target_manager.cancel())
+
+    @app.websocket('/ws/jobs')
+    async def websocket_jobs(websocket: WebSocket) -> None:
+        '''傳送 state、log 與 progress；前端斷線後可重新連線。'''
+        target_manager = manager or job_manager
+        await websocket.accept()
+        queue = target_manager.subscribe()
+        try:
+            await websocket.send_json({'type': 'state', 'job': target_manager.current()})
+            while True:
+                queue_task = asyncio.create_task(queue.get())
+                receive_task = asyncio.create_task(websocket.receive())
+                done, pending = await asyncio.wait(
+                    {queue_task, receive_task},
+                    return_when=asyncio.FIRST_COMPLETED,
+                )
+                for task in pending:
+                    task.cancel()
+                if receive_task in done:
+                    incoming = receive_task.result()
+                    if incoming.get('type') == 'websocket.disconnect':
+                        break
+                if queue_task in done:
+                    await websocket.send_json(queue_task.result())
+        except (WebSocketDisconnect, RuntimeError):
+            pass
+        finally:
+            target_manager.unsubscribe(queue)
 
     @app.get('/api/scan/candidates')
     def api_scan_candidates(with_hash: bool = Query(default=False)) -> JSONResponse:

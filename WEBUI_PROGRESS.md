@@ -35,6 +35,8 @@
 
 | T3.1 | ✅ 完成 | Codex | 2026-07-15 | 兩支 batch 新增預設關閉的 `--progress-json`；每個 candidate/take 恰一筆 item 事件，缺 profile 依 take 回錯；關閉旗標人類輸出一致，全套 43 passed |
 
+| T3.2 | ✅ 完成 | Codex | 2026-07-15 | jobs.py 單一併發、python -u 逐行串流、2000 行 ring、progress 解析、REST/WS、CTRL_BREAK→terminate、Comfy interrupt、tmp 清理；取消測試 <4s 且可立即重啟，全套 49 passed |
+
 ## 已知偏差
 | 編號 | 位置 | 描述 | 分級 | 處置 |
 |---|---|---|---|---|
