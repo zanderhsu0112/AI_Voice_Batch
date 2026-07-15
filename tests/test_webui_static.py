@@ -87,6 +87,20 @@ def test_csv_editor_features_are_embedded() -> None:
         'function loadProductionPlan',
         '"/api/production/plan"',
         '預估以磁碟上已儲存內容為準',
+        'id="log-tabs"',
+        'data-log-name="voice_design_manifest"',
+        'data-log-name="production_manifest"',
+        'data-log-name="manifest"',
+        'data-log-name="errors"',
+        'id="log-character-filter"',
+        'id="log-status-filter"',
+        'id="log-query-filter"',
+        'function loadLogs',
+        'data-log-sort',
+        'data-log-trace',
+        '複製 traceback',
+        'navigator.clipboard.writeText',
+        '`/api/logs/',
     )
     for marker in expected_markers:
         assert marker in html

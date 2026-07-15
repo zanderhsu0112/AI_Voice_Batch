@@ -405,6 +405,26 @@
   .path-badge.fail { color: var(--err); border-color: rgba(229,72,77,.55); }
   .path-badge.pending { color: var(--warn); border-color: rgba(217,160,54,.55); }
 
+  /* ===== 紀錄查詢 ===== */
+  .log-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .log-tab.active { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+  .log-filters { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .log-filters label { color: var(--ink-dim); font-size: 11px; }
+  .log-filters input, .log-filters select {
+    display: block; min-width: 145px; margin-top: 3px; padding: 6px 8px;
+    color: var(--ink); background: var(--bg); border: 1px solid var(--line);
+    border-radius: 4px; font: 12px var(--font-mono);
+  }
+  .log-table-wrap { max-height: calc(100vh - 310px); overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+  .log-table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--bg); font: 11px var(--font-mono); }
+  .log-table th { position: sticky; top: 0; z-index: 2; padding: 7px 8px; text-align: left; background: var(--panel); border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .log-table th button { padding: 2px 5px; border: 0; font: inherit; color: var(--ink-dim); }
+  .log-table td { max-width: 340px; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .log-table td.log-error { color: var(--err); }
+  .log-table td.log-traceback { white-space: normal; max-width: none; padding: 10px; background: #101419; }
+  .log-traceback pre { max-height: 320px; overflow: auto; margin: 8px 0 0; color: var(--ink-dim); font: 11px/1.5 var(--font-mono); white-space: pre-wrap; word-break: break-all; }
+  .log-pager { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 10px; color: var(--ink-dim); font: 11px var(--font-mono); }
+
   /* ===== 試聽選音 ===== */
   .audition-toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
   .audition-toolbar .spacer { flex: 1; }
@@ -664,7 +684,30 @@
     <section class="page" id="page-logs">
       <h2>紀錄</h2>
       <p class="sub">manifest 與 <span class="mono">logs/errors.csv</span> 查詢</p>
-      <div class="empty"><b>此分頁將於 Phase 4 實作</b>目前請先用 Excel 開 logs/ 底下的 CSV。</div>
+      <div class="panel">
+        <div class="log-tabs" id="log-tabs">
+          <button type="button" class="log-tab active" data-log-name="voice_design_manifest">voice_design_manifest</button>
+          <button type="button" class="log-tab" data-log-name="production_manifest">production_manifest</button>
+          <button type="button" class="log-tab" data-log-name="manifest">manifest（v1/v2）</button>
+          <button type="button" class="log-tab" data-log-name="errors">errors</button>
+        </div>
+        <div class="log-filters">
+          <label>角色<input id="log-character-filter" placeholder="character_id"></label>
+          <label>狀態<input id="log-status-filter" placeholder="generated / skipped…"></label>
+          <label>關鍵字<input id="log-query-filter" placeholder="搜尋所有欄位"></label>
+          <label>每頁<select id="log-page-size"><option>25</option><option selected>50</option><option>100</option><option>200</option></select></label>
+          <button type="button" id="btn-log-filter" class="primary">套用篩選</button>
+          <button type="button" id="btn-log-clear">清除</button>
+          <span class="spacer"></span>
+          <button type="button" id="btn-log-refresh">重新整理</button>
+        </div>
+        <div class="log-table-wrap" id="log-table-wrap"><div class="empty"><b>正在載入紀錄</b>只會下載目前分頁。</div></div>
+        <div class="log-pager">
+          <span id="log-page-label">0 筆</span>
+          <button type="button" id="btn-log-prev">上一頁</button>
+          <button type="button" id="btn-log-next">下一頁</button>
+        </div>
+      </div>
     </section>
     <section class="page" id="page-tools">
       <h2>設定與工具</h2>
@@ -1347,6 +1390,7 @@ function switchTab(tab, force = false) {
   if (nextEditor && !nextEditor.columns.length) nextEditor.load();
   if (tab === "audition") loadAudition();
   if (tab === "script" && scriptEditor.columns.length) loadProductionPlan();
+  if (tab === "logs") loadLogs();
   return true;
 }
 
@@ -1438,6 +1482,157 @@ function renderRecentErrors(errors) {
       <span class="what mono" title="${escapeHtml(e.error)}">${escapeHtml((e.character_id ? e.character_id + "：" : "") + e.error)}</span>
     </div>`).join("");
 }
+
+/* ===== 紀錄分頁 ===== */
+const logState = {
+  name: "voice_design_manifest", offset: 0, limit: 50, total: 0,
+  sortBy: "", sortDir: "asc", rows: [], columns: [], loaded: false, loading: false,
+};
+
+function logQueryParameters() {
+  const params = new URLSearchParams({
+    offset: String(logState.offset),
+    limit: String(logState.limit),
+    character_id: $("#log-character-filter").value.trim(),
+    status: $("#log-status-filter").value.trim(),
+    q: $("#log-query-filter").value.trim(),
+  });
+  if (logState.sortBy) {
+    params.set("sort_by", logState.sortBy);
+    params.set("sort_dir", logState.sortDir);
+  }
+  return params;
+}
+
+function renderLogTable() {
+  const host = $("#log-table-wrap");
+  const columns = logState.columns.filter(column => column !== "traceback");
+  if (!logState.columns.length) {
+    host.innerHTML = '<div class="empty"><b>尚無這份紀錄</b>執行相關流程後會在此顯示。</div>';
+  } else if (!logState.rows.length) {
+    host.innerHTML = '<div class="empty"><b>沒有符合條件的紀錄</b>請清除篩選或換一個關鍵字。</div>';
+  } else {
+    const headers = columns.map(column => {
+      const mark = logState.sortBy === column ? (logState.sortDir === "asc" ? " ▲" : " ▼") : "";
+      return `<th><button type="button" data-log-sort="${escapeAttr(column)}">${escapeHtml(column)}${mark}</button></th>`;
+    }).join("");
+    const actionHeader = logState.name === "errors" ? "<th>traceback</th>" : "";
+    const body = logState.rows.map((row, index) => {
+      const cells = columns.map(column => {
+        const value = String(row[column] || "");
+        const errorClass = column === "error" ? " log-error" : "";
+        return `<td class="${errorClass}" title="${escapeAttr(value)}">${escapeHtml(value || "—")}</td>`;
+      }).join("");
+      const action = logState.name === "errors"
+        ? `<td><button type="button" data-log-trace="${index}">${row.traceback ? "展開" : "無內容"}</button></td>`
+        : "";
+      const trace = logState.name === "errors" && row.traceback
+        ? `<tr class="log-trace-row" data-log-trace-row="${index}" hidden><td class="log-traceback" colspan="${columns.length + 1}"><div class="log-traceback"><button type="button" data-copy-trace="${index}">複製 traceback</button><pre>${escapeHtml(row.traceback)}</pre></div></td></tr>`
+        : "";
+      return `<tr>${cells}${action}</tr>${trace}`;
+    }).join("");
+    host.innerHTML = `<table class="log-table"><thead><tr>${headers}${actionHeader}</tr></thead><tbody>${body}</tbody></table>`;
+  }
+
+  const first = logState.total ? logState.offset + 1 : 0;
+  const last = Math.min(logState.total, logState.offset + logState.rows.length);
+  $("#log-page-label").textContent = `${first}–${last} / ${logState.total} 筆`;
+  $("#btn-log-prev").disabled = logState.offset <= 0 || logState.loading;
+  $("#btn-log-next").disabled = logState.offset + logState.limit >= logState.total || logState.loading;
+}
+
+async function loadLogs(force = false) {
+  if (logState.loading || (logState.loaded && !force)) return;
+  logState.loading = true;
+  $("#log-table-wrap").setAttribute("aria-busy", "true");
+  try {
+    const response = await fetch(`/api/logs/${encodeURIComponent(logState.name)}?${logQueryParameters()}`);
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+    logState.columns = payload.columns || [];
+    logState.rows = payload.rows || [];
+    logState.total = Number(payload.total || 0);
+    logState.loaded = true;
+    renderLogTable();
+  } catch (error) {
+    logState.loaded = false;
+    $("#log-table-wrap").innerHTML = `<div class="empty"><b>載入紀錄失敗</b>${escapeHtml(error.message)}；請確認檔案可讀後重新整理。</div>`;
+    toast(`載入紀錄失敗：${error.message}`, "err", 6000);
+  } finally {
+    logState.loading = false;
+    $("#log-table-wrap").removeAttribute("aria-busy");
+  }
+}
+
+function reloadLogsFromStart() {
+  logState.offset = 0;
+  logState.loaded = false;
+  loadLogs(true);
+}
+
+$("#log-tabs").addEventListener("click", event => {
+  const button = event.target.closest("[data-log-name]");
+  if (!button || button.dataset.logName === logState.name) return;
+  logState.name = button.dataset.logName;
+  logState.sortBy = "";
+  logState.sortDir = "asc";
+  $("#log-tabs").querySelectorAll(".log-tab").forEach(tab => tab.classList.toggle("active", tab === button));
+  reloadLogsFromStart();
+});
+
+$("#btn-log-filter").addEventListener("click", reloadLogsFromStart);
+$("#btn-log-refresh").addEventListener("click", reloadLogsFromStart);
+$("#btn-log-clear").addEventListener("click", () => {
+  for (const selector of ["#log-character-filter", "#log-status-filter", "#log-query-filter"]) $(selector).value = "";
+  reloadLogsFromStart();
+});
+$("#log-page-size").addEventListener("change", event => {
+  logState.limit = Number(event.target.value);
+  reloadLogsFromStart();
+});
+for (const selector of ["#log-character-filter", "#log-status-filter", "#log-query-filter"]) {
+  $(selector).addEventListener("keydown", event => {
+    if (event.key === "Enter") reloadLogsFromStart();
+  });
+}
+$("#btn-log-prev").addEventListener("click", () => {
+  logState.offset = Math.max(0, logState.offset - logState.limit);
+  logState.loaded = false;
+  loadLogs(true);
+});
+$("#btn-log-next").addEventListener("click", () => {
+  logState.offset += logState.limit;
+  logState.loaded = false;
+  loadLogs(true);
+});
+$("#log-table-wrap").addEventListener("click", async event => {
+  const sortButton = event.target.closest("[data-log-sort]");
+  if (sortButton) {
+    const column = sortButton.dataset.logSort;
+    logState.sortDir = logState.sortBy === column && logState.sortDir === "asc" ? "desc" : "asc";
+    logState.sortBy = column;
+    reloadLogsFromStart();
+    return;
+  }
+  const traceButton = event.target.closest("[data-log-trace]");
+  if (traceButton) {
+    const row = $("#log-table-wrap").querySelector(`[data-log-trace-row="${traceButton.dataset.logTrace}"]`);
+    if (row) {
+      row.hidden = !row.hidden;
+      traceButton.textContent = row.hidden ? "展開" : "收合";
+    }
+    return;
+  }
+  const copyButton = event.target.closest("[data-copy-trace]");
+  if (copyButton) {
+    try {
+      await navigator.clipboard.writeText(logState.rows[Number(copyButton.dataset.copyTrace)].traceback || "");
+      toast("已複製 traceback。", "ok");
+    } catch (error) {
+      toast(`複製 traceback 失敗：${error.message}`, "err");
+    }
+  }
+});
 
 /* ===== 載入 ===== */
 let checking = false;

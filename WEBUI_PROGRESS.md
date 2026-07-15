@@ -41,6 +41,7 @@
 
 | T3.4 | ✅ 完成 | Codex / 使用者 | 2026-07-15 | `/api/production/plan` 與台詞預估 UI；同 pipeline_common 檔名規則，隔離 manifest skipped 一致；現況 9 total / 9 skipped / 0 pending / 無缺 profile，全套 52 passed；人工核對正確 |
 | Phase 3 | ✅ 完成 | Codex / 使用者 | 2026-07-15 | T3.1～T3.4 自動驗收通過；任務面板三項人工檢查與實際 wav 生成皆由使用者確認正確，生成與 skipped 紀錄已納入版本基線 |
+| T4.1 | ✅ 完成 | Codex | 2026-07-15 | 四份 log 白名單、伺服器端分頁/角色/狀態/關鍵字篩選與欄位排序；errors traceback 展開及複製；160KB+ 隔離測試 <1s，實際首屏 0.0218s，完整回歸 55 passed |
 
 ## 已知偏差
 | 編號 | 位置 | 描述 | 分級 | 處置 |

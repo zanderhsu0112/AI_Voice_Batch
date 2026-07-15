@@ -22,6 +22,77 @@ from webui.security import PathSecurity, UnsafePathError, path_security
 ROOT_DIR = Path(__file__).resolve().parents[2]
 INDEX_HTML = ROOT_DIR / "webui" / "index.html"
 
+# 可由紀錄分頁查詢的檔名固定白名單，避免任意讀取專案檔案。
+LOG_FILES = {
+    'voice_design_manifest': 'voice_design_manifest.csv',
+    'production_manifest': 'production_manifest.csv',
+    'manifest': 'manifest.csv',
+    'errors': 'errors.csv',
+}
+
+
+def query_log_rows(
+    root_dir: Path,
+    name: str,
+    offset: int = 0,
+    limit: int = 50,
+    character_id: str = '',
+    status: str = '',
+    query: str = '',
+    sort_by: str = '',
+    sort_dir: str = 'asc',
+) -> dict[str, Any]:
+    """讀取白名單紀錄，於伺服器端篩選、排序並只回傳指定分頁。"""
+    if name not in LOG_FILES:
+        raise KeyError(f'不支援的紀錄：{name}')
+    path = Path(root_dir) / 'logs' / LOG_FILES[name]
+    if not path.exists():
+        return {
+            'name': name, 'columns': [], 'rows': [],
+            'offset': offset, 'limit': limit, 'total': 0,
+        }
+
+    with path.open('r', encoding='utf-8-sig', newline='') as file:
+        reader = csv.DictReader(file)
+        columns = [str(column) for column in (reader.fieldnames or []) if column]
+        rows = [
+            {column: str(row.get(column, '') or '') for column in columns}
+            for row in reader
+        ]
+
+    character_filter = character_id.strip().casefold()
+    status_filter = status.strip().casefold()
+    text_filter = query.strip().casefold()
+    if character_filter:
+        rows = [
+            row for row in rows
+            if row.get('character_id', '').strip().casefold() == character_filter
+        ]
+    if status_filter:
+        rows = [
+            row for row in rows
+            if row.get('status', '').strip().casefold() == status_filter
+        ]
+    if text_filter:
+        rows = [
+            row for row in rows
+            if any(text_filter in value.casefold() for value in row.values())
+        ]
+    if sort_by and sort_by in columns:
+        rows.sort(
+            key=lambda row: row.get(sort_by, '').casefold(),
+            reverse=sort_dir.casefold() == 'desc',
+        )
+    total = len(rows)
+    return {
+        'name': name,
+        'columns': columns,
+        'rows': rows[offset:offset + limit],
+        'offset': offset,
+        'limit': limit,
+        'total': total,
+    }
+
 
 def parse_byte_range(value: str, size: int) -> tuple[int, int]:
     """解析單一 HTTP bytes Range，回傳含頭尾的位元組位置。"""
@@ -377,6 +448,33 @@ def create_app(
                 content={'errors': [issue.as_dict() for issue in error.issues]},
             )
         return JSONResponse(build_production_plan(target_store.root_dir, script_rows, profile_rows))
+
+    @app.get('/api/logs/{name}')
+    def api_logs(
+        name: str,
+        offset: int = Query(default=0, ge=0),
+        limit: int = Query(default=50, ge=1, le=500),
+        character_id: str = Query(default=''),
+        status: str = Query(default=''),
+        q: str = Query(default=''),
+        sort_by: str = Query(default=''),
+        sort_dir: str = Query(default='asc'),
+    ) -> JSONResponse:
+        '''伺服器端查詢 manifest 與 errors，避免前端一次載入完整檔案。'''
+        target_store = store or csv_store
+        try:
+            payload = query_log_rows(
+                target_store.root_dir, name, offset, limit,
+                character_id, status, q, sort_by, sort_dir,
+            )
+        except KeyError as error:
+            return JSONResponse(status_code=404, content={'message': str(error)})
+        except (OSError, csv.Error) as error:
+            return JSONResponse(
+                status_code=500,
+                content={'message': f'讀取紀錄失敗：{error}'},
+            )
+        return JSONResponse(payload)
 
     @app.post('/api/jobs')
     async def api_start_job(payload: dict[str, Any]) -> JSONResponse:
