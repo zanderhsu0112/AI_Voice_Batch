@@ -45,10 +45,11 @@
 | T4.2 | ✅ 完成 | Codex / 使用者 | 2026-07-15 | settings.py 首次建檔與原子保存、server 覆寫/重新偵測、out/data/logs 白名單開啟、review 任務、根路徑/Comfy input/關鍵常數唯讀展示；穿越與非資料夾回 400，完整回歸 58 passed；瀏覽器人工驗收通過 |
 | T4.3 | ✅ 完成 | Codex / 使用者 | 2026-07-15 | 冒煙、v1、v2 接上單一任務面板，characters.csv 通用編輯器與冒煙行內播放器完成；實際既存 test_one_line.wav Range 206 可播，啟動回 409 防覆蓋；六類命令契約與完整回歸 59 passed；瀏覽器人工驗收通過 |
 | Phase 4 | ✅ 完成 | Codex / 使用者 | 2026-07-15 | T4.1～T4.3 自動驗收與六項瀏覽器人工驗收全部通過；人工操作新增的兩筆 webui 子行程錯誤紀錄原樣納入版本基線 |
-| T5.1 | ✅ 自動驗收完成 | Codex | 2026-07-15 | 九項 design tokens、系統字體/等寬資料、全控制項焦點框、reduced-motion、繁中空/錯誤狀態總校；補齊成品試聽角色/關鍵字/dup 篩選、逐 take 波形/播放/中繼資料，完整回歸 60 passed；視覺待 Phase 5 人工驗收 |
-| T5.2 | ✅ 自動驗收完成 | Codex | 2026-07-15 | 頂部入口與全站 `?` 快捷鍵總表、Alt+1～8 分頁導覽、Ctrl+S、Esc，以及試聽 Space/方向鍵/Enter/A/B 完整列示；輸入控制項不攔截單鍵，完整回歸 60 passed；鍵盤操作待 Phase 5 人工驗收 |
-| T5.3 | ✅ 自動驗收完成 | Codex | 2026-07-15 | 候選 >200 時每窗只渲染 60 張並保留全域索引/鍵盤跨窗/上一窗下一窗；波形維持 IntersectionObserver 懶載入；候選與成品分頁 loaded 快取、只由手動重新整理強制掃描；200/201 邊界 Node 行為通過，完整回歸 61 passed |
-| T5.4 | ⏳ 人工協作驗收中 | Codex / 使用者 | 2026-07-15 | 自動關卡 61 passed、CLI check/status/help、無外網/無 tmp 通過；既有冒煙 wav 已同目錄改名封存且 hash preserved，新冒煙任務 returncode 0、Range 206；等待 §8 瀏覽器生成/鍵盤/取消/斷網項目 |
+| T5.1 | ✅ 完成 | Codex / 使用者 | 2026-07-15 | 九項 design tokens、系統字體/等寬資料、全控制項焦點框、reduced-motion、繁中空/錯誤狀態總校；補齊成品試聽角色/關鍵字/dup 篩選、逐 take 波形/播放/中繼資料，完整回歸 60 passed；視覺人工驗收通過 |
+| T5.2 | ✅ 完成 | Codex / 使用者 | 2026-07-15 | 頂部入口與全站 `?` 快捷鍵總表、Alt+1～8 分頁導覽、Ctrl+S、Esc，以及試聽 Space/方向鍵/Enter/A/B 完整列示；輸入控制項不攔截單鍵，完整回歸 60 passed；鍵盤人工驗收通過 |
+| T5.3 | ✅ 完成 | Codex / 使用者 | 2026-07-15 | 候選 >200 時每窗只渲染 60 張並保留全域索引/鍵盤跨窗/上一窗下一窗；波形維持 IntersectionObserver 懶載入；候選與成品分頁 loaded 快取、只由手動重新整理強制掃描；200/201 邊界 Node 行為與最終人工驗收通過，完整回歸 62 passed |
+| T5.4 | ✅ 完成 | Codex / 使用者 | 2026-07-15 | §8 十二項 E2E 全部通過；候選新增/鍵盤選音/profile 套用、3 lines×2 takes、重跑 15 skipped 且六檔 bytes/mtime/SHA256 不變、取消無 tmp 且 review 可立即重啟、錯誤篩選/複製、冒煙生成/Range、斷網與 batch CLI 通過；新增 PROJECT_OVERVIEW §11 |
+| Phase 5 | ✅ 完成 | Codex / 使用者 | 2026-07-15 | T5.1～T5.4 自動與人工驗收全部完成；Phase 0～5 Web 控制台交付完成，Phase 6 選配未啟用 |
 
 ## 已知偏差
 | 編號 | 位置 | 描述 | 分級 | 處置 |
@@ -74,6 +75,21 @@
 2. ComfyUI 開／關兩種狀態下，儀表板連線膠囊與 check 卡片顯示正確；「重新偵測」可用。
 3. 中斷網路後重新整理頁面，介面仍完整載入。
 4. 流程訊號條顯示各階段計數，點擊可跳到對應分頁；其他分頁目前可為空殼佔位。
+
+## Phase 5 E2E 驗收結果
+
+1. ComfyUI 關／開與重新偵測狀態正確。
+2. 音色設計新增 sample05、Ctrl+S 與備份增量通過。
+3. voice-design 生成 1 候選，面板／toast／manifest 一致。
+4. 全鍵盤播放與 Enter 選音，selection 寫入正確。
+5. 套用選音後 profile 指向新候選，reference 實體存在且徽章為綠。
+6. Excel 貼上 3 lines×2 takes；預估 15 total／9 skipped／6 pending／0 missing，實際生成一致；成品頁可逐 take 比較。
+7. production 重跑 0 generated／15 skipped／0 failed；六個 E2E wav 的 bytes、mtime ticks、SHA256 全部不變。
+8. 生成中取消成功，無 batch 子行程與 `__comfy_tmp`；review 可立即啟動並完成。
+9. errors 以 production 關鍵字篩選，traceback 展開與複製通過。
+10. 舊 `test_one_line.wav` 改名封存且 SHA256 preserved；新冒煙任務 returncode 0，行內播放與 Range 206 通過。
+11. 中斷外網後重新整理，八分頁、樣式與快捷鍵浮層完整。
+12. `run_pipeline.bat check` exit 0；CLI 與 batch `voice-design` 均通過，既有候選全數 skipped、不覆蓋。
 
 ## 交接事件
 | 日期 | 從 → 到 | 基線 commit |

@@ -330,3 +330,58 @@ run_pipeline.bat review
 - 修改 ComfyUI 通訊 → 動 `comfy_client.py`（注意 `replace_workflow_fields` 是「遞迴依 key 名全域替換」，新增欄位時只要 workflow 節點 inputs 有那個 key 名就會被換掉）。
 - 新增 CSV 欄位 → 同步更新：對應 loader 的 `required_columns`、`run_pipeline.py` 的 `print_check` 檢查清單、manifest fieldnames。
 - 永遠遵守 §3 規則（不覆蓋 wav、中文註解、utf-8-sig、錯誤進 errors.csv）。
+
+---
+
+## 11. Web 控制台
+
+Web 控制台是既有 CLI 的本機操作層，採 FastAPI＋單檔 `webui/index.html`，不取代 `run_pipeline.bat`。伺服器只綁定 `127.0.0.1`，預設網址為 `http://127.0.0.1:8765/`，前端不引用任何外網資源。
+
+### 11.1 啟動
+
+雙擊 `run_webui.bat`。啟動器會先嘗試 PATH 內的 conda，再搜尋 LOCALAPPDATA、USERPROFILE、ProgramData 下常見的 Anaconda／Miniconda 安裝位置，啟用 `qwen3-tts` 後才啟動伺服器；找不到環境或缺少 FastAPI／uvicorn 時會停止並顯示中文修復指引。
+
+可選參數：
+
+```bat
+run_webui.bat --port 8766
+run_webui.bat --no-browser
+```
+
+### 11.2 八個分頁
+
+1. **儀表板**：ComfyUI／queue、workflow、CSV schema、reference wav、輸出與 manifest 健康檢查；流程訊號條顯示每個角色進度。
+2. **音色設計**：編輯 `voice_design.csv`、留空沿用、sample／檔名預覽、生成候選。
+3. **試聽選音**：候選波形、拖曳進度、鍵盤選音、A/B 比較、即時寫回 selection、套用 profile。
+4. **角色檔案**：編輯 `voice_profiles.csv`，檢查並播放 reference wav。
+5. **台詞生成**：編輯 `script.csv`、Excel 多列貼上、line_id 產生器、生成前 take／skip／缺 profile 預估。
+6. **成品試聽**：依角色與 line 分組，篩選關鍵字／重複 hash，逐 take 顯示波形、播放器與音訊中繼資料。
+7. **紀錄**：四份 manifest／errors 的伺服器端分頁、排序與篩選；errors 可展開並複製 traceback。
+8. **設定與工具**：ComfyUI server 覆寫、開啟白名單資料夾、重建靜態頁、冒煙播放器，以及 v1／v2 保留功能。
+
+全站按 `?` 開啟快捷鍵總表；`Alt+1～8` 切換分頁，`Ctrl+S` 儲存目前 CSV，`Esc` 關閉浮層或任務抽屜。試聽選音另支援 Space、方向鍵、Enter、A／B。
+
+### 11.3 後端結構
+
+- `src/webui/app.py`：FastAPI 組裝、API、Range 音訊串流與 production plan。
+- `src/webui/csv_store.py`：五張 CSV schema、`utf-8-sig` 驗證、寫入前備份、原子替換。
+- `src/webui/scan.py`：候選／成品掃描、soundfile header、sha256 快取與重複標記。
+- `src/webui/jobs.py`：六種任務的單一併發子行程、2000 行日誌 ring、WebSocket 進度與取消。
+- `src/webui/security.py`：audio／open-folder 的 `out`、`data`、`logs` 路徑白名單與穿越防護。
+- `src/webui/settings.py`：`webui_config.json` 的首次建立、驗證與原子寫入。
+- `src/pipeline_common.py`：兩階段共用檔名清理、檔名組字與穩定 seed。
+
+任務 API 支援 `voice_design`、`production`、`v1`、`v2`、`test_one_line`、`review`；同時間只執行一個任務。兩階段 batch 以 `@@PROGRESS` 協議回報 generated／skipped／failed；取消會中斷 ComfyUI、停止子行程並清除 `__comfy_tmp`。`test_one_line.wav` 已存在時拒絕覆蓋。
+
+### 11.4 安全與效能
+
+- wav 一律不覆蓋；既存輸出記 `skipped_exists`。
+- CSV 寫入前備份至 `data/backups/`，每張表保留最近 30 份。
+- `/api/audio` 支援 HTTP Range，解析後路徑必須在白名單內且為音訊檔。
+- 波形進入視窗後才解碼；候選超過 200 張時每窗只渲染 60 張。
+- 候選與成品掃描結果保留於前端頁面快取，只由「重新掃描／重新整理」強制刷新。
+- UI 使用系統字體、完整鍵盤焦點框與 `prefers-reduced-motion`，斷網仍可完整載入。
+
+### 11.5 驗收狀態（2026-07-15）
+
+Phase 0～5 已完成。自動測試 62 項通過；§8 E2E 已驗證候選生成、全鍵盤選音、套用 profile、三列 production、重跑全數 skipped 且 wav 的 mtime／SHA256 不變、取消後無 tmp 且可立即重啟、紀錄 traceback、冒煙生成與 Range 播放、斷網載入，以及 `run_pipeline.bat check`／`voice-design` CLI 回歸。Phase 6 成品定案屬選配，目前未實作。
