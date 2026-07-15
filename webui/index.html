@@ -54,44 +54,37 @@
     * { transition: none !important; animation: none !important; }
   }
 
-  /* ===== 版面骨架 ===== */
+  /* ===== 版面骨架（v1.1：頂部三工作區＋工具抽屜）===== */
   #app { display: flex; height: 100vh; }
 
-  nav {
-    width: 168px;
-    flex: none;
-    background: var(--panel);
-    border-right: 1px solid var(--line);
-    display: flex;
-    flex-direction: column;
-    padding: 12px 8px;
-    gap: 2px;
-  }
-  nav .brand {
+  main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+  .brand {
     font-family: var(--font-mono);
     font-size: 12px;
     color: var(--ink-dim);
     letter-spacing: 1px;
-    padding: 4px 10px 14px;
+    padding: 0 6px;
+    white-space: nowrap;
   }
-  nav .brand b { color: var(--accent); }
+  .brand b { color: var(--accent); }
+  nav#workspace-tabs { display: flex; align-items: stretch; gap: 2px; margin-left: 10px; }
   nav a {
-    display: block;
-    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    padding: 6px 16px;
     border-radius: var(--radius);
     color: var(--ink-dim);
     text-decoration: none;
-    border-left: 2px solid transparent;
+    border-bottom: 2px solid transparent;
     transition: color 120ms, background 120ms;
   }
   nav a:hover { color: var(--ink); background: rgba(255,255,255,0.03); }
   nav a.active {
     color: var(--ink);
     background: rgba(240,166,60,0.10);
-    border-left-color: var(--accent);
+    border-bottom-color: var(--accent);
   }
-
-  main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 
   /* ===== 頂部狀態列 ===== */
   header {
@@ -103,7 +96,29 @@
     border-bottom: 1px solid var(--line);
     background: var(--panel);
   }
-  header h1 { font-size: 15px; font-weight: 600; margin: 0; flex: 1; }
+  header .spacer { flex: 1; }
+  .gear-button { padding: 4px 12px; border-radius: 999px; font-size: 14px; }
+
+  /* ===== 工具抽屜（v1.1）===== */
+  #tools-backdrop {
+    position: fixed; inset: 0; z-index: 170; background: rgba(0,0,0,.55);
+    opacity: 0; pointer-events: none; transition: opacity 120ms;
+  }
+  #tools-backdrop.open { opacity: 1; pointer-events: auto; }
+  #tools-drawer {
+    position: fixed; z-index: 171; top: 0; right: 0; bottom: 0; width: min(860px, 96vw);
+    display: flex; flex-direction: column; padding: 16px 20px; background: var(--panel);
+    border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgba(0,0,0,.45);
+    transform: translateX(102%); transition: transform 120ms;
+  }
+  #tools-drawer.open { transform: translateX(0); }
+  .tools-drawer-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .tools-drawer-head h2 { flex: 1; margin: 0; font-size: 15px; }
+  .tools-drawer-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tools-drawer-tabs button.active { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+  .tools-drawer-body { flex: 1; overflow-y: auto; min-height: 0; }
+  .tools-section { display: none; }
+  .tools-section.active { display: block; }
   .pill {
     display: inline-flex;
     align-items: center;
@@ -631,35 +646,32 @@
 </head>
 <body>
 <div id="app">
-  <nav id="nav">
-    <div class="brand">AI_VOICE<b>_BATCH</b></div>
-    <a href="#dashboard" data-tab="dashboard" class="active">儀表板</a>
-    <a href="#voice-design" data-tab="voice-design">音色設計</a>
-    <a href="#audition" data-tab="audition">試聽選音</a>
-    <a href="#profiles" data-tab="profiles">角色檔案</a>
-    <a href="#script" data-tab="script">台詞生成</a>
-    <a href="#production" data-tab="production">成品試聽</a>
-    <a href="#logs" data-tab="logs">紀錄</a>
-    <a href="#tools" data-tab="tools">設定與工具</a>
-  </nav>
-
   <main>
     <header>
-      <h1 id="page-title">儀表板</h1>
+      <div class="brand">AI_VOICE<b>_BATCH</b></div>
+      <nav id="workspace-tabs">
+        <a href="#overview" data-tab="overview" class="active">總覽</a>
+        <a href="#voices" data-tab="voices">音色</a>
+        <a href="#lines" data-tab="lines">台詞</a>
+      </nav>
+      <span class="spacer"></span>
       <button class="pill" id="pill-comfy" title="點擊重新偵測 ComfyUI（8000 / 8188 / 8189 / 8190）">
         <span class="led"></span><span id="pill-comfy-text">偵測中…</span>
       </button>
       <button class="pill" id="pill-job" title="開啟全域任務面板">
         <span class="led"></span><span id="pill-job-text">閒置</span>
       </button>
-      <button class="pill" id="btn-global-shortcuts" title="開啟鍵盤快捷鍵總表">? 快捷鍵</button>
+      <button class="pill" id="btn-global-shortcuts" title="開啟鍵盤快捷鍵總表">?</button>
+      <button class="pill gear-button" id="btn-tools-drawer" title="開啟工具抽屜（Alt+0）">⚙</button>
     </header>
 
-    <!-- 儀表板 -->
-    <section class="page active" id="page-dashboard">
+    <!-- 總覽 -->
+    <section class="page active" id="page-overview">
+      <div id="blocking-banner" hidden></div>
       <div class="toolbar">
         <span class="dim" id="check-time"></span>
         <span class="spacer"></span>
+        <button type="button" id="btn-add-character" class="primary">＋ 新增角色</button>
         <button id="btn-refresh">重新整理</button>
       </div>
 
@@ -671,30 +683,27 @@
         <div id="flow-rows"><div class="dim">載入中…</div></div>
       </div>
 
-      <div id="check-sections"><div class="panel"><div class="dim">載入健康檢查中…</div></div></div>
-
-      <div class="panel">
-        <h3>最近錯誤（最新 5 筆）</h3>
-        <div id="recent-errors"><div class="dim">載入中…</div></div>
-      </div>
+      <div id="character-wall"><div class="panel"><div class="dim">載入角色進度中…</div></div></div>
     </section>
 
-    <!-- 尚未實作的分頁：先給明確的空狀態 -->
-    <section class="page" id="page-voice-design">
-      <h2>音色設計</h2>
-      <p class="sub">描述角色音色、寫試音句，生成候選音色</p>
-      <div class="flow-steps" data-flow-step="0"></div>
-      <div class="page-action-bar">
-        <span class="warning-note">拖曳列可重排；sample 編號會跟著列序改變，既有 wav 不會重新命名。</span>
-        <span class="spacer"></span>
-        <button type="button" class="primary" id="btn-voice-design-generate" data-job-type="voice_design">開始生成</button>
+    <!-- 音色工作區（合併 v1.0 音色設計＋試聽選音＋角色檔案） -->
+    <section class="page" id="page-voices">
+      <div class="flow-steps" data-flow-tab="voices"></div>
+
+      <div id="voices-design-zone">
+        <h2>設計音色</h2>
+        <p class="sub">描述角色音色、寫試音句，生成候選音色</p>
+        <div class="page-action-bar">
+          <span class="warning-note">拖曳列可重排；sample 編號會跟著列序改變，既有 wav 不會重新命名。</span>
+          <span class="spacer"></span>
+          <button type="button" class="primary" id="btn-voice-design-generate" data-job-type="voice_design">開始生成</button>
+        </div>
+        <div class="panel"><div id="voice-design-editor"></div></div>
       </div>
-      <div class="panel"><div id="voice-design-editor"></div></div>
-    </section>
-    <section class="page" id="page-audition">
-      <h2>試聽選音</h2>
+
+      <div id="voices-audition-zone">
+      <h2>試聽・定音</h2>
       <p class="sub">試聽候選音色，為每個角色定音</p>
-      <div class="flow-steps" data-flow-step="1"></div>
       <div class="audition-toolbar">
         <span class="shortcut-hint"><span class="mono">Space / ← → / ↑ ↓ / Enter / A / B / ?</span> 可全鍵盤操作</span>
         <span class="spacer"></span>
@@ -705,8 +714,8 @@
       <div id="audition-loading" class="panel"><span class="dim">掃描候選音檔中…</span></div>
       <div id="audition-empty" class="empty" hidden>
         <b>目前沒有候選音檔</b>
-        請先到「音色設計」建立資料並生成候選。
-        <div style="margin-top:12px"><button type="button" data-goto-audition="voice-design">前往音色設計</button></div>
+        請先在上方「設計音色」區填好描述與試音句，按「開始生成」。
+        <div style="margin-top:12px"><button type="button" data-goto-design>回到設計區</button></div>
       </div>
       <div class="audition-layout" id="audition-layout" hidden>
         <aside class="panel audition-sidebar">
@@ -743,18 +752,23 @@
         </aside>
       </div>
       <div class="panel" id="selection-results" hidden></div>
+      </div>
+
+      <div id="voices-profiles-zone">
+        <h2>角色檔案</h2>
+        <p class="sub">管理各角色的正式音色與 reference 音檔</p>
+        <div class="warning-note">刪除列只會修改 CSV，不會刪除任何 reference wav 或其他音檔。</div>
+        <div class="panel" style="margin-top:12px"><div id="profiles-editor"></div></div>
+      </div>
     </section>
-    <section class="page" id="page-profiles">
-      <h2>角色檔案</h2>
-      <p class="sub">管理各角色的正式音色與 reference 音檔</p>
-      <div class="flow-steps" data-flow-step="1"></div>
-      <div class="warning-note">刪除列只會修改 CSV，不會刪除任何 reference wav 或其他音檔。</div>
-      <div class="panel" style="margin-top:12px"><div id="profiles-editor"></div></div>
-    </section>
-    <section class="page" id="page-script">
+
+    <!-- 台詞工作區（合併 v1.0 台詞生成＋成品試聽） -->
+    <section class="page" id="page-lines">
+      <div class="flow-steps" data-flow-tab="lines"></div>
+
+      <div id="lines-table-zone">
       <h2>台詞生成</h2>
       <p class="sub">填台詞並生成正式配音</p>
-      <div class="flow-steps" data-flow-step="2"></div>
       <div class="page-action-bar">
         <span class="dim">角色可自由輸入；尚未定音的角色會以黃色標記。</span>
         <span class="spacer"></span>
@@ -783,11 +797,11 @@
         <div class="dim" id="production-plan-detail" style="margin-top:8px">載入預估中…</div>
       </div>
       <datalist id="profile-character-options"></datalist>
-    </section>
-    <section class="page" id="page-production">
+      </div>
+
+      <div id="lines-gallery-zone">
       <h2>成品試聽</h2>
-      <p class="sub">瀏覽 <span class="mono">out/production/</span> 正式台詞成品</p>
-      <div class="flow-steps" data-flow-step="3"></div>
+      <p class="sub">瀏覽正式台詞成品，逐 take 比對</p>
       <div class="production-filters">
         <label>角色<select id="production-character-filter"><option value="">全部角色</option></select></label>
         <label>關鍵字<input id="production-query-filter" placeholder="line_id、台詞、emotion、檔名"></label>
@@ -796,10 +810,48 @@
         <span class="dim" id="production-summary">尚未掃描</span>
       </div>
       <div id="production-groups"><div class="empty"><b>正在準備成品清單</b>首次進入時才會掃描音檔。</div></div>
+      </div>
     </section>
-    <section class="page" id="page-logs">
-      <h2>紀錄</h2>
-      <p class="sub">生成紀錄與錯誤查詢</p>
+  </main>
+</div>
+
+<div id="toasts"></div>
+
+<!-- 工具抽屜（收納 v1.0 紀錄＋設定與工具＋完整檢查報告） -->
+<div id="tools-backdrop"></div>
+<aside id="tools-drawer" aria-hidden="true" aria-label="工具抽屜">
+  <div class="tools-drawer-head">
+    <h2>工具抽屜</h2>
+    <button type="button" id="btn-close-tools-drawer" aria-label="關閉工具抽屜">✕</button>
+  </div>
+  <div class="tools-drawer-tabs" id="tools-drawer-tabs">
+    <button type="button" data-tools-section="connection" class="active">連線</button>
+    <button type="button" data-tools-section="check">完整檢查報告</button>
+    <button type="button" data-tools-section="logs">紀錄</button>
+    <button type="button" data-tools-section="maintenance">維護</button>
+    <button type="button" data-tools-section="legacy">舊版</button>
+    <button type="button" data-tools-section="constants">常數</button>
+  </div>
+  <div class="tools-drawer-body">
+    <div class="tools-section active" data-tools-body="connection">
+      <div class="panel">
+        <h3>ComfyUI 連線</h3>
+        <div class="setting-field">
+          <label>伺服器位址覆寫（留空＝自動偵測）<input id="settings-server" placeholder="127.0.0.1:8188" autocomplete="off"></label>
+          <button type="button" class="primary" id="btn-save-settings">儲存設定</button>
+          <button type="button" id="btn-settings-redetect">重新偵測</button>
+        </div>
+        <p class="dim" id="settings-save-state">載入設定中…</p>
+      </div>
+    </div>
+    <div class="tools-section" data-tools-body="check">
+      <div id="check-sections"><div class="panel"><div class="dim">載入健康檢查中…</div></div></div>
+    </div>
+    <div class="tools-section" data-tools-body="logs">
+      <div class="panel">
+        <h3>最近錯誤（最新 5 筆）</h3>
+        <div id="recent-errors"><div class="dim">載入中…</div></div>
+      </div>
       <div class="panel">
         <div class="log-tabs" id="log-tabs">
           <button type="button" class="log-tab active" data-log-name="voice_design_manifest">voice_design_manifest</button>
@@ -824,20 +876,9 @@
           <button type="button" id="btn-log-next">下一頁</button>
         </div>
       </div>
-    </section>
-    <section class="page" id="page-tools">
-      <h2>設定與工具</h2>
-      <p class="sub">連線設定、冒煙測試與 v1 / v2 舊版工具</p>
+    </div>
+    <div class="tools-section" data-tools-body="maintenance">
       <div class="tool-grid">
-        <div class="panel">
-          <h3>ComfyUI 連線</h3>
-          <div class="setting-field">
-            <label>伺服器位址覆寫（留空＝自動偵測）<input id="settings-server" placeholder="127.0.0.1:8188" autocomplete="off"></label>
-            <button type="button" class="primary" id="btn-save-settings">儲存設定</button>
-            <button type="button" id="btn-settings-redetect">重新偵測</button>
-          </div>
-          <p class="dim" id="settings-save-state">載入設定中…</p>
-        </div>
         <div class="panel">
           <h3>開啟資料夾</h3>
           <div class="folder-actions">
@@ -852,16 +893,6 @@
           <button type="button" id="btn-review-job" data-job-type="review">重建靜態試聽頁</button>
           <p class="dim">執行既有 <span class="mono">run_pipeline.py review</span>，結果顯示於全域任務面板。</p>
         </div>
-        <div class="panel">
-          <h3>唯讀資訊</h3>
-          <dl class="readonly-grid">
-            <dt>專案根路徑</dt><dd id="info-project-root">—</dd>
-            <dt>ComfyUI input</dt><dd id="info-comfy-input">—</dd>
-            <dt>max_new_tokens</dt><dd id="info-max-tokens">64</dd>
-            <dt>階段①音長上限</dt><dd id="info-design-duration">20s</dd>
-            <dt>階段②音長上限</dt><dd id="info-production-duration">30s</dd>
-          </dl>
-        </div>
       </div>
       <div class="panel" style="margin-top:16px">
         <h3>單句冒煙測試</h3>
@@ -872,6 +903,8 @@
           <audio id="smoke-audio" controls preload="metadata"></audio>
         </div>
       </div>
+    </div>
+    <div class="tools-section" data-tools-body="legacy">
       <details class="panel legacy-tools">
         <summary>v1／v2 保留功能</summary>
         <div class="legacy-body">
@@ -889,11 +922,21 @@
           </div>
         </div>
       </details>
-    </section>
-  </main>
-</div>
-
-<div id="toasts"></div>
+    </div>
+    <div class="tools-section" data-tools-body="constants">
+      <div class="panel">
+        <h3>唯讀資訊</h3>
+        <dl class="readonly-grid">
+          <dt>專案根路徑</dt><dd id="info-project-root">—</dd>
+          <dt>ComfyUI input</dt><dd id="info-comfy-input">—</dd>
+          <dt>max_new_tokens</dt><dd id="info-max-tokens">64</dd>
+          <dt>階段①音長上限</dt><dd id="info-design-duration">20s</dd>
+          <dt>階段②音長上限</dt><dd id="info-production-duration">30s</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+</aside>
 
 <div id="job-backdrop"></div>
 <aside id="job-drawer" aria-hidden="true" aria-label="全域任務面板">
@@ -964,10 +1007,11 @@
 <dialog id="global-shortcuts-dialog">
   <h2>鍵盤快捷鍵總表</h2>
   <div class="shortcut-grid">
-    <kbd>?</kbd><span>從任何分頁開啟本快捷鍵總表</span>
-    <kbd>Alt + 1～8</kbd><span>依左側順序切換八個分頁</span>
-    <kbd>Ctrl + S</kbd><span>儲存目前分頁的 CSV 表格</span>
-    <kbd>Esc</kbd><span>關閉快捷鍵浮層或全域任務面板</span>
+    <kbd>?</kbd><span>從任何工作區開啟本快捷鍵總表</span>
+    <kbd>Alt + 1～3</kbd><span>切換 總覽／音色／台詞 工作區</span>
+    <kbd>Alt + 0</kbd><span>開關工具抽屜（連線、檢查、紀錄、維護）</span>
+    <kbd>Ctrl + S</kbd><span>儲存目前畫面的資料表</span>
+    <kbd>Esc</kbd><span>關閉浮層、工具抽屜或任務面板</span>
     <kbd>Space</kbd><span>試聽選音：播放／暫停目前候選</span>
     <kbd>← / →</kbd><span>試聽選音：切換候選</span>
     <kbd>↑ / ↓</kbd><span>試聽選音：切換 sample 群</span>
@@ -1122,8 +1166,16 @@ function acceptJobState(job) {
   if (previousId === job.id && ACTIVE_JOB_STATES.has(previousState) && !ACTIVE_JOB_STATES.has(job.state)) {
     if (job.state === "done") {
       const nextStep = {
-        voice_design: {label: "前往選音", run: () => { closeJobDrawer(); location.hash = "audition"; }},
-        production: {label: "前往成品試聽", run: () => { closeJobDrawer(); location.hash = "production"; }},
+        voice_design: {label: "前往選音", run: () => {
+          closeJobDrawer();
+          location.hash = "voices";
+          setTimeout(() => $("#voices-audition-zone")?.scrollIntoView({block: "start"}), 80);
+        }},
+        production: {label: "前往成品試聽", run: () => {
+          closeJobDrawer();
+          location.hash = "lines";
+          setTimeout(() => $("#lines-gallery-zone")?.scrollIntoView({block: "start"}), 80);
+        }},
       }[job.type] || null;
       toast(`${JOB_LABELS[job.type] || job.type}已完成。`, "ok", 4000, nextStep);
     }
@@ -1134,7 +1186,7 @@ function acceptJobState(job) {
     if (job.type === "production") {
       loadProductionPlan();
       productionAuditionState.loaded = false;
-      if (currentTab === "production") loadProductionAudition(true);
+      if (currentTab === "lines") loadProductionAudition(true);
     }
     if (job.type === "test_one_line" && job.state === "done") refreshSmokePlayer(true);
   }
@@ -1381,9 +1433,17 @@ function parseClipboard(text) {
 }
 
 function activeCsvEditor() {
+  // 工具抽屜開啟時，Ctrl+S 優先給抽屜內的編輯器（v1 characters）。
+  if ($("#tools-drawer")?.classList.contains("open")) {
+    const drawerEditor = Array.from(CSV_EDITORS.values())
+      .find(editor => editor.host.closest("#tools-drawer") && editor.columns.length);
+    if (drawerEditor) return drawerEditor;
+  }
   const activePage = document.querySelector(".page.active");
   if (!activePage) return null;
-  return Array.from(CSV_EDITORS.values()).find(editor => editor.host.closest(".page") === activePage) || null;
+  const candidates = Array.from(CSV_EDITORS.values())
+    .filter(editor => editor.host.closest(".page") === activePage);
+  return candidates.find(editor => editor.dirty) || candidates[0] || null;
 }
 
 window.addEventListener("beforeunload", event => {
@@ -1424,7 +1484,7 @@ class CsvEditor {
     this.rows = [];
     this.dirty = false;
     this.saving = false;
-    CSV_EDITORS.set(this.tab, this);
+    CSV_EDITORS.set(this.name, this);
   }
 
   emptyRow() {
@@ -1761,7 +1821,7 @@ Object.assign(CsvEditor.prototype, {
 /* ===== 舊版 characters.csv 編輯器 ===== */
 const charactersEditor = new CsvEditor({
   name: "characters",
-  tab: "tools",
+  tab: "drawer",
   host: "#characters-editor",
   labels: {
     character_id: "character_id",
@@ -1773,59 +1833,120 @@ const charactersEditor = new CsvEditor({
   mono: ["character_id", "speaker", "language"],
 });
 
-/* ===== 分頁切換 ===== */
-const TAB_TITLES = {
-  "dashboard": "儀表板", "voice-design": "音色設計", "audition": "試聽選音",
-  "profiles": "角色檔案", "script": "台詞生成", "production": "成品試聽",
-  "logs": "紀錄", "tools": "設定與工具",
+/* ===== 工作區切換（v1.1：總覽／音色／台詞＋工具抽屜）===== */
+const TAB_TITLES = {overview: "總覽", voices: "音色", lines: "台詞"};
+
+// 舊 8 分頁路由全部映射到新家（§2.7），不留死路由。
+const LEGACY_TABS = {
+  "dashboard": "overview",
+  "voice-design": "voices",
+  "audition": "voices",
+  "profiles": "voices",
+  "script": "lines",
+  "production": "lines",
+  "logs": "drawer:logs",
+  "tools": "drawer:connection",
 };
 
-let currentTab = "dashboard";
+let currentTab = "overview";
+
+function editorsOfTab(tab) {
+  return Array.from(CSV_EDITORS.values()).filter(editor => editor.tab === tab);
+}
 
 function switchTab(tab, force = false) {
-  if (!TAB_TITLES[tab]) tab = "dashboard";
-  const currentEditor = CSV_EDITORS.get(currentTab);
-  if (!force && tab !== currentTab && currentEditor?.dirty &&
+  const mapped = LEGACY_TABS[tab] || tab;
+  if (mapped.startsWith("drawer:")) {
+    history.replaceState(null, "", `#${currentTab}`);
+    openToolsDrawer(mapped.slice(7));
+    return true;
+  }
+  tab = TAB_TITLES[mapped] ? mapped : "overview";
+  const dirtyEditor = editorsOfTab(currentTab).find(editor => editor.dirty);
+  if (!force && tab !== currentTab && dirtyEditor &&
       !confirm("目前表格有未儲存變更。確定離開並保留未儲存狀態？")) {
     history.replaceState(null, "", `#${currentTab}`);
     return false;
   }
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("active", a.dataset.tab === tab));
   document.querySelectorAll(".page").forEach(p => p.classList.toggle("active", p.id === `page-${tab}`));
-  $("#page-title").textContent = TAB_TITLES[tab];
+  if (location.hash.replace("#", "") !== tab) history.replaceState(null, "", `#${tab}`);
   currentTab = tab;
-  const nextEditor = CSV_EDITORS.get(tab);
-  if (nextEditor && !nextEditor.columns.length) nextEditor.load();
-  if (tab === "audition") loadAudition();
-  if (tab === "production") loadProductionAudition();
-  if (tab === "script" && scriptEditor.columns.length) loadProductionPlan();
-  if (tab === "logs") loadLogs();
+  for (const editor of editorsOfTab(tab)) {
+    if (!editor.columns.length) editor.load();
+  }
+  if (tab === "voices") loadAudition();
+  if (tab === "lines") {
+    if (scriptEditor.columns.length) loadProductionPlan();
+    loadProductionAudition();
+  }
   return true;
 }
 
 window.addEventListener("hashchange", () => switchTab(location.hash.replace("#", "")));
 
-/* ===== 流程位置指示（U1.2）===== */
+/* ===== 工具抽屜 ===== */
+function openToolsDrawer(section = "") {
+  $("#tools-drawer").classList.add("open");
+  $("#tools-backdrop").classList.add("open");
+  $("#tools-drawer").setAttribute("aria-hidden", "false");
+  if (section) switchToolsSection(section);
+  if (currentToolsSection() === "logs") loadLogs();
+}
+
+function closeToolsDrawer() {
+  $("#tools-drawer").classList.remove("open");
+  $("#tools-backdrop").classList.remove("open");
+  $("#tools-drawer").setAttribute("aria-hidden", "true");
+}
+
+function currentToolsSection() {
+  return $("#tools-drawer-tabs button.active")?.dataset.toolsSection || "connection";
+}
+
+function switchToolsSection(section) {
+  document.querySelectorAll("#tools-drawer-tabs button").forEach(button =>
+    button.classList.toggle("active", button.dataset.toolsSection === section)
+  );
+  document.querySelectorAll(".tools-section").forEach(body =>
+    body.classList.toggle("active", body.dataset.toolsBody === section)
+  );
+  if (section === "logs") loadLogs();
+  if (section === "legacy" && !charactersEditor.columns.length) charactersEditor.load();
+}
+
+$("#btn-tools-drawer").addEventListener("click", () => openToolsDrawer());
+$("#btn-close-tools-drawer").addEventListener("click", closeToolsDrawer);
+$("#tools-backdrop").addEventListener("click", closeToolsDrawer);
+$("#tools-drawer-tabs").addEventListener("click", event => {
+  const button = event.target.closest("[data-tools-section]");
+  if (button) switchToolsSection(button.dataset.toolsSection);
+});
+
+/* ===== 流程位置指示（U1.2；v1.1 依工作區顯示）===== */
 const FLOW_STEPS = [
-  {tab: "voice-design", label: "① 設計音色"},
-  {tab: "audition", label: "② 試聽・定音"},
-  {tab: "script", label: "③ 寫台詞・生成"},
-  {tab: "production", label: "④ 成品試聽"},
+  {tab: "voices", label: "① 設計音色", zone: "#voices-design-zone"},
+  {tab: "voices", label: "② 試聽・定音", zone: "#voices-audition-zone"},
+  {tab: "lines", label: "③ 寫台詞・生成", zone: "#lines-table-zone"},
+  {tab: "lines", label: "④ 成品試聽", zone: "#lines-gallery-zone"},
 ];
 
-document.querySelectorAll(".flow-steps[data-flow-step]").forEach(host => {
-  const currentStep = Number(host.dataset.flowStep);
+document.querySelectorAll(".flow-steps[data-flow-tab]").forEach(host => {
+  const workspace = host.dataset.flowTab;
   host.innerHTML = FLOW_STEPS.map((step, index) =>
-    `<button type="button" class="step${index === currentStep ? " current" : ""}" data-goto="${step.tab}">${step.label}</button>`
+    `<button type="button" class="step${step.tab === workspace ? " current" : ""}" data-step-index="${index}">${step.label}</button>`
   ).join('<span class="arrow">›</span>');
   host.addEventListener("click", event => {
-    const button = event.target.closest("[data-goto]");
-    if (button) location.hash = button.dataset.goto;
+    const button = event.target.closest("[data-step-index]");
+    if (!button) return;
+    const step = FLOW_STEPS[Number(button.dataset.stepIndex)];
+    location.hash = step.tab;
+    setTimeout(() => document.querySelector(step.zone)?.scrollIntoView({block: "start"}), 80);
   });
 });
 
-/* ===== 全站鍵盤快捷鍵 ===== */
-const TAB_SHORTCUTS = ["dashboard", "voice-design", "audition", "profiles", "script", "production", "logs", "tools"];
+/* ===== 全站鍵盤快捷鍵（v1.1：Alt+1~3 工作區、Alt+0 抽屜）===== */
+const TAB_SHORTCUTS = ["overview", "voices", "lines"];
 
 function keyboardInputActive(event) {
   return ["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName) || event.target.isContentEditable;
@@ -1838,9 +1959,15 @@ function openGlobalShortcuts() {
 $("#btn-global-shortcuts").addEventListener("click", openGlobalShortcuts);
 $("#btn-close-global-shortcuts").addEventListener("click", () => $("#global-shortcuts-dialog").close());
 document.addEventListener("keydown", event => {
-  if (event.altKey && !event.ctrlKey && !event.metaKey && /^[1-8]$/.test(event.key)) {
+  if (event.altKey && !event.ctrlKey && !event.metaKey && /^[1-3]$/.test(event.key)) {
     event.preventDefault();
     location.hash = TAB_SHORTCUTS[Number(event.key) - 1];
+    return;
+  }
+  if (event.altKey && !event.ctrlKey && !event.metaKey && event.key === "0") {
+    event.preventDefault();
+    if ($("#tools-drawer").classList.contains("open")) closeToolsDrawer();
+    else openToolsDrawer();
     return;
   }
   if (event.key === "?" && !event.ctrlKey && !event.metaKey && !event.altKey && !keyboardInputActive(event)) {
@@ -1852,6 +1979,7 @@ document.addEventListener("keydown", event => {
     if ($("#global-shortcuts-dialog").open) $("#global-shortcuts-dialog").close();
     else if ($("#audition-shortcuts-dialog").open) $("#audition-shortcuts-dialog").close();
     else if ($("#finalize-dialog").open) $("#finalize-dialog").close();
+    else if ($("#tools-drawer").classList.contains("open")) closeToolsDrawer();
     else closeJobDrawer();
   }
 });
@@ -1917,18 +2045,32 @@ function renderFlow(flow) {
     const applyWarn = c.profile && !c.profile_ref_exists;
     return `<div class="flow-row">
       <span class="name">${escapeHtml(c.character_id)}</span>
-      ${stageCell(c.candidates > 0, c.candidates > 0 ? `${c.candidates} 候選` : "未生成", "voice-design", false, c.character_id)}
+      ${stageCell(c.candidates > 0, c.candidates > 0 ? `${c.candidates} 候選` : "未生成", "design", false, c.character_id)}
       ${stageCell(c.selected, c.selected ? "已選音" : "待選音", "audition", false, c.character_id)}
       ${stageCell(c.profile, c.profile ? (applyWarn ? "音檔缺檔" : "已定音") : "未定音", applyWarn ? "profiles" : "audition", applyWarn, c.character_id)}
-      ${stageCell(c.production_takes > 0, c.production_takes > 0 ? `${c.production_takes} take` : "未生成", "script", false, c.character_id)}
+      ${stageCell(c.production_takes > 0, c.production_takes > 0 ? `${c.production_takes} take` : "未生成", "lines", false, c.character_id)}
     </div>`;
   }).join("");
   host.querySelectorAll("[data-goto]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      if (btn.dataset.goto === "audition") gotoAuditionCharacter(btn.dataset.character || "");
-      else location.hash = btn.dataset.goto;
-    });
+    btn.addEventListener("click", () => gotoFlowTarget(btn.dataset.goto, btn.dataset.character || ""));
   });
+}
+
+// 訊號條與卡片牆共用的跳轉：design／audition／profiles → 音色工作區對應區塊，lines → 台詞工作區。
+function gotoFlowTarget(target, characterId = "") {
+  if (target === "audition") {
+    gotoAuditionCharacter(characterId);
+    return;
+  }
+  const zones = {
+    design: {tab: "voices", zone: "#voices-design-zone"},
+    profiles: {tab: "voices", zone: "#voices-profiles-zone"},
+    lines: {tab: "lines", zone: "#lines-table-zone"},
+    gallery: {tab: "lines", zone: "#lines-gallery-zone"},
+  };
+  const goal = zones[target] || {tab: target, zone: ""};
+  location.hash = goal.tab;
+  if (goal.zone) setTimeout(() => document.querySelector(goal.zone)?.scrollIntoView({block: "start"}), 80);
 }
 
 /* ===== 最近錯誤 ===== */
@@ -2200,7 +2342,7 @@ function voiceDesignErrorBadge(row, rowIndex, editor) {
 
 const voiceDesignEditor = new CsvEditor({
   name: "voice_design",
-  tab: "voice-design",
+  tab: "voices",
   host: "#voice-design-editor",
   displayName: "音色設計表",
   newRow: editor => ({...editor.emptyRow(), audition_count: String(uiDefaults.audition_count)}),
@@ -2454,7 +2596,7 @@ function autoFillLineIds(editor) {
 
 const scriptEditor = new CsvEditor({
   name: "script",
-  tab: "script",
+  tab: "lines",
   host: "#script-editor",
   displayName: "台詞表",
   newRow: editor => {
@@ -2727,7 +2869,8 @@ async function fetchSelectionRows() {
 
 function gotoAuditionCharacter(characterId) {
   auditionState.pendingCharacter = characterId || "";
-  location.hash = "audition";
+  location.hash = "voices";
+  setTimeout(() => $("#voices-audition-zone")?.scrollIntoView({block: "start"}), 80);
   if (auditionState.loaded) focusPendingAuditionCharacter();
 }
 
@@ -3001,7 +3144,7 @@ async function confirmFinalize() {
     $("#finalize-dialog").close();
     renderAudition();
     toast(`已將候選定為「${finalizeState.characterId}」的正式音色。`, "ok", 4000,
-      {label: "去寫台詞", run: () => { location.hash = "script"; }});
+      {label: "去寫台詞", run: () => { location.hash = "lines"; }});
     if (profilesEditor.columns.length && !profilesEditor.dirty) await profilesEditor.load();
     refreshCheck();
   } catch (error) {
@@ -3315,8 +3458,8 @@ $("#btn-close-audition-shortcuts").addEventListener("click", () => $("#audition-
 $("#audition-pin-a").addEventListener("click", () => auditionPin("A"));
 $("#audition-pin-b").addEventListener("click", () => auditionPin("B"));
 $("#audition-empty").addEventListener("click", event => {
-  const button = event.target.closest("[data-goto-audition]");
-  if (button) location.hash = button.dataset.gotoAudition;
+  const button = event.target.closest("[data-goto-design]");
+  if (button) $("#voices-design-zone")?.scrollIntoView({block: "start"});
 });
 
 function renderSelectionResults(payload) {
@@ -3363,7 +3506,7 @@ $("#btn-apply-selection").addEventListener("click", async () => {
 });
 
 document.addEventListener("keydown", event => {
-  if (currentTab !== "audition" || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (currentTab !== "voices" || event.ctrlKey || event.metaKey || event.altKey) return;
   if (["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName) || event.target.isContentEditable) return;
   if ($("#audition-shortcuts-dialog").open || $("#finalize-dialog").open) return;
   const key = event.key.toLowerCase();
@@ -3448,7 +3591,7 @@ async function refreshProfileMetadata(editor) {
 
 const profilesEditor = new CsvEditor({
   name: "voice_profiles",
-  tab: "profiles",
+  tab: "voices",
   host: "#profiles-editor",
   displayName: "角色檔案表",
   savePrimary: true,
@@ -3485,6 +3628,7 @@ $("#profiles-editor").addEventListener("click", async event => {
 
 $("#btn-refresh").addEventListener("click", () => refreshCheck(true));
 $("#pill-comfy").addEventListener("click", () => refreshCheck(true));
+$("#btn-add-character").addEventListener("click", () => gotoFlowTarget("design"));
 
 switchTab(location.hash.replace("#", ""));
 loadSettings().then(() => refreshCheck());
