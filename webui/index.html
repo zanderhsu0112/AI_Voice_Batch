@@ -285,6 +285,52 @@
   }
   .flow-steps .arrow { color: var(--ink-dim); font-size: 10px; }
 
+  /* ===== 總覽：阻斷橫幅與角色卡片牆（U2.2）===== */
+  #blocking-banner {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 12px 14px; margin-bottom: 14px;
+    border: 1px solid rgba(229,72,77,.5); border-radius: var(--radius);
+    background: rgba(229,72,77,.08);
+  }
+  #blocking-banner .banner-icon { flex: none; color: var(--err); font-size: 16px; }
+  #blocking-banner .banner-body { flex: 1; min-width: 0; }
+  #blocking-banner .banner-title { font-weight: 700; color: var(--err); margin-bottom: 2px; }
+  #blocking-banner .banner-item { font-size: 12px; color: var(--ink); word-break: break-all; }
+  #blocking-banner .banner-fix { display: block; font-size: 12px; color: var(--ink-dim); }
+  #blocking-banner .banner-actions { flex: none; display: flex; flex-direction: column; gap: 6px; }
+  .char-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+  .char-card {
+    display: flex; flex-direction: column; gap: 8px; min-width: 0;
+    padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--panel);
+  }
+  .char-card.needs-action { border-color: rgba(240,166,60,.45); }
+  .char-card-head { display: flex; align-items: center; gap: 8px; }
+  .char-card-head b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 14px var(--font-mono); }
+  .char-badge {
+    flex: none; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px;
+    font-size: 10px; color: var(--ink-dim); white-space: nowrap;
+  }
+  .char-badge.candidates { color: var(--accent); border-color: rgba(240,166,60,.5); }
+  .char-badge.finalized { color: var(--ok); border-color: rgba(70,179,126,.5); }
+  .char-badge.produced { color: var(--bg); background: var(--ok); border-color: var(--ok); font-weight: 700; }
+  .char-badge.broken { color: var(--err); border-color: rgba(229,72,77,.55); }
+  .char-card-meta { color: var(--ink-dim); font: 11px var(--font-mono); }
+  .char-card audio { width: 100%; height: 28px; display: block; }
+  .char-ring { display: none; align-items: center; gap: 8px; color: var(--ink-dim); font: 11px var(--font-mono); }
+  .char-card.busy .char-ring { display: flex; }
+  .char-ring .ring {
+    width: 22px; height: 22px; border-radius: 50%; position: relative; flex: none;
+    background: conic-gradient(var(--accent) calc(var(--pct, 0) * 1%), var(--line) 0);
+  }
+  .char-ring .ring::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: var(--panel); }
+  .char-next { width: 100%; }
+  .char-wall-empty {
+    grid-column: 1 / -1; padding: 60px 20px; text-align: center;
+    border: 1px dashed var(--line); border-radius: var(--radius); color: var(--ink-dim);
+  }
+  .char-wall-empty button { margin-top: 16px; font-size: 15px; padding: 10px 26px; }
+
   /* ===== 列上就地錯誤（U1.4）===== */
   .line-error-button {
     padding: 3px 8px; font-size: 11px; font-family: var(--font-mono);
@@ -1149,6 +1195,8 @@ function renderJobPanel() {
   if (!$("#job-pause-scroll").checked) log.scrollTop = log.scrollHeight;
   $("#btn-cancel-job").disabled = !active || jobSnapshot.state === "cancelling";
   document.querySelectorAll("[data-job-type]").forEach(button => { button.disabled = active; });
+
+  if (typeof updateCharacterWallProgress === "function") updateCharacterWallProgress();
 
   const pill = $("#pill-job");
   pill.classList.toggle("busy", active);
@@ -2023,6 +2071,128 @@ function renderCheck(report) {
 
   renderFlow(report.flow || []);
   renderRecentErrors(report.recent_errors || []);
+  renderBlockingBanner(report);
+  renderCharacterWall(report.flow || []);
+}
+
+/* ===== 阻斷橫幅（U2.2）：只在有 A 級健康問題時出現 ===== */
+function renderBlockingBanner(report) {
+  const banner = $("#blocking-banner");
+  const blocking = [];
+  for (const section of report.sections || []) {
+    for (const item of section.items || []) {
+      if (item.status === "fail" || item.status === "warn") blocking.push(item);
+    }
+  }
+  if (!blocking.length) {
+    banner.hidden = true;
+    banner.innerHTML = "";
+    return;
+  }
+  const first = blocking[0];
+  banner.hidden = false;
+  banner.innerHTML = `
+    <span class="banner-icon">⚠</span>
+    <div class="banner-body">
+      <div class="banner-title">有 ${blocking.length} 個問題會阻礙生成</div>
+      <div class="banner-item">${escapeHtml(first.message)}</div>
+      ${first.fix ? `<span class="banner-fix">→ ${escapeHtml(first.fix)}</span>` : ""}
+      ${blocking.length > 1 ? `<span class="banner-fix">其餘 ${blocking.length - 1} 項見完整檢查。</span>` : ""}
+    </div>
+    <div class="banner-actions">
+      <button type="button" data-banner-action="recheck">重新偵測</button>
+      <button type="button" data-banner-action="check">查看完整檢查</button>
+    </div>`;
+  banner.querySelector('[data-banner-action="recheck"]').addEventListener("click", () => refreshCheck(true));
+  banner.querySelector('[data-banner-action="check"]').addEventListener("click", () => openToolsDrawer("check"));
+}
+
+/* ===== 角色卡片牆（U2.2）===== */
+function characterCardModel(item) {
+  const finalized = item.profile && item.profile_ref_exists;
+  if (item.profile && !item.profile_ref_exists) {
+    return {
+      badge: "音檔缺檔", badgeClass: "broken", weight: 0,
+      next: {label: "重新選音", target: "audition"},
+    };
+  }
+  if (!item.candidates && !finalized) {
+    return {
+      badge: "未設計", badgeClass: "", weight: 1,
+      next: {label: "生成候選", target: "design"},
+    };
+  }
+  if (!finalized) {
+    return {
+      badge: "已有候選", badgeClass: "candidates", weight: 0,
+      next: {label: "去選音", target: "audition"},
+    };
+  }
+  if (item.production_takes > 0) {
+    const complete = item.script_take_total > 0 && item.production_takes >= item.script_take_total;
+    return {
+      badge: `成品 ${item.production_takes} take`, badgeClass: "produced", weight: complete ? 4 : 2,
+      next: complete ? {label: "試聽成品", target: "gallery"} : {label: "繼續生成", target: "lines"},
+    };
+  }
+  return {
+    badge: "已定音", badgeClass: "finalized", weight: 2,
+    next: {label: "寫台詞", target: "lines"},
+  };
+}
+
+function renderCharacterWall(flow) {
+  const host = $("#character-wall");
+  if (!flow.length) {
+    $("#btn-add-character").hidden = true;
+    host.innerHTML = `<div class="char-wall">
+      <div class="char-wall-empty">
+        <b>還沒有任何角色</b><br>從建立第一個角色開始：描述音色 → 試聽定音 → 寫台詞。
+        <div><button type="button" class="primary" data-wall-add>建立第一個角色</button></div>
+      </div>
+    </div>`;
+    host.querySelector("[data-wall-add]").addEventListener("click", () => $("#btn-add-character").click());
+    return;
+  }
+  $("#btn-add-character").hidden = false;
+  const cards = flow
+    .map(item => ({item, model: characterCardModel(item)}))
+    .sort((a, b) => a.model.weight - b.model.weight);
+  host.innerHTML = `<div class="char-wall">${cards.map(({item, model}) => {
+    const refPath = item.profile_ref_exists ? (profileRefPaths.get(item.character_id) || "") : "";
+    return `<article class="char-card${model.weight === 0 ? " needs-action" : ""}" data-character="${escapeAttr(item.character_id)}">
+      <div class="char-card-head">
+        <b title="${escapeAttr(item.character_id)}">${escapeHtml(item.character_id)}</b>
+        <span class="char-badge ${model.badgeClass}">${escapeHtml(model.badge)}</span>
+      </div>
+      <div class="char-card-meta">${item.candidates} 候選・${item.production_takes} 成品 take${item.script_take_total ? `／需 ${item.script_take_total}` : ""}</div>
+      <div class="char-ring"><span class="ring"></span><span class="ring-label">生成中…</span></div>
+      ${refPath ? `<audio controls preload="none" src="/api/audio?path=${encodeURIComponent(refPath)}" title="正式音色快速試聽"></audio>` : ""}
+      <button type="button" class="char-next" data-next-target="${escapeAttr(model.next.target)}" data-character="${escapeAttr(item.character_id)}">${escapeHtml(model.next.label)}</button>
+    </article>`;
+  }).join("")}</div>`;
+  host.querySelectorAll("[data-next-target]").forEach(button => {
+    button.addEventListener("click", () => gotoFlowTarget(button.dataset.nextTarget, button.dataset.character));
+  });
+  updateCharacterWallProgress();
+}
+
+// 任務進行中，把進度環就地畫在該角色的卡片上。
+function updateCharacterWallProgress() {
+  const progress = jobSnapshot.progress || {};
+  const active = ACTIVE_JOB_STATES.has(jobSnapshot.state);
+  const busyCharacter = active ? String(progress.character_id || "") : "";
+  const total = Number(progress.total || 0);
+  const percent = total > 0 ? Math.min(100, Math.round(Number(progress.index || 0) * 100 / total)) : 0;
+  document.querySelectorAll(".char-card").forEach(card => {
+    const busy = !!busyCharacter && card.dataset.character === busyCharacter;
+    card.classList.toggle("busy", busy);
+    if (busy) {
+      card.querySelector(".ring")?.style.setProperty("--pct", String(percent));
+      const label = card.querySelector(".ring-label");
+      if (label) label.textContent = total ? `生成中 ${percent}%` : "生成中…";
+    }
+  });
 }
 
 /* ===== 流程訊號條（每段可點直達該角色，U1.2）===== */
@@ -2249,7 +2419,8 @@ async function refreshCheck(showToast = false) {
     const checkUrl = configuredComfyServer
       ? `/api/check?server=${encodeURIComponent(configuredComfyServer)}`
       : "/api/check";
-    const res = await fetch(checkUrl);
+    // 同步更新 profile 快取，卡片牆的正式音色快速播放才有路徑可用。
+    const [res] = await Promise.all([fetch(checkUrl), loadProfileCharacters().catch(() => {})]);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     renderCheck(await res.json());
     if (showToast) toast("已重新整理健康檢查", "ok");
@@ -2391,15 +2562,21 @@ $("#btn-voice-design-generate").addEventListener("click", async () => {
 
 /* ===== 台詞生成分頁 ===== */
 const profileCharacters = new Set();
+// 角色 → reference 音檔路徑，供總覽卡片快速播放（純前端組合，後端零改動）。
+const profileRefPaths = new Map();
 
 async function loadProfileCharacters() {
   const response = await fetch("/api/csv/voice_profiles");
   if (!response.ok) return;
   const payload = await response.json();
   profileCharacters.clear();
+  profileRefPaths.clear();
   payload.rows.forEach(row => {
     const character = String(row.character_id || "").trim();
-    if (character) profileCharacters.add(character);
+    if (character) {
+      profileCharacters.add(character);
+      profileRefPaths.set(character, String(row.ref_audio_path || "").trim());
+    }
   });
   $("#profile-character-options").innerHTML = Array.from(profileCharacters)
     .map(character => `<option value="${escapeAttr(character)}"></option>`).join("");
