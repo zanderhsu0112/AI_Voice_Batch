@@ -19,6 +19,7 @@
 | T1.1 | ✅ 完成 | Codex | 2026-07-15 | 五張表 schema、驗證、UTF-8 BOM、原子寫入與每表 30 份備份；pytest 10 passed |
 | T1.2 | ✅ 完成 | Codex | 2026-07-15 | CSV GET/PUT API、白名單與逐格 422；T1 回歸 pytest 15 passed |
 | T1.3 | ✅ 完成 | Codex | 2026-07-15 | 通用表格、增刪複製、髒狀態、Ctrl+S、TSV/CSV 貼上與逐格錯誤；Node 語法通過、pytest 17 passed |
+| T1.4 | ✅ 完成 | Codex | 2026-07-15 | 音色設計表、留空沿用、群組色帶、sample/檔名預覽與重排警告；實際三列 API、Node 行為與隔離往返通過（生成接線依 T3.3） |
 
 ## 已知偏差
 | 編號 | 位置 | 描述 | 分級 | 處置 |

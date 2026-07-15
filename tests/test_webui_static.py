@@ -22,6 +22,10 @@ def test_csv_editor_features_are_embedded() -> None:
         'event.clipboardData',
         'method: "PUT"',
         'showErrors(payload.errors)',
+        'const voiceDesignEditor = new CsvEditor',
+        'function voiceDesignMetadata',
+        'function voiceDesignFilenamePreview',
+        'sample 編號；已生成的 wav 不會重新命名',
     )
     for marker in expected_markers:
         assert marker in html

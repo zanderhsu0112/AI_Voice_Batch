@@ -307,6 +307,25 @@
   .row-actions { display: flex; gap: 4px; white-space: nowrap; }
   .row-actions button { padding: 4px 7px; font-size: 11px; }
   .csv-empty-row { padding: 28px !important; color: var(--ink-dim); text-align: center; }
+  .page-action-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .page-action-bar .spacer { flex: 1; }
+  .csv-table .row-number[draggable="true"] { cursor: grab; }
+  .csv-table tr.dragging { opacity: .45; }
+  .csv-table tr.drag-over td { border-top: 2px solid var(--accent); }
+  .csv-table tr.voice-group-0 td:first-child { border-left: 3px solid var(--accent); }
+  .csv-table tr.voice-group-1 td:first-child { border-left: 3px solid var(--ok); }
+  .csv-table tr.voice-group-2 td:first-child { border-left: 3px solid var(--warn); }
+  .csv-table .inherited { color: var(--ink-dim); font-style: italic; }
+  .computed-cell { min-width: 132px; padding: 8px !important; }
+  .sample-preview { color: var(--accent); font: 12px var(--font-mono); }
+  .filename-preview {
+    max-width: 300px; color: var(--ink-dim); font: 11px var(--font-mono);
+    word-break: break-all; line-height: 1.45;
+  }
+  .warning-note {
+    padding: 8px 10px; border-left: 3px solid var(--warn);
+    background: rgba(217,160,54,.07); color: var(--ink-dim); font-size: 12px;
+  }
 </style>
 </head>
 <body>
@@ -362,7 +381,12 @@
     <section class="page" id="page-voice-design">
       <h2>音色設計</h2>
       <p class="sub">編輯 <span class="mono">data/voice_design.csv</span> 並啟動候選音色生成</p>
-      <div class="empty"><b>此分頁將於 Phase 1 實作</b>目前請先用 Excel 編輯 CSV，並以 run_pipeline.bat voice-design 生成。</div>
+      <div class="page-action-bar">
+        <span class="warning-note">拖曳列可重排；sample 編號會跟著列序改變，既有 wav 不會重新命名。</span>
+        <span class="spacer"></span>
+        <button type="button" class="primary" id="btn-voice-design-generate">開始生成</button>
+      </div>
+      <div class="panel"><div id="voice-design-editor"></div></div>
     </section>
     <section class="page" id="page-audition">
       <h2>試聽選音</h2>
@@ -497,6 +521,9 @@ class CsvEditor {
     this.validate = options.validate || (() => []);
     this.decorateInput = options.decorateInput || null;
     this.onChange = options.onChange || null;
+    this.computedColumns = options.computedColumns || [];
+    this.rowClass = options.rowClass || null;
+    this.reorder = !!options.reorder;
     this.columns = [];
     this.rows = [];
     this.dirty = false;
@@ -593,6 +620,9 @@ Object.assign(CsvEditor.prototype, {
     const headings = this.columns.map(column =>
       `<th>${escapeHtml(this.labels[column] || column)}</th>`
     ).join("");
+    const computedHeadings = this.computedColumns.map(column =>
+      `<th>${escapeHtml(column.label)}</th>`
+    ).join("");
     this.host.innerHTML = `
       <div class="editor-shell">
         <div class="editor-toolbar">
@@ -606,7 +636,7 @@ Object.assign(CsvEditor.prototype, {
         <div class="csv-error-summary" role="alert"></div>
         <div class="csv-table-wrap">
           <table class="csv-table">
-            <thead><tr><th>#</th>${headings}<th>列操作</th></tr></thead>
+            <thead><tr><th>#</th>${headings}${computedHeadings}<th>列操作</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
@@ -619,7 +649,7 @@ Object.assign(CsvEditor.prototype, {
   renderRows() {
     const body = this.host.querySelector("tbody");
     if (!this.rows.length) {
-      body.innerHTML = `<tr><td class="csv-empty-row" colspan="${this.columns.length + 2}">尚無資料。按「新增一列」開始。</td></tr>`;
+      body.innerHTML = `<tr><td class="csv-empty-row" colspan="${this.columns.length + this.computedColumns.length + 2}">尚無資料。按「新增一列」開始。</td></tr>`;
       return;
     }
     body.innerHTML = this.rows.map((row, rowIndex) => {
@@ -630,9 +660,14 @@ Object.assign(CsvEditor.prototype, {
         }
         return `<td><input class="${classes}" data-row="${rowIndex}" data-column="${escapeAttr(column)}" value="${escapeAttr(row[column])}"></td>`;
       }).join("");
-      return `<tr data-row-index="${rowIndex}">
-        <td class="row-number">${rowIndex + 1}</td>
+      const computed = this.computedColumns.map(column =>
+        `<td class="computed-cell" data-computed="${escapeAttr(column.key)}">${column.render(row, rowIndex, this)}</td>`
+      ).join("");
+      const rowClass = this.rowClass ? this.rowClass(row, rowIndex, this) : "";
+      return `<tr class="${escapeAttr(rowClass)}" data-row-index="${rowIndex}">
+        <td class="row-number" draggable="${this.reorder}">${rowIndex + 1}</td>
         ${cells}
+        ${computed}
         <td><div class="row-actions">
           <button type="button" data-action="duplicate" data-row="${rowIndex}" title="複製此列">複製</button>
           <button type="button" class="danger" data-action="delete" data-row="${rowIndex}" title="刪除此列">刪除</button>
@@ -676,6 +711,22 @@ Object.assign(CsvEditor.prototype, {
       input.scrollIntoView({block: "center", inline: "nearest"});
     }
   },
+
+  refreshDerived() {
+    this.host.querySelectorAll("tbody tr[data-row-index]").forEach((rowElement, rowIndex) => {
+      const row = this.rows[rowIndex];
+      if (this.rowClass) rowElement.className = this.rowClass(row, rowIndex, this);
+      for (const column of this.computedColumns) {
+        const cell = rowElement.querySelector(`[data-computed="${CSS.escape(column.key)}"]`);
+        if (cell) cell.innerHTML = column.render(row, rowIndex, this);
+      }
+    });
+    if (this.decorateInput) {
+      this.host.querySelectorAll("[data-column]").forEach(input => {
+        this.decorateInput(input, Number(input.dataset.row), input.dataset.column, this);
+      });
+    }
+  },
 });
 
 Object.assign(CsvEditor.prototype, {
@@ -689,6 +740,7 @@ Object.assign(CsvEditor.prototype, {
       this.rows[rowIndex][input.dataset.column] = input.value;
       this.setDirty(true);
       this.validateRows();
+      this.refreshDerived();
       if (this.onChange) this.onChange(this.rows, rowIndex, input.dataset.column, this);
     });
 
@@ -723,6 +775,48 @@ Object.assign(CsvEditor.prototype, {
     });
 
     this.host.addEventListener("paste", event => this.handlePaste(event));
+    this.host.addEventListener("dragstart", event => {
+      if (!this.reorder || !event.target.classList.contains("row-number")) {
+        event.preventDefault();
+        return;
+      }
+      const row = event.target.closest("tr[data-row-index]");
+      this.dragRow = Number(row.dataset.rowIndex);
+      row.classList.add("dragging");
+      event.dataTransfer.effectAllowed = "move";
+    });
+    this.host.addEventListener("dragover", event => {
+      if (!this.reorder || this.dragRow === undefined) return;
+      const row = event.target.closest("tr[data-row-index]");
+      if (!row || Number(row.dataset.rowIndex) === this.dragRow) return;
+      event.preventDefault();
+      this.host.querySelectorAll(".drag-over").forEach(item => item.classList.remove("drag-over"));
+      row.classList.add("drag-over");
+    });
+    this.host.addEventListener("drop", event => {
+      const row = event.target.closest("tr[data-row-index]");
+      if (!row || this.dragRow === undefined) return;
+      event.preventDefault();
+      const from = this.dragRow;
+      const to = Number(row.dataset.rowIndex);
+      this.dragRow = undefined;
+      this.host.querySelectorAll(".dragging, .drag-over").forEach(item =>
+        item.classList.remove("dragging", "drag-over")
+      );
+      if (from === to) return;
+      if (!confirm("重排會改變 sample 編號；已生成的 wav 不會重新命名，可能造成檔案錯位。確定重排？")) return;
+      const [moved] = this.rows.splice(from, 1);
+      this.rows.splice(to, 0, moved);
+      this.renderRows();
+      this.setDirty(true);
+      this.validateRows();
+    });
+    this.host.addEventListener("dragend", () => {
+      this.dragRow = undefined;
+      this.host.querySelectorAll(".dragging, .drag-over").forEach(item =>
+        item.classList.remove("dragging", "drag-over")
+      );
+    });
   },
 
   handlePaste(event) {
@@ -884,6 +978,111 @@ async function refreshCheck(showToast = false) {
     checking = false;
   }
 }
+
+/* ===== 音色設計分頁 ===== */
+function voiceDesignMetadata(rows) {
+  const current = {voice_id: "", character_id: "", voice_design_prompt: ""};
+  const counters = new Map();
+  const groups = new Map();
+  return rows.map(row => {
+    for (const column of Object.keys(current)) {
+      const value = String(row[column] || "").trim();
+      if (value) current[column] = value;
+    }
+    const key = `${current.voice_id}\u0000${current.character_id}`;
+    const sample = (counters.get(key) || 0) + 1;
+    counters.set(key, sample);
+    if (!groups.has(key)) groups.set(key, groups.size);
+    return {...current, sample, groupIndex: groups.get(key)};
+  });
+}
+
+function safeFilenamePart(value) {
+  const cleaned = String(value || "").trim().replace(/[<>:"/\\|?*\s]+/g, "_");
+  return cleaned.replace(/^[._]+|[._]+$/g, "") || "unknown";
+}
+
+function validateVoiceDesign(rows) {
+  const metadata = voiceDesignMetadata(rows);
+  const issues = [];
+  rows.forEach((row, index) => {
+    const meta = metadata[index];
+    for (const column of ["voice_id", "character_id", "voice_design_prompt"]) {
+      if (!meta[column]) {
+        issues.push({row: index + 1, column, message: `${column} 不可為空，且沒有前一列可沿用`});
+      }
+    }
+    if (!String(row.audition_text || "").trim()) {
+      issues.push({row: index + 1, column: "audition_text", message: "audition_text 不可為空"});
+    }
+    if (!/^[1-9]\d*$/.test(String(row.audition_count || "").trim())) {
+      issues.push({row: index + 1, column: "audition_count", message: "audition_count 必須是正整數"});
+    }
+  });
+  return issues;
+}
+
+function decorateVoiceDesignInput(input, rowIndex, column, editor) {
+  const inheritedColumns = ["voice_id", "character_id", "voice_design_prompt"];
+  if (!inheritedColumns.includes(column)) return;
+  const value = String(editor.rows[rowIndex][column] || "").trim();
+  const inherited = voiceDesignMetadata(editor.rows)[rowIndex][column];
+  input.classList.toggle("inherited", !value && !!inherited);
+  input.placeholder = value ? "" : (inherited ? `↳ ${inherited}` : "尚無可沿用值");
+}
+
+function voiceDesignSamplePreview(row, rowIndex, editor) {
+  const meta = voiceDesignMetadata(editor.rows)[rowIndex];
+  return `<span class="sample-preview">sample${String(meta.sample).padStart(2, "0")}</span>`;
+}
+
+function voiceDesignFilenamePreview(row, rowIndex, editor) {
+  const meta = voiceDesignMetadata(editor.rows)[rowIndex];
+  if (!meta.voice_id || !meta.character_id) return '<span class="dim">欄位未完整</span>';
+  const prefix = `${safeFilenamePart(meta.voice_id)}_${safeFilenamePart(meta.character_id)}_sample${String(meta.sample).padStart(2, "0")}_candidate`;
+  const count = Number.parseInt(row.audition_count, 10);
+  const first = `${prefix}01.wav`;
+  const last = Number.isInteger(count) && count > 1 ? ` ～ ${prefix}${String(count).padStart(2, "0")}.wav` : "";
+  return `<div class="filename-preview">${escapeHtml(first + last)}</div>`;
+}
+
+function voiceDesignRowClass(row, rowIndex, editor) {
+  return `voice-group-${voiceDesignMetadata(editor.rows)[rowIndex].groupIndex % 3}`;
+}
+
+const voiceDesignEditor = new CsvEditor({
+  name: "voice_design",
+  tab: "voice-design",
+  host: "#voice-design-editor",
+  labels: {
+    voice_id: "voice_id",
+    character_id: "character_id",
+    voice_design_prompt: "音色描述",
+    audition_text: "試音文本",
+    audition_count: "候選數",
+  },
+  multiline: ["voice_design_prompt", "audition_text"],
+  mono: ["voice_id", "character_id", "audition_count"],
+  validate: validateVoiceDesign,
+  decorateInput: decorateVoiceDesignInput,
+  rowClass: voiceDesignRowClass,
+  reorder: true,
+  computedColumns: [
+    {key: "sample", label: "sample", render: voiceDesignSamplePreview},
+    {key: "filename", label: "輸出檔名預覽", render: voiceDesignFilenamePreview},
+  ],
+});
+
+$("#btn-voice-design-generate").addEventListener("click", async () => {
+  if (!voiceDesignEditor.columns.length) await voiceDesignEditor.load();
+  if (voiceDesignEditor.dirty && !(await voiceDesignEditor.save())) return;
+  const issues = voiceDesignEditor.validateRows();
+  if (issues.length) {
+    voiceDesignEditor.focusIssue(issues[0]);
+    return;
+  }
+  toast("音色設計已儲存；任務執行與即時進度將於 Phase 3 接上。", "warn", 5500);
+});
 
 $("#btn-refresh").addEventListener("click", () => refreshCheck(true));
 $("#pill-comfy").addEventListener("click", () => refreshCheck(true));

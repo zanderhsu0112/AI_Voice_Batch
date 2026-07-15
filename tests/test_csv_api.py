@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+import shutil
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -102,3 +103,24 @@ def test_put_writes_bom_and_creates_backup(tmp_path: Path) -> None:
     assert len(list(store.backup_dir.glob('voice_design.*.csv'))) == 1
     assert store.path('voice_design').read_bytes().startswith(b'\xef\xbb\xbf')
     assert client.get('/api/csv/voice_design').json()['rows'] == changed
+
+
+def test_existing_voice_design_round_trip_changes_only_target(tmp_path: Path) -> None:
+    '''以現有獅鷲獸三列驗證編輯往返只改指定儲存格。'''
+    data_dir = tmp_path / 'data'
+    data_dir.mkdir()
+    shutil.copy2(ROOT_DIR / 'data' / 'voice_design.csv', data_dir / 'voice_design.csv')
+    store = CsvStore(tmp_path)
+    client = TestClient(create_app(store))
+    original = client.get('/api/csv/voice_design').json()['rows']
+    changed = [dict(row) for row in original]
+    changed[1]['audition_text'] += '（往返測試）'
+
+    response = client.put('/api/csv/voice_design', json={'rows': changed})
+
+    assert response.status_code == 200
+    actual = client.get('/api/csv/voice_design').json()['rows']
+    assert actual == changed
+    assert actual[0] == original[0]
+    assert actual[2] == original[2]
+    assert len(list(store.backup_dir.glob('voice_design.*.csv'))) == 1
