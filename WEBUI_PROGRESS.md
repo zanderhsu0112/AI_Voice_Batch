@@ -28,6 +28,8 @@
 
 | T2.3 | ✅ 完成 | Codex | 2026-07-15 | security.py 白名單與 `/api/audio` Range 串流；穿越/非音訊回 400、無效 Range 回 416，隔離測試 9 passed，實檔 Range 206/100 bytes |
 
+| T2.4 | ✅ 自動驗收完成 | Codex | 2026-07-15 | 角色/sample 分組、候選中繼資料、WebAudio 懶載入波形、全鍵盤選音、A/B 比對與 selection 即時寫回；相關回歸 20 passed，瀏覽器互動待 Phase 2 人工驗收 |
+
 ## 已知偏差
 | 編號 | 位置 | 描述 | 分級 | 處置 |
 |---|---|---|---|---|

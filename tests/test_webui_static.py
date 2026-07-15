@@ -1,5 +1,6 @@
-'''檢查單檔 Web UI 的離線與通用編輯器契約。'''
+'''檢查單檔 Web UI 的離線、通用編輯器與試聽選音契約。'''
 
+import subprocess
 from pathlib import Path
 
 
@@ -36,6 +37,26 @@ def test_csv_editor_features_are_embedded() -> None:
         '找不到 reference wav',
         '/api/audio?path=',
         '刪除列只會修改 CSV，不會刪除任何 reference wav',
+        'class="audition-layout"',
+        'data-candidate-index',
+        'canvas class="waveform"',
+        'function drawAuditionWaveform',
+        'new IntersectionObserver',
+        'function selectFocusedCandidate',
+        'method: "PUT"',
+        '"/api/csv/voice_selection"',
+        '"/api/selection/ensure"',
+        'selected_candidate_path',
+        'audition-shortcuts-dialog',
+        'function auditionPin',
+        'key === "arrowleft"',
+        'key === "arrowright"',
+        'key === "arrowup"',
+        'key === "arrowdown"',
+        'key === "enter"',
+        'playAuditionCandidate',
+        '重複 ×',
+        'candidate.hash12',
     )
     for marker in expected_markers:
         assert marker in html
@@ -49,3 +70,18 @@ def test_webui_keeps_offline_resource_rule() -> None:
     assert 'googleapis' not in html
     assert 'http://' not in html
     assert 'https://' not in html
+
+
+def test_embedded_javascript_has_valid_syntax() -> None:
+    '''把單檔內嵌程式交給 Node 語法檢查，避免瀏覽器載入後整頁失效。'''
+    html = INDEX_HTML.read_text(encoding='utf-8')
+    script = html.split('<script>', 1)[1].split('</script>', 1)[0]
+
+    result = subprocess.run(
+        ['node', '--check', '-'],
+        input=script.encode('utf-8'),
+        capture_output=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr.decode('utf-8', errors='replace')

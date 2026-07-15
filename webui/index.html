@@ -363,6 +363,86 @@
   .path-badge.ok { color: var(--ok); border-color: rgba(70,179,126,.5); }
   .path-badge.fail { color: var(--err); border-color: rgba(229,72,77,.55); }
   .path-badge.pending { color: var(--warn); border-color: rgba(217,160,54,.55); }
+
+  /* ===== 試聽選音 ===== */
+  .audition-toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .audition-toolbar .spacer { flex: 1; }
+  .audition-layout {
+    display: grid; grid-template-columns: 180px minmax(360px, 1fr) 300px;
+    gap: 12px; align-items: start;
+  }
+  .audition-sidebar, .audition-final { position: sticky; top: 0; }
+  .character-list { display: flex; flex-direction: column; gap: 5px; }
+  .character-button {
+    width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 3px 8px;
+    text-align: left; padding: 8px 9px; background: var(--bg);
+  }
+  .character-button.active { border-color: var(--accent); background: rgba(240,166,60,.08); }
+  .character-button .count { color: var(--ink-dim); font: 11px var(--font-mono); }
+  .character-button .selection-state { grid-column: 1 / -1; color: var(--ink-dim); font-size: 11px; }
+  .character-button .selection-state.done { color: var(--ok); }
+  .sample-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .sample-tab { font-family: var(--font-mono); padding: 4px 9px; }
+  .sample-tab.active { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+  .audition-text {
+    min-height: 42px; margin-bottom: 10px; padding: 8px 10px;
+    border-left: 3px solid var(--accent); background: rgba(240,166,60,.05);
+  }
+  .candidate-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(245px, 1fr)); gap: 10px; }
+  .candidate-card {
+    min-width: 0; padding: 10px; border: 1px solid var(--line);
+    border-radius: var(--radius); background: var(--bg); cursor: pointer;
+    transition: border-color 120ms, background 120ms;
+  }
+  .candidate-card:hover { border-color: rgba(240,166,60,.55); }
+  .candidate-card.focused { border-color: var(--accent); background: rgba(240,166,60,.045); }
+  .candidate-card.selected { box-shadow: inset 3px 0 var(--ok); }
+  .candidate-card.playing { box-shadow: inset 3px 0 var(--accent); }
+  .candidate-card-head { display: flex; align-items: center; gap: 7px; margin-bottom: 7px; }
+  .candidate-card-head .name { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .play-button { width: 32px; height: 30px; padding: 0; color: var(--accent); font-size: 15px; }
+  .duplicate-badge, .pin-badge {
+    display: inline-block; padding: 1px 6px; border: 1px solid rgba(217,160,54,.5);
+    border-radius: 999px; color: var(--warn); font-size: 10px;
+  }
+  .pin-badge { color: var(--accent); border-color: rgba(240,166,60,.55); }
+  .waveform {
+    display: block; width: 100%; height: 54px; border: 1px solid var(--line);
+    border-radius: 4px; background: #11151A;
+  }
+  .candidate-meta {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 8px;
+    margin-top: 7px; color: var(--ink-dim); font: 10px var(--font-mono);
+  }
+  .candidate-meta .hash { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; }
+  .ab-panel { display: flex; gap: 6px; margin: 9px 0 0; }
+  .ab-slot { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); }
+  .ab-slot.filled { color: var(--accent); border-color: rgba(240,166,60,.55); }
+  .final-fields { display: flex; flex-direction: column; gap: 9px; }
+  .final-fields label { color: var(--ink-dim); font-size: 11px; }
+  .final-fields input, .final-fields textarea {
+    display: block; width: 100%; margin-top: 3px; padding: 7px 8px;
+    color: var(--ink); background: var(--bg); border: 1px solid var(--line);
+    border-radius: 4px; font-family: var(--font-body);
+  }
+  .final-fields textarea { min-height: 82px; resize: vertical; }
+  .final-fields input.mono { font-family: var(--font-mono); font-size: 11px; }
+  .final-fields input:focus, .final-fields textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .selection-save-state { min-height: 20px; color: var(--ink-dim); font-size: 11px; }
+  .selection-save-state.ok { color: var(--ok); }
+  .selection-save-state.err { color: var(--err); }
+  .shortcut-hint { color: var(--ink-dim); font-size: 11px; }
+  dialog {
+    max-width: 560px; color: var(--ink); background: var(--panel);
+    border: 1px solid var(--line); border-radius: var(--radius); padding: 18px;
+  }
+  dialog::backdrop { background: rgba(0,0,0,.72); }
+  .shortcut-grid { display: grid; grid-template-columns: 80px 1fr; gap: 7px 14px; }
+  .shortcut-grid kbd { color: var(--accent); font-family: var(--font-mono); }
+  @media (max-width: 1100px) {
+    .audition-layout { grid-template-columns: 160px minmax(320px, 1fr); }
+    .audition-final { position: static; grid-column: 1 / -1; }
+  }
 </style>
 </head>
 <body>
@@ -428,7 +508,54 @@
     <section class="page" id="page-audition">
       <h2>試聽選音</h2>
       <p class="sub">試聽候選音色並寫入 <span class="mono">data/voice_selection.csv</span></p>
-      <div class="empty"><b>此分頁將於 Phase 2 實作</b>目前請先開 out/voice_design_candidates/index.html 試聽。</div>
+      <div class="audition-toolbar">
+        <span class="shortcut-hint"><span class="mono">Space / ← → / ↑ ↓ / Enter / A / B / ?</span> 可全鍵盤操作</span>
+        <span class="spacer"></span>
+        <button type="button" id="btn-audition-shortcuts">快捷鍵</button>
+        <button type="button" id="btn-audition-refresh">重新掃描</button>
+        <button type="button" class="primary" id="btn-apply-selection" disabled title="T2.5 接上套用 API">套用選音</button>
+      </div>
+      <div id="audition-loading" class="panel"><span class="dim">掃描候選音檔中…</span></div>
+      <div id="audition-empty" class="empty" hidden>
+        <b>目前沒有候選音檔</b>
+        請先到「音色設計」建立資料並生成候選。
+        <div style="margin-top:12px"><button type="button" data-goto-audition="voice-design">前往音色設計</button></div>
+      </div>
+      <div class="audition-layout" id="audition-layout" hidden>
+        <aside class="panel audition-sidebar">
+          <h3>角色</h3>
+          <div class="character-list" id="audition-characters"></div>
+        </aside>
+        <section class="panel audition-main">
+          <div class="sample-tabs" id="audition-samples"></div>
+          <div class="audition-text" id="audition-text"></div>
+          <div class="candidate-grid" id="audition-candidates"></div>
+          <div class="ab-panel">
+            <button type="button" class="ab-slot" id="audition-pin-a">A：尚未釘選</button>
+            <button type="button" class="ab-slot" id="audition-pin-b">B：尚未釘選</button>
+          </div>
+        </section>
+        <aside class="panel audition-final">
+          <h3>角色定案</h3>
+          <div id="audition-no-selection" class="dim">聚焦候選後按 Enter 選定。</div>
+          <div class="final-fields" id="audition-final-fields" hidden>
+            <label>selected_candidate_path
+              <input class="mono" id="selection-path" readonly>
+            </label>
+            <label>ref_text
+              <textarea id="selection-ref-text"></textarea>
+            </label>
+            <label>language
+              <input class="mono" id="selection-language" value="Chinese">
+            </label>
+            <label>profile_id
+              <input class="mono" id="selection-profile-id">
+            </label>
+            <div class="selection-save-state" id="selection-save-state"></div>
+          </div>
+        </aside>
+      </div>
+      <div class="panel" id="selection-results" hidden></div>
     </section>
     <section class="page" id="page-profiles">
       <h2>角色檔案</h2>
@@ -484,6 +611,20 @@
 </div>
 
 <div id="toasts"></div>
+
+<dialog id="audition-shortcuts-dialog">
+  <h2>試聽選音快捷鍵</h2>
+  <div class="shortcut-grid">
+    <kbd>Space</kbd><span>播放或暫停目前候選</span>
+    <kbd>← / →</kbd><span>切換候選</span>
+    <kbd>↑ / ↓</kbd><span>切換 sample 群</span>
+    <kbd>Enter</kbd><span>選為目前角色定案並立即寫回</span>
+    <kbd>A / B</kbd><span>釘選目前候選；再次按下可播放比較</span>
+    <kbd>?</kbd><span>開啟本說明</span>
+    <kbd>Esc</kbd><span>關閉說明</span>
+  </div>
+  <div style="text-align:right;margin-top:16px"><button type="button" id="btn-close-audition-shortcuts">關閉</button></div>
+</dialog>
 
 <script>
 "use strict";
@@ -940,6 +1081,7 @@ function switchTab(tab, force = false) {
   currentTab = tab;
   const nextEditor = CSV_EDITORS.get(tab);
   if (nextEditor && !nextEditor.columns.length) nextEditor.load();
+  if (tab === "audition") loadAudition();
   return true;
 }
 
@@ -1308,6 +1450,445 @@ $("#btn-production-generate").addEventListener("click", async () => {
     return;
   }
   toast("台詞表已儲存；生成前預估與任務執行將於 Phase 3 接上。", "warn", 5500);
+});
+
+/* ===== 試聽選音分頁 ===== */
+const auditionState = {
+  groups: [], selectionRows: [], characterIndex: 0, sampleIndex: 0, candidateIndex: 0,
+  pins: {A: null, B: null}, loaded: false, loading: false, saveTimer: null,
+  revision: 0, saveQueue: Promise.resolve(), playingPath: "",
+};
+const auditionPlayer = new Audio();
+auditionPlayer.preload = "metadata";
+
+function currentAuditionCharacter() {
+  return auditionState.groups[auditionState.characterIndex] || null;
+}
+
+function auditionSamples(group = currentAuditionCharacter()) {
+  if (!group) return [];
+  return group.voices.flatMap(voice => voice.samples.map(sample => ({...sample, voice_id: voice.voice_id})));
+}
+
+function currentAuditionSample() {
+  return auditionSamples()[auditionState.sampleIndex] || null;
+}
+
+function currentAuditionCandidate() {
+  return currentAuditionSample()?.candidates[auditionState.candidateIndex] || null;
+}
+
+function selectionFor(characterId) {
+  return auditionState.selectionRows.find(row => row.character_id === characterId) || null;
+}
+
+function itemForPath(path) {
+  for (const group of auditionState.groups) {
+    for (const sample of auditionSamples(group)) {
+      const match = sample.candidates.find(candidate => candidate.path === path);
+      if (match) return match;
+    }
+  }
+  return null;
+}
+
+async function fetchSelectionRows() {
+  let response = await fetch("/api/selection/ensure", {method: "POST"});
+  if (!response.ok) response = await fetch("/api/csv/voice_selection");
+  if (!response.ok) throw new Error(`選音表 HTTP ${response.status}`);
+  const payload = await response.json();
+  return Array.isArray(payload.rows) ? payload.rows : [];
+}
+
+async function loadAudition(force = false) {
+  if (auditionState.loading || (auditionState.loaded && !force)) return;
+  auditionState.loading = true;
+  $("#audition-loading").hidden = false;
+  $("#audition-empty").hidden = true;
+  $("#audition-layout").hidden = true;
+  try {
+    const [scanResponse, selectionRows] = await Promise.all([
+      fetch("/api/scan/candidates?with_hash=true"),
+      fetchSelectionRows(),
+    ]);
+    if (!scanResponse.ok) throw new Error(`候選掃描 HTTP ${scanResponse.status}`);
+    const scan = await scanResponse.json();
+    const previousCharacter = currentAuditionCharacter()?.character_id || "";
+    auditionState.groups = scan.groups || [];
+    auditionState.selectionRows = selectionRows;
+    auditionState.characterIndex = Math.max(0, auditionState.groups.findIndex(group => group.character_id === previousCharacter));
+    auditionState.loaded = true;
+    positionOnSavedSelection();
+    renderAudition();
+  } catch (error) {
+    $("#audition-loading").innerHTML = `<span class="dim">載入失敗：${escapeHtml(error.message)}</span>`;
+    toast(`載入候選音檔失敗：${error.message}`, "err", 6000);
+  } finally {
+    auditionState.loading = false;
+  }
+}
+
+function positionOnSavedSelection() {
+  const group = currentAuditionCharacter();
+  const selectedPath = selectionFor(group?.character_id)?.selected_candidate_path || "";
+  const samples = auditionSamples(group);
+  let sampleIndex = 0;
+  let candidateIndex = 0;
+  samples.some((sample, index) => {
+    const found = sample.candidates.findIndex(candidate => candidate.path === selectedPath);
+    if (found < 0) return false;
+    sampleIndex = index;
+    candidateIndex = found;
+    return true;
+  });
+  auditionState.sampleIndex = sampleIndex;
+  auditionState.candidateIndex = candidateIndex;
+}
+
+function renderAudition() {
+  $("#audition-loading").hidden = true;
+  const hasCandidates = auditionState.groups.some(group => group.candidate_count > 0);
+  $("#audition-empty").hidden = hasCandidates;
+  $("#audition-layout").hidden = !hasCandidates;
+  if (!hasCandidates) return;
+
+  const group = currentAuditionCharacter();
+  const samples = auditionSamples(group);
+  auditionState.sampleIndex = Math.min(auditionState.sampleIndex, Math.max(0, samples.length - 1));
+  const sample = currentAuditionSample();
+  auditionState.candidateIndex = Math.min(auditionState.candidateIndex, Math.max(0, (sample?.candidates.length || 1) - 1));
+  const selectedPath = selectionFor(group.character_id)?.selected_candidate_path || "";
+
+  $("#audition-characters").innerHTML = auditionState.groups.map((item, index) => {
+    const selected = !!selectionFor(item.character_id)?.selected_candidate_path;
+    return `<button type="button" class="character-button${index === auditionState.characterIndex ? " active" : ""}" data-character-index="${index}">
+      <span class="mono">${escapeHtml(item.character_id)}</span><span class="count">${item.candidate_count}</span>
+      <span class="selection-state${selected ? " done" : ""}">${selected ? "已選 ✓" : "未選"}</span>
+    </button>`;
+  }).join("");
+
+  $("#audition-samples").innerHTML = samples.map((item, index) => `
+    <button type="button" class="sample-tab${index === auditionState.sampleIndex ? " active" : ""}" data-sample-index="${index}">
+      ${escapeHtml(item.voice_id)} / sample${String(item.sample_number).padStart(2, "0")}
+    </button>`).join("");
+  $("#audition-text").textContent = sample?.audition_text || "此 sample 沒有可用的 audition_text。";
+  $("#audition-candidates").innerHTML = (sample?.candidates || []).map((candidate, index) => {
+    const pinNames = Object.entries(auditionState.pins).filter(([, path]) => path === candidate.path).map(([name]) => name);
+    return `<article class="candidate-card${index === auditionState.candidateIndex ? " focused" : ""}${candidate.path === selectedPath ? " selected" : ""}${candidate.path === auditionState.playingPath ? " playing" : ""}"
+        data-candidate-index="${index}" tabindex="0" aria-label="候選 ${candidate.candidate_number}">
+      <div class="candidate-card-head">
+        <button type="button" class="play-button" data-play-path="${escapeAttr(candidate.path)}" aria-label="播放候選">▶</button>
+        <span class="name mono">candidate${String(candidate.candidate_number).padStart(2, "0")}</span>
+        ${pinNames.map(name => `<span class="pin-badge">${name}</span>`).join("")}
+        ${candidate.duplicate ? `<span class="duplicate-badge">重複 ×${candidate.duplicate_count}</span>` : ""}
+      </div>
+      <canvas class="waveform" data-wave-path="${escapeAttr(candidate.path)}" aria-label="音訊波形"></canvas>
+      <div class="candidate-meta">
+        <span>${Number(candidate.duration).toFixed(2)} sec</span>
+        <span>${candidate.sample_rate} Hz</span>
+        <span>${candidate.channels} ch</span>
+        <span>${candidate.frames} frames</span>
+        <span class="hash" title="${escapeAttr(candidate.sha256)}">sha256 ${escapeHtml(candidate.hash12 || "尚無 hash")}</span>
+      </div>
+    </article>`;
+  }).join("");
+  renderAuditionFinal(group.character_id);
+  renderAuditionPins();
+  observeAuditionWaveforms();
+}
+
+function renderAuditionFinal(characterId) {
+  const row = selectionFor(characterId);
+  const selected = !!row?.selected_candidate_path;
+  $("#audition-no-selection").hidden = selected;
+  $("#audition-final-fields").hidden = !selected;
+  if (!selected) return;
+  $("#selection-path").value = row.selected_candidate_path;
+  $("#selection-ref-text").value = row.ref_text || "";
+  $("#selection-language").value = row.language || "Chinese";
+  $("#selection-profile-id").value = row.profile_id || `${characterId}_PROFILE_001`;
+}
+
+function renderAuditionPins() {
+  for (const slot of ["A", "B"]) {
+    const path = auditionState.pins[slot];
+    const button = $(`#audition-pin-${slot.toLowerCase()}`);
+    button.classList.toggle("filled", !!path);
+    button.textContent = path ? `${slot}：${itemForPath(path)?.name || path}` : `${slot}：尚未釘選`;
+    button.title = path || `按 ${slot} 釘選目前候選`;
+  }
+}
+
+function updateSelectionRow(changes) {
+  const group = currentAuditionCharacter();
+  if (!group) return null;
+  let row = selectionFor(group.character_id);
+  if (!row) {
+    row = {
+      character_id: group.character_id,
+      selected_candidate_path: "",
+      ref_text: "",
+      language: "Chinese",
+      profile_id: `${group.character_id}_PROFILE_001`,
+    };
+    auditionState.selectionRows.push(row);
+  }
+  Object.assign(row, changes);
+  auditionState.revision += 1;
+  return row;
+}
+
+function queueSelectionSave(showToast = false) {
+  auditionState.saveQueue = auditionState.saveQueue.then(async () => {
+    const revision = auditionState.revision;
+    const rows = auditionState.selectionRows.map(row => ({...row}));
+    const state = $("#selection-save-state");
+    state.className = "selection-save-state";
+    state.textContent = "寫入 voice_selection.csv…";
+    const response = await fetch("/api/csv/voice_selection", {
+      method: "PUT",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({rows}),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const message = payload.errors?.[0]?.message || `HTTP ${response.status}`;
+      state.className = "selection-save-state err";
+      state.textContent = `寫入失敗：${message}`;
+      throw new Error(message);
+    }
+    if (revision === auditionState.revision && Array.isArray(payload.rows)) auditionState.selectionRows = payload.rows;
+    state.className = "selection-save-state ok";
+    state.textContent = "已寫入 voice_selection.csv";
+    if (showToast) toast("候選已選定並寫入 voice_selection.csv。", "ok");
+  }).catch(error => {
+    toast(`寫入選音表失敗：${error.message}`, "err", 6000);
+  });
+  return auditionState.saveQueue;
+}
+
+async function selectFocusedCandidate() {
+  const group = currentAuditionCharacter();
+  const sample = currentAuditionSample();
+  const candidate = currentAuditionCandidate();
+  if (!group || !sample || !candidate) return;
+  const existing = selectionFor(group.character_id);
+  updateSelectionRow({
+    selected_candidate_path: candidate.path,
+    ref_text: sample.audition_text || existing?.ref_text || "",
+    language: existing?.language || "Chinese",
+    profile_id: existing?.profile_id || `${group.character_id}_PROFILE_001`,
+  });
+  renderAudition();
+  await queueSelectionSave(true);
+}
+
+function setAuditionCharacter(index) {
+  auditionState.characterIndex = Math.max(0, Math.min(index, auditionState.groups.length - 1));
+  auditionState.pins = {A: null, B: null};
+  positionOnSavedSelection();
+  renderAudition();
+}
+
+function moveAuditionSample(delta) {
+  const samples = auditionSamples();
+  if (!samples.length) return;
+  auditionState.sampleIndex = (auditionState.sampleIndex + delta + samples.length) % samples.length;
+  auditionState.candidateIndex = 0;
+  renderAudition();
+  document.querySelector(".candidate-card.focused")?.scrollIntoView({block: "nearest"});
+}
+
+function moveAuditionCandidate(delta) {
+  const candidates = currentAuditionSample()?.candidates || [];
+  if (!candidates.length) return;
+  auditionState.candidateIndex = (auditionState.candidateIndex + delta + candidates.length) % candidates.length;
+  renderAudition();
+  document.querySelector(".candidate-card.focused")?.scrollIntoView({block: "nearest"});
+}
+
+function focusAuditionPath(path) {
+  const group = currentAuditionCharacter();
+  const samples = auditionSamples(group);
+  samples.some((sample, sampleIndex) => {
+    const candidateIndex = sample.candidates.findIndex(candidate => candidate.path === path);
+    if (candidateIndex < 0) return false;
+    auditionState.sampleIndex = sampleIndex;
+    auditionState.candidateIndex = candidateIndex;
+    return true;
+  });
+}
+
+async function playAuditionCandidate(candidate = currentAuditionCandidate()) {
+  if (!candidate) return;
+  const source = `/api/audio?path=${encodeURIComponent(candidate.path)}`;
+  if (auditionState.playingPath === candidate.path && !auditionPlayer.paused) {
+    auditionPlayer.pause();
+    auditionState.playingPath = "";
+    updateAuditionPlaybackClasses();
+    return;
+  }
+  if (auditionPlayer.src !== new URL(source, location.href).href) auditionPlayer.src = source;
+  auditionState.playingPath = candidate.path;
+  updateAuditionPlaybackClasses();
+  try {
+    await auditionPlayer.play();
+  } catch (error) {
+    auditionState.playingPath = "";
+    updateAuditionPlaybackClasses();
+    toast(`播放失敗：${error.message}`, "err");
+  }
+}
+
+function updateAuditionPlaybackClasses() {
+  document.querySelectorAll(".candidate-card").forEach(card => {
+    const item = currentAuditionSample()?.candidates[Number(card.dataset.candidateIndex)];
+    const playing = !!item && item.path === auditionState.playingPath && !auditionPlayer.paused;
+    card.classList.toggle("playing", playing);
+    const button = card.querySelector(".play-button");
+    if (button) button.textContent = playing ? "❚❚" : "▶";
+  });
+}
+
+auditionPlayer.addEventListener("pause", updateAuditionPlaybackClasses);
+auditionPlayer.addEventListener("ended", () => {
+  auditionState.playingPath = "";
+  updateAuditionPlaybackClasses();
+});
+
+function auditionPin(slot, replace = false) {
+  const candidate = currentAuditionCandidate();
+  if (!candidate) return;
+  const pinnedPath = auditionState.pins[slot];
+  if (!pinnedPath || replace) {
+    auditionState.pins[slot] = candidate.path;
+    renderAudition();
+    toast(`已將目前候選釘選為 ${slot}。`, "ok");
+    return;
+  }
+  focusAuditionPath(pinnedPath);
+  renderAudition();
+  playAuditionCandidate(itemForPath(pinnedPath));
+}
+
+const waveformObserver = new IntersectionObserver(entries => {
+  entries.filter(entry => entry.isIntersecting).forEach(entry => {
+    waveformObserver.unobserve(entry.target);
+    drawAuditionWaveform(entry.target);
+  });
+}, {rootMargin: "120px"});
+
+function observeAuditionWaveforms() {
+  document.querySelectorAll("canvas.waveform:not([data-loaded])").forEach(canvas => waveformObserver.observe(canvas));
+}
+
+async function drawAuditionWaveform(canvas) {
+  if (!canvas.isConnected || canvas.dataset.loaded) return;
+  canvas.dataset.loaded = "loading";
+  try {
+    const response = await fetch(`/api/audio?path=${encodeURIComponent(canvas.dataset.wavePath)}`);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    const context = new AudioContextClass();
+    const buffer = await context.decodeAudioData(await response.arrayBuffer());
+    const data = buffer.getChannelData(0);
+    const ratio = window.devicePixelRatio || 1;
+    const width = Math.max(1, Math.round(canvas.clientWidth * ratio));
+    const height = Math.max(1, Math.round(canvas.clientHeight * ratio));
+    canvas.width = width;
+    canvas.height = height;
+    const drawing = canvas.getContext("2d");
+    drawing.clearRect(0, 0, width, height);
+    drawing.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+    drawing.lineWidth = ratio;
+    drawing.beginPath();
+    const step = Math.max(1, Math.floor(data.length / width));
+    for (let x = 0; x < width; x += 1) {
+      let low = 1;
+      let high = -1;
+      const start = x * step;
+      for (let index = start; index < Math.min(start + step, data.length); index += 1) {
+        low = Math.min(low, data[index]);
+        high = Math.max(high, data[index]);
+      }
+      drawing.moveTo(x, (1 + low) * height / 2);
+      drawing.lineTo(x, (1 + high) * height / 2);
+    }
+    drawing.stroke();
+    canvas.dataset.loaded = "done";
+    await context.close();
+  } catch (error) {
+    canvas.dataset.loaded = "error";
+    canvas.title = `波形載入失敗：${error.message}`;
+  }
+}
+
+$("#audition-characters").addEventListener("click", event => {
+  const button = event.target.closest("[data-character-index]");
+  if (button) setAuditionCharacter(Number(button.dataset.characterIndex));
+});
+
+$("#audition-samples").addEventListener("click", event => {
+  const button = event.target.closest("[data-sample-index]");
+  if (!button) return;
+  auditionState.sampleIndex = Number(button.dataset.sampleIndex);
+  auditionState.candidateIndex = 0;
+  renderAudition();
+});
+
+$("#audition-candidates").addEventListener("click", event => {
+  const card = event.target.closest("[data-candidate-index]");
+  if (!card) return;
+  auditionState.candidateIndex = Number(card.dataset.candidateIndex);
+  if (event.target.closest("[data-play-path]")) playAuditionCandidate();
+  else renderAudition();
+});
+
+$("#audition-candidates").addEventListener("focusin", event => {
+  const card = event.target.closest("[data-candidate-index]");
+  if (card) auditionState.candidateIndex = Number(card.dataset.candidateIndex);
+});
+
+for (const field of ["#selection-ref-text", "#selection-language", "#selection-profile-id"]) {
+  $(field).addEventListener("input", () => {
+    updateSelectionRow({
+      ref_text: $("#selection-ref-text").value,
+      language: $("#selection-language").value,
+      profile_id: $("#selection-profile-id").value,
+    });
+    clearTimeout(auditionState.saveTimer);
+    $("#selection-save-state").className = "selection-save-state";
+    $("#selection-save-state").textContent = "等待寫入…";
+    auditionState.saveTimer = setTimeout(() => queueSelectionSave(), 350);
+  });
+}
+
+$("#btn-audition-refresh").addEventListener("click", () => loadAudition(true));
+$("#btn-audition-shortcuts").addEventListener("click", () => $("#audition-shortcuts-dialog").showModal());
+$("#btn-close-audition-shortcuts").addEventListener("click", () => $("#audition-shortcuts-dialog").close());
+$("#audition-pin-a").addEventListener("click", () => auditionPin("A"));
+$("#audition-pin-b").addEventListener("click", () => auditionPin("B"));
+$("#audition-empty").addEventListener("click", event => {
+  const button = event.target.closest("[data-goto-audition]");
+  if (button) location.hash = button.dataset.gotoAudition;
+});
+
+document.addEventListener("keydown", event => {
+  if (currentTab !== "audition" || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName) || event.target.isContentEditable) return;
+  if ($("#audition-shortcuts-dialog").open) return;
+  const key = event.key.toLowerCase();
+  if (event.key === " " || ["arrowleft", "arrowright", "arrowup", "arrowdown", "enter", "a", "b", "?"].includes(key)) {
+    event.preventDefault();
+  }
+  if (event.key === " ") playAuditionCandidate();
+  else if (key === "arrowleft") moveAuditionCandidate(-1);
+  else if (key === "arrowright") moveAuditionCandidate(1);
+  else if (key === "arrowup") moveAuditionSample(-1);
+  else if (key === "arrowdown") moveAuditionSample(1);
+  else if (key === "enter") selectFocusedCandidate();
+  else if (key === "a" || key === "b") auditionPin(key.toUpperCase(), event.shiftKey);
+  else if (key === "?") $("#audition-shortcuts-dialog").showModal();
 });
 
 /* ===== 角色檔案分頁 ===== */
