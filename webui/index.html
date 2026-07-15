@@ -597,6 +597,7 @@
       <button class="pill" id="pill-job" title="開啟全域任務面板">
         <span class="led"></span><span id="pill-job-text">閒置</span>
       </button>
+      <button class="pill" id="btn-global-shortcuts" title="開啟鍵盤快捷鍵總表">? 快捷鍵</button>
     </header>
 
     <!-- 儀表板 -->
@@ -870,6 +871,23 @@
     <kbd>Esc</kbd><span>關閉說明</span>
   </div>
   <div style="text-align:right;margin-top:16px"><button type="button" id="btn-close-audition-shortcuts">關閉</button></div>
+</dialog>
+
+<dialog id="global-shortcuts-dialog">
+  <h2>鍵盤快捷鍵總表</h2>
+  <div class="shortcut-grid">
+    <kbd>?</kbd><span>從任何分頁開啟本快捷鍵總表</span>
+    <kbd>Alt + 1～8</kbd><span>依左側順序切換八個分頁</span>
+    <kbd>Ctrl + S</kbd><span>儲存目前分頁的 CSV 表格</span>
+    <kbd>Esc</kbd><span>關閉快捷鍵浮層或全域任務面板</span>
+    <kbd>Space</kbd><span>試聽選音：播放／暫停目前候選</span>
+    <kbd>← / →</kbd><span>試聽選音：切換候選</span>
+    <kbd>↑ / ↓</kbd><span>試聽選音：切換 sample 群</span>
+    <kbd>Enter</kbd><span>試聽選音：選定候選；紀錄頁：套用目前篩選</span>
+    <kbd>A / B</kbd><span>試聽選音：釘選或播放兩張比較卡</span>
+  </div>
+  <p class="dim">在輸入框、文字區或下拉選單內輸入時，單鍵快捷鍵不會攔截文字。</p>
+  <div style="text-align:right;margin-top:16px"><button type="button" id="btn-close-global-shortcuts">關閉</button></div>
 </dialog>
 
 <script>
@@ -1614,6 +1632,37 @@ function switchTab(tab, force = false) {
 }
 
 window.addEventListener("hashchange", () => switchTab(location.hash.replace("#", "")));
+
+/* ===== 全站鍵盤快捷鍵 ===== */
+const TAB_SHORTCUTS = ["dashboard", "voice-design", "audition", "profiles", "script", "production", "logs", "tools"];
+
+function keyboardInputActive(event) {
+  return ["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName) || event.target.isContentEditable;
+}
+
+function openGlobalShortcuts() {
+  if (!$("#global-shortcuts-dialog").open) $("#global-shortcuts-dialog").showModal();
+}
+
+$("#btn-global-shortcuts").addEventListener("click", openGlobalShortcuts);
+$("#btn-close-global-shortcuts").addEventListener("click", () => $("#global-shortcuts-dialog").close());
+document.addEventListener("keydown", event => {
+  if (event.altKey && !event.ctrlKey && !event.metaKey && /^[1-8]$/.test(event.key)) {
+    event.preventDefault();
+    location.hash = TAB_SHORTCUTS[Number(event.key) - 1];
+    return;
+  }
+  if (event.key === "?" && !event.ctrlKey && !event.metaKey && !event.altKey && !keyboardInputActive(event)) {
+    event.preventDefault();
+    openGlobalShortcuts();
+    return;
+  }
+  if (event.key === "Escape") {
+    if ($("#global-shortcuts-dialog").open) $("#global-shortcuts-dialog").close();
+    else if ($("#audition-shortcuts-dialog").open) $("#audition-shortcuts-dialog").close();
+    else closeJobDrawer();
+  }
+});
 
 /* ===== 健康檢查 ===== */
 const SECTION_TITLES = { comfyui: "ComfyUI 連線", workflows: "Workflows", csv: "CSV 資料表", outputs: "輸出統計" };
@@ -2829,7 +2878,7 @@ document.addEventListener("keydown", event => {
   if (["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName) || event.target.isContentEditable) return;
   if ($("#audition-shortcuts-dialog").open) return;
   const key = event.key.toLowerCase();
-  if (event.key === " " || ["arrowleft", "arrowright", "arrowup", "arrowdown", "enter", "a", "b", "?"].includes(key)) {
+  if (event.key === " " || ["arrowleft", "arrowright", "arrowup", "arrowdown", "enter", "a", "b"].includes(key)) {
     event.preventDefault();
   }
   if (event.key === " ") playAuditionCandidate();
@@ -2839,7 +2888,6 @@ document.addEventListener("keydown", event => {
   else if (key === "arrowdown") moveAuditionSample(1);
   else if (key === "enter") selectFocusedCandidate();
   else if (key === "a" || key === "b") auditionPin(key.toUpperCase(), event.shiftKey);
-  else if (key === "?") $("#audition-shortcuts-dialog").showModal();
 });
 
 /* ===== 角色檔案分頁 ===== */

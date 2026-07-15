@@ -142,6 +142,15 @@ def test_csv_editor_features_are_embedded() -> None:
         'take.duplicate_count',
         'take.hash12',
         'take.path',
+        'id="btn-global-shortcuts"',
+        'id="global-shortcuts-dialog"',
+        '鍵盤快捷鍵總表',
+        'Alt + 1～8',
+        'const TAB_SHORTCUTS',
+        'function keyboardInputActive',
+        'function openGlobalShortcuts',
+        'event.key === "Escape"',
+        'location.hash = TAB_SHORTCUTS',
     )
     for marker in expected_markers:
         assert marker in html
