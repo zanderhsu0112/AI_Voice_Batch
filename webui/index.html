@@ -3475,7 +3475,12 @@ function renderDesignZone() {
         <button type="button" class="danger" data-design-delete="${entry.index}" title="刪除這句試音句">刪</button>
       </div>`).join("") || '<div class="dim">還沒有試音句。</div>'}
     </div>
-    <button type="button" class="design-add-row" data-design-add>＋ 新增試音句</button>`;
+    <button type="button" class="design-add-row" data-design-add>＋ 新增試音句</button>
+    ${auditionState.groups.some(group => group.character_id === name && group.candidate_count > 0) ? `
+    <div class="warning-note" style="margin-top:10px">
+      這個角色已生成過候選：修改句子後，同名檔案會被「不覆蓋 wav」規則略過、不會重新生成。
+      <button type="button" data-design-rebump style="margin-left:8px;font-size:11px;padding:3px 9px">換新版號重新生成</button>
+    </div>` : ""}`;
   updateDesignDirtyHint();
 }
 
@@ -3513,6 +3518,18 @@ $("#design-guided").addEventListener("input", event => {
 $("#design-guided").addEventListener("click", event => {
   const name = voicesState.selected;
   if (!name) return;
+  if (event.target.closest("[data-design-rebump]")) {
+    const entries = designEntriesForCharacter(name);
+    if (!entries.length) return;
+    // 換新 voice_id → 輸出檔名全部改變，skip-exists 不再擋住重新生成；舊候選檔保留不動。
+    const fresh = nextVoiceId();
+    voiceDesignEditor.rows[entries[0].index].voice_id = fresh;
+    voiceDesignEditor.setDirty(true);
+    if (voiceDesignEditor.columns.length) voiceDesignEditor.renderRows();
+    renderDesignZone();
+    toast(`已把「${name}」換到新版號 voice_id=${fresh}；按「生成候選」會重新生成整組。`, "ok", 6000);
+    return;
+  }
   if (event.target.closest("[data-design-add]")) {
     const entries = designEntriesForCharacter(name);
     if (!entries.length) {
@@ -4324,12 +4341,14 @@ const WIZARD_TEMPLATE_SENTENCES = [
 const wizardState = {
   step: 0, name: "", prompt: "", count: 3, sentences: [""],
   chosen: null, generating: false, written: false,
+  lastWrittenContent: "", currentVoiceId: "",
 };
 
 function openWizard() {
   Object.assign(wizardState, {
     step: 0, name: "", prompt: "", count: uiDefaults.audition_count,
     sentences: [""], chosen: null, generating: false, written: false,
+    lastWrittenContent: "", currentVoiceId: "",
   });
   renderWizard();
   const dialog = $("#wizard-dialog");
@@ -4422,7 +4441,11 @@ function renderWizard() {
 function wizardCandidateEntries() {
   const group = auditionState.groups.find(item => item.character_id === wizardState.name);
   if (!group) return [];
-  return group.voices.flatMap(voice => voice.samples.flatMap(sample =>
+  // 只顯示本輪版號的候選；重新生成後不混入舊版號的檔案。
+  const voices = wizardState.currentVoiceId
+    ? group.voices.filter(voice => voice.voice_id === wizardState.currentVoiceId)
+    : group.voices;
+  return voices.flatMap(voice => voice.samples.flatMap(sample =>
     sample.candidates.map(candidate => ({
       path: candidate.path,
       label: `sample${String(sample.sample_number).padStart(2, "0")}／candidate${String(candidate.candidate_number).padStart(2, "0")}`,
@@ -4463,10 +4486,21 @@ async function wizardShowCandidates() {
 async function wizardWriteDesignRows() {
   if (!voiceDesignEditor.columns.length) await voiceDesignEditor.load();
   const sentences = wizardState.sentences.map(text => text.trim()).filter(Boolean);
+  const content = JSON.stringify({prompt: wizardState.prompt, count: wizardState.count, sentences});
   // 先移除該角色既有列（精靈重試時整組重寫），再以留空沿用格式寫回。
   const metadata = voiceDesignMetadata(voiceDesignEditor.rows);
+  const previousVoiceId = metadata.find(meta => meta.character_id === wizardState.name)?.voice_id || "";
+  // 新號碼要在移除前計算，否則會撿回剛移除的舊號、與既有 wav 撞名。
+  const freshVoiceId = nextVoiceId();
   voiceDesignEditor.rows = voiceDesignEditor.rows.filter((row, index) => metadata[index].character_id !== wizardState.name);
-  const voiceId = nextVoiceId();
+  // skip-exists 規則下同名檔不會重生成：內容有變且已生成過候選 → 換新 voice_id；
+  // 內容沒變（或還沒有任何候選）→ 沿用原號，重跑會快速全數略過。
+  const hasCandidates = auditionState.groups.some(group =>
+    group.character_id === wizardState.name && group.candidate_count > 0);
+  const contentChanged = content !== wizardState.lastWrittenContent;
+  const voiceId = (previousVoiceId && (!hasCandidates || !contentChanged)) ? previousVoiceId : freshVoiceId;
+  wizardState.currentVoiceId = voiceId;
+  wizardState.lastWrittenContent = content;
   sentences.forEach((text, index) => {
     voiceDesignEditor.rows.push({
       voice_id: index === 0 ? voiceId : "",
