@@ -8,7 +8,13 @@ from pathlib import Path
 from typing import Any
 
 
-DEFAULT_SETTINGS = {'server': ''}
+# v1.1 新增 expert_mode 與 last_defaults（候選數、take 數、常用情緒），舊設定檔缺鍵時自動補預設值。
+DEFAULT_LAST_DEFAULTS = {'audition_count': 10, 'take_count': 3, 'emotions': []}
+DEFAULT_SETTINGS = {'server': '', 'expert_mode': False, 'last_defaults': DEFAULT_LAST_DEFAULTS}
+
+# 常用情緒清單的保護上限，避免設定檔被塞爆。
+MAX_EMOTIONS = 30
+MAX_EMOTION_LENGTH = 60
 
 
 class SettingsValidationError(ValueError):
@@ -22,7 +28,7 @@ class SettingsStore:
         self.root_dir = Path(root_dir).resolve()
         self.path = self.root_dir / 'webui_config.json'
 
-    def read(self) -> dict[str, str]:
+    def read(self) -> dict[str, Any]:
         '''讀取設定；首次執行時建立含預設值的設定檔。'''
         if not self.path.exists():
             return self.write(DEFAULT_SETTINGS)
@@ -32,19 +38,53 @@ class SettingsStore:
             raise SettingsValidationError(f'無法讀取 webui_config.json：{error}') from error
         return self.validate(payload)
 
-    def validate(self, payload: Any) -> dict[str, str]:
+    def _validate_server(self, payload: dict[str, Any]) -> str:
         '''只接受字串型別的 server 覆寫；空字串代表自動偵測。'''
-        if not isinstance(payload, dict):
-            raise SettingsValidationError('設定內容必須是物件')
         server = payload.get('server', '')
         if not isinstance(server, str):
             raise SettingsValidationError('server 必須是字串')
         server = server.strip()
         if len(server) > 255 or any(character.isspace() for character in server):
             raise SettingsValidationError('server 不可含空白且長度不得超過 255 字元')
-        return {'server': server}
+        return server
 
-    def write(self, payload: Any) -> dict[str, str]:
+    def _validate_last_defaults(self, payload: dict[str, Any]) -> dict[str, Any]:
+        '''驗證預設值記憶：候選數與 take 數為正整數、情緒為字串清單。'''
+        raw = payload.get('last_defaults', DEFAULT_LAST_DEFAULTS)
+        if not isinstance(raw, dict):
+            raise SettingsValidationError('last_defaults 必須是物件')
+        defaults: dict[str, Any] = {}
+        for key in ('audition_count', 'take_count'):
+            value = raw.get(key, DEFAULT_LAST_DEFAULTS[key])
+            if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 999:
+                raise SettingsValidationError(f'last_defaults.{key} 必須是 1～999 的整數')
+            defaults[key] = value
+        emotions = raw.get('emotions', [])
+        if not isinstance(emotions, list) or any(not isinstance(item, str) for item in emotions):
+            raise SettingsValidationError('last_defaults.emotions 必須是字串清單')
+        cleaned: list[str] = []
+        for item in emotions:
+            text = item.strip()
+            if not text or len(text) > MAX_EMOTION_LENGTH or text in cleaned:
+                continue
+            cleaned.append(text)
+        defaults['emotions'] = cleaned[:MAX_EMOTIONS]
+        return defaults
+
+    def validate(self, payload: Any) -> dict[str, Any]:
+        '''驗證整份設定；缺少的新欄位以預設值補齊，維持舊設定檔相容。'''
+        if not isinstance(payload, dict):
+            raise SettingsValidationError('設定內容必須是物件')
+        expert_mode = payload.get('expert_mode', False)
+        if not isinstance(expert_mode, bool):
+            raise SettingsValidationError('expert_mode 必須是布林值')
+        return {
+            'server': self._validate_server(payload),
+            'expert_mode': expert_mode,
+            'last_defaults': self._validate_last_defaults(payload),
+        }
+
+    def write(self, payload: Any) -> dict[str, Any]:
         '''驗證後寫入暫存檔，再以 replace 原子替換正式設定檔。'''
         settings = self.validate(payload)
         self.root_dir.mkdir(parents=True, exist_ok=True)

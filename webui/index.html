@@ -648,7 +648,7 @@
       <div class="panel">
         <h3>流程訊號條</h3>
         <div class="flow-head">
-          <span>角色</span><span>① 音色設計</span><span>選音</span><span>套用</span><span>② 正式生成</span>
+          <span>角色</span><span>① 音色設計</span><span>② 選音</span><span>定音</span><span>③ 正式生成</span>
         </div>
         <div id="flow-rows"><div class="dim">載入中…</div></div>
       </div>
@@ -664,7 +664,7 @@
     <!-- 尚未實作的分頁：先給明確的空狀態 -->
     <section class="page" id="page-voice-design">
       <h2>音色設計</h2>
-      <p class="sub">編輯 <span class="mono">data/voice_design.csv</span> 並啟動候選音色生成</p>
+      <p class="sub">描述角色音色、寫試音句，生成候選音色</p>
       <div class="flow-steps" data-flow-step="0"></div>
       <div class="page-action-bar">
         <span class="warning-note">拖曳列可重排；sample 編號會跟著列序改變，既有 wav 不會重新命名。</span>
@@ -675,7 +675,7 @@
     </section>
     <section class="page" id="page-audition">
       <h2>試聽選音</h2>
-      <p class="sub">試聽候選音色並寫入 <span class="mono">data/voice_selection.csv</span></p>
+      <p class="sub">試聽候選音色，為每個角色定音</p>
       <div class="flow-steps" data-flow-step="1"></div>
       <div class="audition-toolbar">
         <span class="shortcut-hint"><span class="mono">Space / ← → / ↑ ↓ / Enter / A / B / ?</span> 可全鍵盤操作</span>
@@ -705,19 +705,19 @@
           </div>
         </section>
         <aside class="panel audition-final">
-          <h3>角色定案</h3>
-          <div id="audition-no-selection" class="dim">聚焦候選後按 Enter 選定。</div>
+          <h3>定音資料</h3>
+          <div id="audition-no-selection" class="dim">聚焦候選後按 Enter 定音。</div>
           <div class="final-fields" id="audition-final-fields" hidden>
-            <label>selected_candidate_path
+            <label>候選音檔路徑
               <input class="mono" id="selection-path" readonly>
             </label>
-            <label>ref_text
+            <label>音檔文字（需與音檔內容一致）
               <textarea id="selection-ref-text"></textarea>
             </label>
-            <label>language
+            <label>語言
               <input class="mono" id="selection-language" value="Chinese">
             </label>
-            <label>profile_id
+            <label>正式音色編號
               <input class="mono" id="selection-profile-id">
             </label>
             <div class="selection-save-state" id="selection-save-state"></div>
@@ -728,27 +728,27 @@
     </section>
     <section class="page" id="page-profiles">
       <h2>角色檔案</h2>
-      <p class="sub">管理 <span class="mono">data/voice_profiles.csv</span></p>
+      <p class="sub">管理各角色的正式音色與 reference 音檔</p>
       <div class="flow-steps" data-flow-step="1"></div>
       <div class="warning-note">刪除列只會修改 CSV，不會刪除任何 reference wav 或其他音檔。</div>
       <div class="panel" style="margin-top:12px"><div id="profiles-editor"></div></div>
     </section>
     <section class="page" id="page-script">
       <h2>台詞生成</h2>
-      <p class="sub">編輯 <span class="mono">data/script.csv</span> 並啟動正式台詞生成</p>
+      <p class="sub">填台詞並生成正式配音</p>
       <div class="flow-steps" data-flow-step="2"></div>
       <div class="page-action-bar">
-        <span class="dim">角色可自由輸入；沒有 voice profile 時會以黃色標記。</span>
+        <span class="dim">角色可自由輸入；尚未定音的角色會以黃色標記。</span>
         <span class="spacer"></span>
         <button type="button" class="primary" id="btn-production-generate" data-job-type="production">開始生成</button>
       </div>
       <div class="panel">
-        <h3>line_id 產生器</h3>
+        <h3>台詞編號規則（自動）</h3>
         <div class="generator-bar">
           <label>前綴<input id="line-prefix" value="S01_" aria-label="line_id 前綴"></label>
           <label>起始號<input id="line-start" type="number" min="0" value="1" aria-label="line_id 起始號"></label>
-          <button type="button" id="btn-fill-line-ids">補齊空白 line_id</button>
-          <span class="dim">只填空白欄位，不改既有編號。</span>
+          <button type="button" id="btn-fill-line-ids">立即補齊</button>
+          <span class="dim">空白編號會在儲存與生成時依前綴自動補齊，不改既有編號。</span>
         </div>
         <div class="chips" id="emotion-chips"><span class="dim">載入常用情緒中…</span></div>
       </div>
@@ -758,7 +758,7 @@
         <div class="plan-placeholder">
           <div class="plan-stat"><b id="plan-total">—</b><span>總 take</span></div>
           <div class="plan-stat"><b id="plan-skipped">—</b><span>已存在將略過</span></div>
-          <div class="plan-stat"><b id="plan-missing">—</b><span>缺少 profile 角色</span></div>
+          <div class="plan-stat"><b id="plan-missing">—</b><span>未定音角色</span></div>
         </div>
         <div class="dim" id="production-plan-detail" style="margin-top:8px">載入預估中…</div>
       </div>
@@ -779,7 +779,7 @@
     </section>
     <section class="page" id="page-logs">
       <h2>紀錄</h2>
-      <p class="sub">manifest 與 <span class="mono">logs/errors.csv</span> 查詢</p>
+      <p class="sub">生成紀錄與錯誤查詢</p>
       <div class="panel">
         <div class="log-tabs" id="log-tabs">
           <button type="button" class="log-tab active" data-log-name="voice_design_manifest">voice_design_manifest</button>
@@ -1181,12 +1181,43 @@ $("#btn-cancel-job").addEventListener("click", async () => {
 $("#btn-review-job").addEventListener("click", () => startWebJob("review"));
 
 /* ===== 設定與工具 ===== */
+// 預設值記憶（U1.3）：候選數、take 數與常用情緒存在 webui_config.json。
+const uiDefaults = {audition_count: 10, take_count: 3, emotions: []};
+let expertModeEnabled = false;
+
+function acceptUiDefaults(payload) {
+  expertModeEnabled = !!payload.expert_mode;
+  const defaults = payload.last_defaults || {};
+  if (Number.isInteger(defaults.audition_count)) uiDefaults.audition_count = defaults.audition_count;
+  if (Number.isInteger(defaults.take_count)) uiDefaults.take_count = defaults.take_count;
+  if (Array.isArray(defaults.emotions)) uiDefaults.emotions = defaults.emotions;
+}
+
+async function saveUiDefaults(partial) {
+  Object.assign(uiDefaults, partial);
+  try {
+    const response = await fetch("/api/settings", {
+      method: "PUT",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        server: configuredComfyServer,
+        expert_mode: expertModeEnabled,
+        last_defaults: {...uiDefaults},
+      }),
+    });
+    if (response.ok) acceptUiDefaults(await response.json());
+  } catch (error) {
+    // 預設值記憶失敗不影響主流程，靜默略過。
+  }
+}
+
 async function loadSettings() {
   try {
     const response = await fetch("/api/settings");
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
     configuredComfyServer = String(payload.server || "");
+    acceptUiDefaults(payload);
     $("#settings-server").value = configuredComfyServer;
     $("#settings-save-state").textContent = configuredComfyServer
       ? `目前固定使用 ${configuredComfyServer}`
@@ -1210,11 +1241,16 @@ $("#btn-save-settings").addEventListener("click", async () => {
     const response = await fetch("/api/settings", {
       method: "PUT",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({server: $("#settings-server").value.trim()}),
+      body: JSON.stringify({
+        server: $("#settings-server").value.trim(),
+        expert_mode: expertModeEnabled,
+        last_defaults: {...uiDefaults},
+      }),
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
     configuredComfyServer = String(payload.server || "");
+    acceptUiDefaults(payload);
     $("#settings-save-state").textContent = configuredComfyServer
       ? `已固定使用 ${configuredComfyServer}`
       : "已改回自動偵測。";
@@ -1345,6 +1381,9 @@ class CsvEditor {
     this.rowClass = options.rowClass || null;
     this.reorder = !!options.reorder;
     this.afterLoad = options.afterLoad || null;
+    this.displayName = options.displayName || `${options.name}.csv`;
+    this.newRow = options.newRow || null;
+    this.beforeSave = options.beforeSave || null;
     this.columns = [];
     this.rows = [];
     this.dirty = false;
@@ -1371,7 +1410,7 @@ class CsvEditor {
       if (this.afterLoad) await this.afterLoad(this);
     } catch (error) {
       this.host.innerHTML = `<div class="empty"><b>載入失敗</b>${escapeHtml(error.message)}。請確認 CSV 格式與後端狀態。</div>`;
-      toast(`載入 ${this.name}.csv 失敗：${error.message}`, "err", 6000);
+      toast(`載入${this.displayName}失敗：${error.message}`, "err", 6000);
     }
   }
 
@@ -1383,6 +1422,7 @@ class CsvEditor {
 
   async save() {
     if (this.saving) return false;
+    if (this.beforeSave) this.beforeSave(this);
     const localIssues = this.validateRows();
     if (localIssues.length) {
       this.focusIssue(localIssues[0]);
@@ -1411,10 +1451,10 @@ class CsvEditor {
       this.rowMeta = payload.row_meta || this.rowMeta || [];
       this.setDirty(false);
       this.showErrors([]);
-      toast(`已儲存 ${this.name}.csv（${payload.saved} 列）`, "ok");
+      toast(`已儲存${this.displayName}（${payload.saved} 列）`, "ok");
       return true;
     } catch (error) {
-      toast(`儲存 ${this.name}.csv 失敗：${error.message}`, "err", 6000);
+      toast(`儲存${this.displayName}失敗：${error.message}`, "err", 6000);
       return false;
     } finally {
       this.saving = false;
@@ -1576,7 +1616,8 @@ Object.assign(CsvEditor.prototype, {
       if (action === "save") {
         await this.save();
       } else if (action === "add") {
-        this.rows.push(this.emptyRow());
+        // 新列可由編輯器提供預設值（例如沿用上一列角色與情緒、記憶的候選／take 數）。
+        this.rows.push(this.newRow ? this.newRow(this) : this.emptyRow());
         this.renderRows();
         this.setDirty(true);
         this.host.querySelector(`[data-row="${this.rows.length - 1}"][data-column]`)?.focus();
@@ -2111,6 +2152,8 @@ const voiceDesignEditor = new CsvEditor({
   name: "voice_design",
   tab: "voice-design",
   host: "#voice-design-editor",
+  displayName: "音色設計表",
+  newRow: editor => ({...editor.emptyRow(), audition_count: String(uiDefaults.audition_count)}),
   labels: {
     voice_id: "voice_id",
     character_id: "character_id",
@@ -2138,6 +2181,9 @@ $("#btn-voice-design-generate").addEventListener("click", async () => {
     voiceDesignEditor.focusIssue(issues[0]);
     return;
   }
+  const lastCount = Number.parseInt(
+    voiceDesignEditor.rows[voiceDesignEditor.rows.length - 1]?.audition_count, 10);
+  if (Number.isInteger(lastCount) && lastCount > 0) saveUiDefaults({audition_count: lastCount});
   await startWebJob("voice_design");
 });
 
@@ -2185,7 +2231,7 @@ function decorateScriptInput(input, rowIndex, column, editor) {
     const character = String(editor.rows[rowIndex].character_id || "").trim();
     const missing = !!character && !profileCharacters.has(character);
     input.classList.toggle("warning", missing);
-    input.title = missing ? "此角色沒有 voice profile；仍可儲存，但生成前必須補齊。" : "";
+    input.title = missing ? "此角色尚未定音；仍可儲存，但生成前必須先定音。" : "";
   } else if (column === "take_count") {
     input.type = "number";
     input.min = "1";
@@ -2197,13 +2243,13 @@ function renderScriptProfileBadge(row) {
   const character = String(row.character_id || "").trim();
   if (!character) return '<span class="profile-badge warn">未填角色</span>';
   return profileCharacters.has(character)
-    ? '<span class="profile-badge ok">有 profile</span>'
-    : '<span class="profile-badge warn">無 profile</span>';
+    ? '<span class="profile-badge ok">已定音</span>'
+    : '<span class="profile-badge warn">未定音</span>';
 }
 
 function renderEmotionChips(editor) {
   const current = editor.rows.map(row => String(row.emotion || "").trim()).filter(Boolean);
-  const emotions = Array.from(new Set([...(editor.options?.emotion || []), ...current]));
+  const emotions = Array.from(new Set([...uiDefaults.emotions, ...(editor.options?.emotion || []), ...current]));
   const host = $("#emotion-chips");
   host.innerHTML = '<span class="dim">常用情緒：</span>' + (
     emotions.length
@@ -2231,8 +2277,8 @@ async function loadProductionPlan() {
     $("#plan-missing").textContent = payload.missing_profile_count;
     const missing = payload.missing_profiles || [];
     $("#production-plan-detail").textContent = missing.length
-      ? `待處理 ${payload.pending} take；缺少 profile：${missing.join("、")}`
-      : `待處理 ${payload.pending} take；所有角色都有 profile。`;
+      ? `待處理 ${payload.pending} take；尚未定音：${missing.join("、")}`
+      : `待處理 ${payload.pending} take；所有角色都已定音。`;
     return payload;
   } catch (error) {
     $("#production-plan-detail").textContent = `預估失敗：${error.message}`;
@@ -2243,10 +2289,46 @@ async function loadProductionPlan() {
   }
 }
 
+function autoFillLineIds(editor) {
+  // line_id 全自動（U1.3）：儲存與生成前補齊空白編號，接續同前綴的最大既有號碼。
+  const prefix = $("#line-prefix").value;
+  const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(`^${escaped}(\\d+)$`);
+  let max = 0;
+  editor.rows.forEach(row => {
+    const match = String(row.line_id || "").trim().match(pattern);
+    if (match) max = Math.max(max, Number(match[1]));
+  });
+  const start = Number.parseInt($("#line-start").value, 10);
+  let next = Math.max(max + 1, Number.isInteger(start) && start > 0 ? start : 1);
+  let filled = 0;
+  editor.rows.forEach(row => {
+    if (!String(row.line_id || "").trim()) {
+      row.line_id = `${prefix}${String(next).padStart(3, "0")}`;
+      next += 1;
+      filled += 1;
+    }
+  });
+  if (filled) editor.renderRows();
+  return filled;
+}
+
 const scriptEditor = new CsvEditor({
   name: "script",
   tab: "script",
   host: "#script-editor",
+  displayName: "台詞表",
+  newRow: editor => {
+    // 新列自動帶入上一列的角色與情緒（可改），take 數用記憶的預設值。
+    const previous = editor.rows[editor.rows.length - 1] || {};
+    return {
+      ...editor.emptyRow(),
+      character_id: String(previous.character_id || ""),
+      emotion: String(previous.emotion || ""),
+      take_count: String(previous.take_count || uiDefaults.take_count),
+    };
+  },
+  beforeSave: editor => autoFillLineIds(editor),
   labels: {
     line_id: "line_id",
     character_id: "character_id",
@@ -2265,7 +2347,7 @@ const scriptEditor = new CsvEditor({
     await loadProductionPlan();
   },
   computedColumns: [
-    {key: "profile", label: "profile 狀態", render: renderScriptProfileBadge},
+    {key: "profile", label: "定音狀態", render: renderScriptProfileBadge},
   ],
 });
 
@@ -2322,6 +2404,12 @@ $("#btn-production-generate").addEventListener("click", async () => {
   }
   const plan = await loadProductionPlan();
   if (!plan) return;
+  const lastTake = Number.parseInt(scriptEditor.rows[scriptEditor.rows.length - 1]?.take_count, 10);
+  const usedEmotions = scriptEditor.rows.map(row => String(row.emotion || "").trim()).filter(Boolean);
+  saveUiDefaults({
+    ...(Number.isInteger(lastTake) && lastTake > 0 ? {take_count: lastTake} : {}),
+    emotions: Array.from(new Set([...usedEmotions, ...uiDefaults.emotions])),
+  });
   await startWebJob("production");
 });
 
@@ -2565,7 +2653,7 @@ function renderAudition() {
     const selected = !!selectionFor(item.character_id)?.selected_candidate_path;
     return `<button type="button" class="character-button${index === auditionState.characterIndex ? " active" : ""}" data-character-index="${index}">
       <span class="mono">${escapeHtml(item.character_id)}</span><span class="count">${item.candidate_count}</span>
-      <span class="selection-state${selected ? " done" : ""}">${selected ? "已選 ✓" : "未選"}</span>
+      <span class="selection-state${selected ? " done" : ""}">${selected ? "已定音 ✓" : "待選音"}</span>
     </button>`;
   }).join("");
 
@@ -2667,7 +2755,7 @@ function queueSelectionSave(showToast = false, propagate = false) {
     const rows = auditionState.selectionRows.map(row => ({...row}));
     const state = $("#selection-save-state");
     state.className = "selection-save-state";
-    state.textContent = "寫入 voice_selection.csv…";
+    state.textContent = "儲存選音中…";
     const response = await fetch("/api/csv/voice_selection", {
       method: "PUT",
       headers: {"Content-Type": "application/json"},
@@ -2682,8 +2770,8 @@ function queueSelectionSave(showToast = false, propagate = false) {
     }
     if (revision === auditionState.revision && Array.isArray(payload.rows)) auditionState.selectionRows = payload.rows;
     state.className = "selection-save-state ok";
-    state.textContent = "已寫入 voice_selection.csv";
-    if (showToast) toast("候選已選定並寫入 voice_selection.csv。", "ok");
+    state.textContent = "已儲存選音";
+    if (showToast) toast("已記錄選音。", "ok");
   });
   auditionState.saveQueue = operation.catch(error => {
     toast(`寫入選音表失敗：${error.message}`, "err", 6000);
@@ -3070,7 +3158,7 @@ function renderSelectionResults(payload) {
 }
 
 $("#btn-apply-selection").addEventListener("click", async () => {
-  if (!confirm("套用選音會更新 voice_profiles.csv 中同角色的資料。確定繼續？")) return;
+  if (!confirm("手動套用選音會一次更新所有已選角色的正式音色。確定繼續？")) return;
   const button = $("#btn-apply-selection");
   button.disabled = true;
   button.textContent = "套用中…";
@@ -3084,11 +3172,11 @@ $("#btn-apply-selection").addEventListener("click", async () => {
     }
     renderSelectionResults(payload);
     if (payload.ok) {
-      toast(`已套用 ${payload.applied} 個角色到 voice_profiles.csv。`, "ok");
+      toast(`已套用 ${payload.applied} 個角色的正式音色。`, "ok");
       if (profilesEditor.columns.length && !profilesEditor.dirty) await profilesEditor.load();
       refreshCheck();
     } else {
-      toast(`有 ${payload.failed} 個角色驗證失敗，voice_profiles.csv 未寫入。`, "err", 6500);
+      toast(`有 ${payload.failed} 個角色驗證失敗，本次未寫入任何正式音色。`, "err", 6500);
     }
   } catch (error) {
     toast(`套用選音失敗：${error.message}`, "err", 6500);
@@ -3186,6 +3274,7 @@ const profilesEditor = new CsvEditor({
   name: "voice_profiles",
   tab: "profiles",
   host: "#profiles-editor",
+  displayName: "角色檔案表",
   labels: {
     character_id: "character_id",
     profile_id: "profile_id",

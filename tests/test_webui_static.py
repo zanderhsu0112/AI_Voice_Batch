@@ -69,7 +69,8 @@ def test_csv_editor_features_are_embedded() -> None:
         'candidate.hash12',
         '"/api/selection/apply"',
         'function renderSelectionResults',
-        '套用選音會更新 voice_profiles.csv',
+        # U1.3 名詞減負：引導層文案不再出現 CSV 檔名，手動套用改為專家動作文案。
+        '手動套用選音會一次更新所有已選角色的正式音色',
         'payload.failed',
         'id="job-drawer"',
         'id="job-meter"',

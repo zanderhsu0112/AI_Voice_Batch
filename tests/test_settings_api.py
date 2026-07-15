@@ -34,12 +34,42 @@ def test_settings_first_read_and_update_are_persistent(tmp_path: Path) -> None:
     assert initial.json()['server'] == ''
     assert initial.json()['info']['max_new_tokens'] == 64
     config_path = tmp_path / 'webui_config.json'
-    assert json.loads(config_path.read_text(encoding='utf-8')) == {'server': ''}
+    assert json.loads(config_path.read_text(encoding='utf-8')) == {
+        'server': '',
+        'expert_mode': False,
+        'last_defaults': {'audition_count': 10, 'take_count': 3, 'emotions': []},
+    }
 
     saved = client.put('/api/settings', json={'server': '127.0.0.1:8188'})
     assert saved.status_code == 200
     assert client.get('/api/settings').json()['server'] == '127.0.0.1:8188'
     assert not list(tmp_path.glob('.webui_config.json.*.tmp'))
+
+
+def test_settings_v11_fields_roundtrip_and_legacy_file(tmp_path: Path) -> None:
+    '''expert_mode 與 last_defaults 應可保存；舊版只含 server 的設定檔要能補齊預設值。'''
+    client = _client(tmp_path, [])
+    config_path = tmp_path / 'webui_config.json'
+    config_path.write_text(json.dumps({'server': '127.0.0.1:8000'}), encoding='utf-8')
+
+    legacy = client.get('/api/settings').json()
+    assert legacy['server'] == '127.0.0.1:8000'
+    assert legacy['expert_mode'] is False
+    assert legacy['last_defaults'] == {'audition_count': 10, 'take_count': 3, 'emotions': []}
+
+    saved = client.put('/api/settings', json={
+        'server': '',
+        'expert_mode': True,
+        'last_defaults': {'audition_count': 5, 'take_count': 2, 'emotions': ['serious', ' serious ', 'dark', '']},
+    })
+    assert saved.status_code == 200
+    persisted = client.get('/api/settings').json()
+    assert persisted['expert_mode'] is True
+    # 情緒清單需去重、去空白且保序。
+    assert persisted['last_defaults'] == {'audition_count': 5, 'take_count': 2, 'emotions': ['serious', 'dark']}
+
+    assert client.put('/api/settings', json={'last_defaults': {'audition_count': 0}}).status_code == 422
+    assert client.put('/api/settings', json={'expert_mode': 'yes'}).status_code == 422
 
 
 def test_settings_reject_invalid_server_type(tmp_path: Path) -> None:
