@@ -23,6 +23,7 @@
 | T1.5 | ✅ 完成 | Codex | 2026-07-15 | 台詞表、profile 建議/警告、歷史情緒 chips、line_id 產生器、take 步進器與預估佔位；實際三列 API、Node 驗證與 pytest 19 passed |
 | T1.6 | ✅ 完成 | Codex | 2026-07-15 | 角色檔案表、逐列路徑檢查、紅/綠徽章與行內播放器位置；實際舊 profile 3/3 缺檔正確、pytest 20 passed（串流依 T2.3） |
 | Phase 1 | ✅ 完成 | Codex / 使用者 | 2026-07-15 | T1.1–T1.6 自動與人工驗收均通過 |
+| T2.1 | ✅ 完成 | Codex | 2026-07-15 | 抽出 pipeline_common；固定 seed、batch alias、現行候選與全部 production manifest 檔名回歸 5 passed |
 
 ## 已知偏差
 | 編號 | 位置 | 描述 | 分級 | 處置 |

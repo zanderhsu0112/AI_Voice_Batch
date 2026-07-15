@@ -4,7 +4,6 @@ import argparse
 import csv
 import hashlib
 import json
-import re
 import shutil
 import traceback
 import wave
@@ -20,6 +19,11 @@ from comfy_client import (
     replace_workflow_fields,
     run_workflow,
 )
+from pipeline_common import (
+    build_production_filename as build_filename,
+    build_production_seed as build_take_seed,
+    safe_filename_part,
+)
 
 
 # 專案根目錄與第二階段 Reference Voice 正式生成相關路徑。
@@ -34,12 +38,6 @@ ERRORS_CSV = LOG_DIR / "errors.csv"
 COMFY_INPUT_DIR = Path.home() / "Documents" / "ComfyUI" / "input"
 DEFAULT_MAX_NEW_TOKENS = 64
 DEFAULT_MAX_DURATION_SECONDS = 30.0
-
-
-def safe_filename_part(value: str) -> str:
-    """把 CSV 欄位清理成可安全使用的 Windows 檔名片段。"""
-    cleaned = re.sub(r'[<>:"/\\|?*\s]+', "_", str(value).strip())
-    return cleaned.strip("._") or "unknown"
 
 
 def load_script() -> list[dict[str, Any]]:
@@ -129,14 +127,6 @@ def copy_ref_audio_to_comfy_input(profile: dict[str, Any]) -> str:
 
     shutil.copy2(source_path, target_path)
     return target_name
-
-
-def build_filename(line: dict[str, Any], take_number: int) -> str:
-    """建立正式台詞 take 的固定檔名。"""
-    line_id = safe_filename_part(line["line_id"])
-    character_id = safe_filename_part(line["character_id"])
-    emotion = safe_filename_part(line["emotion"])
-    return f"{line_id}_{character_id}_{emotion}_take{take_number:02d}.wav"
 
 
 def build_output_path(line: dict[str, Any], take_number: int) -> Path:
@@ -310,19 +300,6 @@ def replace_load_audio_filename(workflow: dict[str, Any], audio_filename: str) -
         if isinstance(inputs, dict) and "audio" in inputs:
             inputs["audio"] = audio_filename
             inputs["audioUI"] = ""
-
-
-def build_take_seed(line: dict[str, Any], profile: dict[str, Any], take_number: int) -> int:
-    """依台詞、profile 與 take 編號產生穩定但不同的 seed。"""
-    seed_key = "|".join(
-        [
-            str(line.get("line_id", "")).strip(),
-            str(line.get("character_id", "")).strip(),
-            str(profile.get("profile_id", "")).strip(),
-            str(take_number),
-        ]
-    )
-    return int(hashlib.sha256(seed_key.encode("utf-8")).hexdigest()[:15], 16)
 
 
 def generate_take(

@@ -2,9 +2,7 @@ from __future__ import annotations
 
 import argparse
 import csv
-import hashlib
 import json
-import re
 import traceback
 import wave
 from datetime import datetime
@@ -19,6 +17,11 @@ from comfy_client import (
     replace_workflow_fields,
     run_workflow,
 )
+from pipeline_common import (
+    build_voice_design_filename as build_filename,
+    build_voice_design_seed as build_candidate_seed,
+    safe_filename_part,
+)
 
 
 # 專案根目錄與第一階段 Voice Design 相關路徑。
@@ -31,12 +34,6 @@ MANIFEST_CSV = LOG_DIR / "voice_design_manifest.csv"
 ERRORS_CSV = LOG_DIR / "errors.csv"
 DEFAULT_MAX_NEW_TOKENS = 64
 DEFAULT_MAX_DURATION_SECONDS = 20.0
-
-
-def safe_filename_part(value: str) -> str:
-    """把 CSV 欄位清理成可安全使用的 Windows 檔名片段。"""
-    cleaned = re.sub(r'[<>:"/\\|?*\s]+', "_", str(value).strip())
-    return cleaned.strip("._") or "unknown"
 
 
 def load_voice_design() -> list[dict[str, Any]]:
@@ -124,31 +121,10 @@ def load_workflow() -> dict[str, Any]:
     return workflow
 
 
-def build_filename(row: dict[str, Any], candidate_number: int) -> str:
-    """建立候選音色的固定檔名。"""
-    voice_id = safe_filename_part(row["voice_id"])
-    character_id = safe_filename_part(row["character_id"])
-    sample_number = int(row.get("sample_number", 1))
-    return f"{voice_id}_{character_id}_sample{sample_number:02d}_candidate{candidate_number:02d}.wav"
-
-
 def build_output_path(row: dict[str, Any], candidate_number: int) -> Path:
     """建立候選音色在 out/voice_design_candidates 底下的輸出路徑。"""
     character_id = safe_filename_part(row["character_id"])
     return OUT_DIR / character_id / build_filename(row, candidate_number)
-
-
-def build_candidate_seed(row: dict[str, Any], candidate_number: int) -> int:
-    """依角色與候選編號產生穩定但不同的 seed，避免每個候選音色完全相同。"""
-    seed_key = "|".join(
-        [
-            str(row.get("voice_id", "")).strip(),
-            str(row.get("character_id", "")).strip(),
-            str(candidate_number),
-        ]
-    )
-    seed_hex = hashlib.sha256(seed_key.encode("utf-8")).hexdigest()[:15]
-    return int(seed_hex, 16)
 
 
 def append_csv_row(path: Path, fieldnames: list[str], row: dict[str, Any]) -> None:
