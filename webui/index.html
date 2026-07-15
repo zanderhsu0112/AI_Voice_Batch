@@ -43,7 +43,8 @@
     transition: border-color 120ms, background 120ms;
   }
   button:hover { border-color: var(--accent); }
-  button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
+  button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible,
+  select:focus-visible, summary:focus-visible, audio:focus-visible, [tabindex]:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
@@ -445,6 +446,31 @@
   details.legacy-tools > summary::marker { color: var(--accent); }
   .legacy-body { margin-top: 12px; }
 
+  /* ===== 成品試聽 ===== */
+  .production-filters { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .production-filters label { color: var(--ink-dim); font-size: 11px; }
+  .production-filters input, .production-filters select {
+    display: block; min-width: 170px; margin-top: 3px; padding: 6px 8px;
+    color: var(--ink); background: var(--bg); border: 1px solid var(--line);
+    border-radius: 4px; font: 12px var(--font-mono);
+  }
+  .production-character + .production-character { margin-top: 14px; }
+  .production-character-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+  .production-character-head h3 { margin: 0; font: 14px var(--font-mono); }
+  .production-line { padding: 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
+  .production-line + .production-line { margin-top: 8px; }
+  .production-line-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+  .production-line-id { color: var(--accent); font: 12px var(--font-mono); }
+  .production-emotion { padding: 1px 7px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink-dim); font-size: 10px; }
+  .production-text { min-width: 0; flex: 1; }
+  .production-takes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
+  .production-take { min-width: 0; padding: 9px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+  .production-take.duplicate { border-color: rgba(217,160,54,.55); }
+  .production-take-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+  .production-take-head b { font: 12px var(--font-mono); }
+  .production-take audio { width: 100%; height: 32px; display: block; margin-top: 7px; }
+  .production-path { margin-top: 6px; color: var(--ink-dim); font: 10px/1.4 var(--font-mono); word-break: break-all; }
+
   /* ===== 試聽選音 ===== */
   .audition-toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
   .audition-toolbar .spacer { flex: 1; }
@@ -699,7 +725,14 @@
     <section class="page" id="page-production">
       <h2>成品試聽</h2>
       <p class="sub">瀏覽 <span class="mono">out/production/</span> 正式台詞成品</p>
-      <div class="empty"><b>此分頁將於 Phase 2 實作</b>目前請先開 out/production/index.html 試聽。</div>
+      <div class="production-filters">
+        <label>角色<select id="production-character-filter"><option value="">全部角色</option></select></label>
+        <label>關鍵字<input id="production-query-filter" placeholder="line_id、台詞、emotion、檔名"></label>
+        <label style="align-self:center"><input type="checkbox" id="production-duplicate-filter" style="display:inline;min-width:0;width:auto;margin-right:5px">只看含重複 hash 的 line</label>
+        <button type="button" id="btn-production-refresh">重新整理</button>
+        <span class="dim" id="production-summary">尚未掃描</span>
+      </div>
+      <div id="production-groups"><div class="empty"><b>正在準備成品清單</b>首次進入時才會掃描音檔。</div></div>
     </section>
     <section class="page" id="page-logs">
       <h2>紀錄</h2>
@@ -957,7 +990,11 @@ function acceptJobState(job) {
     else if (job.state === "failed") toast(`任務失敗：${job.error || "請查看日誌"}`, "err", 6500);
     refreshCheck();
     if (job.type === "voice_design") auditionState.loaded = false;
-    if (job.type === "production") loadProductionPlan();
+    if (job.type === "production") {
+      loadProductionPlan();
+      productionAuditionState.loaded = false;
+      if (currentTab === "production") loadProductionAudition(true);
+    }
     if (job.type === "test_one_line" && job.state === "done") refreshSmokePlayer(true);
   }
 }
@@ -1570,6 +1607,7 @@ function switchTab(tab, force = false) {
   const nextEditor = CSV_EDITORS.get(tab);
   if (nextEditor && !nextEditor.columns.length) nextEditor.load();
   if (tab === "audition") loadAudition();
+  if (tab === "production") loadProductionAudition();
   if (tab === "script" && scriptEditor.columns.length) loadProductionPlan();
   if (tab === "logs") loadLogs();
   return true;
@@ -2132,6 +2170,89 @@ $("#btn-refresh-production-plan").addEventListener("click", async () => {
   }
   await loadProductionPlan();
 });
+
+/* ===== 成品試聽分頁 ===== */
+const productionAuditionState = {loaded: false, loading: false, payload: {count: 0, duplicates: 0, groups: []}};
+
+function renderProductionAudition() {
+  const payload = productionAuditionState.payload;
+  const selectedCharacter = $("#production-character-filter").value;
+  const query = $("#production-query-filter").value.trim().toLocaleLowerCase();
+  const duplicatesOnly = $("#production-duplicate-filter").checked;
+  const groups = (payload.groups || []).map(group => ({
+    ...group,
+    lines: (group.lines || []).filter(line => {
+      if (duplicatesOnly && !(line.takes || []).some(take => take.duplicate)) return false;
+      if (!query) return true;
+      return [line.line_id, line.text, line.emotion, ...(line.takes || []).map(take => take.name)]
+        .some(value => String(value || "").toLocaleLowerCase().includes(query));
+    }),
+  })).filter(group => (!selectedCharacter || group.character_id === selectedCharacter) && group.lines.length);
+
+  $("#production-summary").textContent = `${payload.count || 0} take／${payload.duplicates || 0} 個重複 hash`;
+  const host = $("#production-groups");
+  if (!payload.count) {
+    host.innerHTML = '<div class="empty"><b>尚無正式成品</b>請先到「台詞生成」確認預估，再開始生成。</div>';
+    return;
+  }
+  if (!groups.length) {
+    host.innerHTML = '<div class="empty"><b>沒有符合條件的成品</b>請清除角色、關鍵字或重複篩選。</div>';
+    return;
+  }
+  host.innerHTML = groups.map(group => `<section class="production-character">
+    <div class="production-character-head"><h3>${escapeHtml(group.character_id)}</h3><span class="dim">${group.take_count} take</span></div>
+    ${(group.lines || []).map(line => `<article class="production-line">
+      <div class="production-line-head">
+        <span class="production-line-id">${escapeHtml(line.line_id || "未辨識 line_id")}</span>
+        <span class="production-emotion">${escapeHtml(line.emotion || "未填 emotion")}</span>
+        <span class="production-text">${escapeHtml(line.text || "找不到對應台詞；請檢查 script.csv。")}</span>
+      </div>
+      <div class="production-takes">${(line.takes || []).map(take => `<div class="production-take${take.duplicate ? " duplicate" : ""}">
+        <div class="production-take-head">
+          <b>take ${String(take.take_number).padStart(2, "0")}</b>
+          ${take.duplicate ? `<span class="duplicate-badge">重複 × ${take.duplicate_count}</span>` : ""}
+        </div>
+        <canvas class="waveform" data-wave-path="${escapeAttr(take.path)}" aria-label="${escapeAttr(take.name)} 波形"></canvas>
+        <audio controls preload="none" src="/api/audio?path=${encodeURIComponent(take.path)}"></audio>
+        <div class="candidate-meta">
+          <span>${Number(take.duration || 0).toFixed(2)}s</span><span>${Number(take.sample_rate || 0)} Hz</span>
+          <span>${Number(take.channels || 0)} ch</span><span class="hash" title="${escapeAttr(take.sha256)}">sha256 ${escapeHtml(take.hash12 || "尚無 hash")}</span>
+        </div>
+        <div class="production-path">${escapeHtml(take.path)}</div>
+      </div>`).join("")}</div>
+    </article>`).join("")}
+  </section>`).join("");
+  observeAuditionWaveforms();
+}
+
+async function loadProductionAudition(force = false) {
+  if (productionAuditionState.loading || (productionAuditionState.loaded && !force)) return;
+  productionAuditionState.loading = true;
+  $("#production-summary").textContent = "掃描中…";
+  try {
+    const response = await fetch("/api/scan/production?with_hash=true");
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    productionAuditionState.payload = await response.json();
+    productionAuditionState.loaded = true;
+    const select = $("#production-character-filter");
+    const selected = select.value;
+    select.innerHTML = '<option value="">全部角色</option>' + (productionAuditionState.payload.groups || [])
+      .map(group => `<option value="${escapeAttr(group.character_id)}">${escapeHtml(group.character_id)}（${group.take_count}）</option>`).join("");
+    select.value = selected;
+    renderProductionAudition();
+  } catch (error) {
+    productionAuditionState.loaded = false;
+    $("#production-summary").textContent = "掃描失敗";
+    $("#production-groups").innerHTML = `<div class="empty"><b>成品掃描失敗</b>${escapeHtml(error.message)}；請確認 out/production 可讀後重新整理。</div>`;
+  } finally {
+    productionAuditionState.loading = false;
+  }
+}
+
+$("#production-character-filter").addEventListener("change", renderProductionAudition);
+$("#production-query-filter").addEventListener("input", renderProductionAudition);
+$("#production-duplicate-filter").addEventListener("change", renderProductionAudition);
+$("#btn-production-refresh").addEventListener("click", () => loadProductionAudition(true));
 
 /* ===== 試聽選音分頁 ===== */
 const auditionState = {

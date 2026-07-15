@@ -131,6 +131,17 @@ def test_csv_editor_features_are_embedded() -> None:
         'startWebJob("v2")',
         'v1／v2 保留功能',
         '既存檔案受不覆蓋規則保護',
+        'id="production-character-filter"',
+        'id="production-query-filter"',
+        'id="production-duplicate-filter"',
+        'id="btn-production-refresh"',
+        'function loadProductionAudition',
+        'function renderProductionAudition',
+        '"/api/scan/production?with_hash=true"',
+        'class="production-takes"',
+        'take.duplicate_count',
+        'take.hash12',
+        'take.path',
     )
     for marker in expected_markers:
         assert marker in html
@@ -144,6 +155,28 @@ def test_webui_keeps_offline_resource_rule() -> None:
     assert 'googleapis' not in html
     assert 'http://' not in html
     assert 'https://' not in html
+
+
+def test_visual_contract_and_finished_empty_states() -> None:
+    '''T5.1 必須保留 design tokens、完整鍵盤焦點與可行動的繁中狀態文案。'''
+    html = INDEX_HTML.read_text(encoding='utf-8')
+
+    for token in (
+        '--bg: #14181D', '--panel: #1C2229', '--line: #2A323B',
+        '--ink: #E8ECF0', '--ink-dim: #97A3AD', '--accent: #F0A63C',
+        '--ok: #46B37E', '--warn: #D9A036', '--err: #E5484D',
+    ):
+        assert token in html
+    for focus_target in (
+        'input:focus-visible', 'textarea:focus-visible', 'select:focus-visible',
+        'summary:focus-visible', 'audio:focus-visible',
+    ):
+        assert focus_target in html
+    assert '@media (prefers-reduced-motion: reduce)' in html
+    assert '此分頁將於 Phase' not in html
+    assert '尚無正式成品' in html
+    assert '沒有符合條件的成品' in html
+    assert '成品掃描失敗' in html
 
 
 def test_embedded_javascript_has_valid_syntax() -> None:

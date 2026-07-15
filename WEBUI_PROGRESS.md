@@ -45,6 +45,7 @@
 | T4.2 | ✅ 完成 | Codex / 使用者 | 2026-07-15 | settings.py 首次建檔與原子保存、server 覆寫/重新偵測、out/data/logs 白名單開啟、review 任務、根路徑/Comfy input/關鍵常數唯讀展示；穿越與非資料夾回 400，完整回歸 58 passed；瀏覽器人工驗收通過 |
 | T4.3 | ✅ 完成 | Codex / 使用者 | 2026-07-15 | 冒煙、v1、v2 接上單一任務面板，characters.csv 通用編輯器與冒煙行內播放器完成；實際既存 test_one_line.wav Range 206 可播，啟動回 409 防覆蓋；六類命令契約與完整回歸 59 passed；瀏覽器人工驗收通過 |
 | Phase 4 | ✅ 完成 | Codex / 使用者 | 2026-07-15 | T4.1～T4.3 自動驗收與六項瀏覽器人工驗收全部通過；人工操作新增的兩筆 webui 子行程錯誤紀錄原樣納入版本基線 |
+| T5.1 | ✅ 自動驗收完成 | Codex | 2026-07-15 | 九項 design tokens、系統字體/等寬資料、全控制項焦點框、reduced-motion、繁中空/錯誤狀態總校；補齊成品試聽角色/關鍵字/dup 篩選、逐 take 波形/播放/中繼資料，完整回歸 60 passed；視覺待 Phase 5 人工驗收 |
 
 ## 已知偏差
 | 編號 | 位置 | 描述 | 分級 | 處置 |
@@ -52,6 +53,7 @@
 | V0-A01 | `src/webui/__init__.py` | 新增 Python 檔只有中文註解，缺中文 docstring | A | 已補模組 docstring；V0.2 靜態重測通過 |
 | V0-A02 | `src/run_pipeline.py` | 輸出與 manifest 統計使用規格外的 `info` 狀態，前端亦無對應樣式 | A | 已改為 `pass`；V0.3 API 與 V0.4 CLI 重測通過 |
 | P2-A01 | `webui/index.html` 試聽選音 | 候選波形原先只有顯示與播放鍵，沒有可拖曳的 seek 操作面，T2.3 人工驗收不過 | A | 已加入波形 pointer 拖曳、`currentTime` 定位、播放游標與時間顯示；前端/Range 7 passed、全套 41 passed，2026-07-15 人工重測通過 |
+| P5-A01 | `webui/index.html` 成品試聽 | §3.6 成品試聽仍為 Phase 2 佔位頁，無法執行 §8 E2E 第 6 項逐 take 比對 | A | T5.1 補齊 `/api/scan/production` UI、角色/關鍵字/dup 篩選、波形、行內播放、路徑/時長/取樣率/聲道/hash/重複標記；相關測試 13 passed、完整回歸 60 passed |
 
 ## V0 自動驗證摘要
 
