@@ -6,6 +6,7 @@
 | H1 | ✅ | Codex | 2026-07-15 | git 基線已建立：`95de081` |
 | H2 | ✅ | Codex | 2026-07-15 | AGENTS.md 已增補 Web 控制台規則 |
 | H3 | ✅ | Codex | 2026-07-15 | 建立本進度檔 |
+| H4 | ✅ 完成 | Codex | 2026-07-15 | 修正 `run_webui.bat` 的 UTF-8／LF 造成 `cmd.exe` 指令解析錯位；啟動器改為 ASCII 並正規化 CRLF |
 | T0.1 | ✅ 完成 | Claude Code / Codex | 2026-07-15 | 自動與人工驗證均通過 |
 | T0.2 | ✅ 完成 | Claude Code / Codex | 2026-07-15 | API 與 CLI 回歸通過；API 狀態偏差已修 |
 | T0.3 | ✅ 完成 | Claude Code / Codex | 2026-07-15 | 靜態、API 與人工驗證均通過 |
