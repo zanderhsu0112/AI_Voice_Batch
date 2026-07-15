@@ -31,7 +31,7 @@
 | T2.4 | ✅ 自動驗收完成 | Codex | 2026-07-15 | 角色/sample 分組、候選中繼資料、WebAudio 懶載入波形、全鍵盤選音、A/B 比對與 selection 即時寫回；相關回歸 20 passed，瀏覽器互動待 Phase 2 人工驗收 |
 
 | T2.5 | ✅ 自動驗收完成 | Codex | 2026-07-15 | ensure/apply 可匯入函式、兩個 selection API、套用確認與逐角色結果；現有人工值 preserved=1/changed=false，缺檔整批不寫，CLI 結果一致；全套 41 passed |
-| Phase 2 | ⏳ 待人工驗收 | Codex / 使用者 | 2026-07-15 | T2.1～T2.5 自動驗收完成；等待瀏覽器播放、波形、鍵盤與 CSV 寫回人工確認 |
+| Phase 2 | ✅ 完成 | Codex / 使用者 | 2026-07-15 | T2.1～T2.5 自動驗收 41 passed；瀏覽器播放、波形拖曳、鍵盤、A/B、即時寫回與套用選音均人工通過，獅鷲獸定案 candidate06 |
 
 ## 已知偏差
 | 編號 | 位置 | 描述 | 分級 | 處置 |
