@@ -326,6 +326,32 @@
     padding: 8px 10px; border-left: 3px solid var(--warn);
     background: rgba(217,160,54,.07); color: var(--ink-dim); font-size: 12px;
   }
+  .generator-bar {
+    display: flex; align-items: end; gap: 8px; flex-wrap: wrap;
+    padding: 10px; margin-bottom: 12px; border: 1px solid var(--line);
+    border-radius: var(--radius); background: var(--bg);
+  }
+  .generator-bar label { color: var(--ink-dim); font-size: 11px; }
+  .generator-bar input {
+    display: block; width: 110px; margin-top: 3px; padding: 5px 7px;
+    color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+    border-radius: 4px; font-family: var(--font-mono);
+  }
+  .chips { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+  .chip { padding: 3px 8px; border-radius: 999px; font-size: 11px; }
+  .csv-table input.warning { border-color: var(--warn); background: rgba(217,160,54,.08); }
+  .profile-badge {
+    display: inline-block; padding: 2px 7px; border-radius: 999px;
+    border: 1px solid var(--line); font-size: 11px; white-space: nowrap;
+  }
+  .profile-badge.ok { color: var(--ok); border-color: rgba(70,179,126,.5); }
+  .profile-badge.warn { color: var(--warn); border-color: rgba(217,160,54,.5); }
+  .plan-placeholder {
+    display: grid; grid-template-columns: repeat(3, minmax(120px, 1fr)); gap: 8px;
+  }
+  .plan-stat { padding: 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
+  .plan-stat b { display: block; color: var(--ink); font: 18px var(--font-mono); }
+  .plan-stat span { color: var(--ink-dim); font-size: 11px; }
 </style>
 </head>
 <body>
@@ -401,7 +427,31 @@
     <section class="page" id="page-script">
       <h2>台詞生成</h2>
       <p class="sub">編輯 <span class="mono">data/script.csv</span> 並啟動正式台詞生成</p>
-      <div class="empty"><b>此分頁將於 Phase 1 實作</b>目前請先用 Excel 編輯 CSV，並以 run_pipeline.bat production 生成。</div>
+      <div class="page-action-bar">
+        <span class="dim">角色可自由輸入；沒有 voice profile 時會以黃色標記。</span>
+        <span class="spacer"></span>
+        <button type="button" class="primary" id="btn-production-generate">開始生成</button>
+      </div>
+      <div class="panel">
+        <h3>line_id 產生器</h3>
+        <div class="generator-bar">
+          <label>前綴<input id="line-prefix" value="S01_" aria-label="line_id 前綴"></label>
+          <label>起始號<input id="line-start" type="number" min="0" value="1" aria-label="line_id 起始號"></label>
+          <button type="button" id="btn-fill-line-ids">補齊空白 line_id</button>
+          <span class="dim">只填空白欄位，不改既有編號。</span>
+        </div>
+        <div class="chips" id="emotion-chips"><span class="dim">載入常用情緒中…</span></div>
+      </div>
+      <div class="panel"><div id="script-editor"></div></div>
+      <div class="panel">
+        <h3>生成前預估</h3>
+        <div class="plan-placeholder">
+          <div class="plan-stat"><b>—</b><span>總 take（Phase 3 接上）</span></div>
+          <div class="plan-stat"><b>—</b><span>已存在將略過</span></div>
+          <div class="plan-stat"><b>—</b><span>缺少 profile 角色</span></div>
+        </div>
+      </div>
+      <datalist id="profile-character-options"></datalist>
     </section>
     <section class="page" id="page-production">
       <h2>成品試聽</h2>
@@ -524,6 +574,7 @@ class CsvEditor {
     this.computedColumns = options.computedColumns || [];
     this.rowClass = options.rowClass || null;
     this.reorder = !!options.reorder;
+    this.afterLoad = options.afterLoad || null;
     this.columns = [];
     this.rows = [];
     this.dirty = false;
@@ -543,8 +594,10 @@ class CsvEditor {
       if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
       this.columns = payload.columns;
       this.rows = payload.rows;
+      this.options = payload.options || {};
       this.setDirty(false);
       this.render();
+      if (this.afterLoad) await this.afterLoad(this);
     } catch (error) {
       this.host.innerHTML = `<div class="empty"><b>載入失敗</b>${escapeHtml(error.message)}。請確認 CSV 格式與後端狀態。</div>`;
       toast(`載入 ${this.name}.csv 失敗：${error.message}`, "err", 6000);
@@ -775,6 +828,10 @@ Object.assign(CsvEditor.prototype, {
     });
 
     this.host.addEventListener("paste", event => this.handlePaste(event));
+    this.host.addEventListener("focusin", event => {
+      const input = event.target.closest("[data-column]");
+      if (input) this.activeCell = {row: Number(input.dataset.row), column: input.dataset.column};
+    });
     this.host.addEventListener("dragstart", event => {
       if (!this.reorder || !event.target.classList.contains("row-number")) {
         event.preventDefault();
@@ -1082,6 +1139,161 @@ $("#btn-voice-design-generate").addEventListener("click", async () => {
     return;
   }
   toast("音色設計已儲存；任務執行與即時進度將於 Phase 3 接上。", "warn", 5500);
+});
+
+/* ===== 台詞生成分頁 ===== */
+const profileCharacters = new Set();
+
+async function loadProfileCharacters() {
+  const response = await fetch("/api/csv/voice_profiles");
+  if (!response.ok) return;
+  const payload = await response.json();
+  profileCharacters.clear();
+  payload.rows.forEach(row => {
+    const character = String(row.character_id || "").trim();
+    if (character) profileCharacters.add(character);
+  });
+  $("#profile-character-options").innerHTML = Array.from(profileCharacters)
+    .map(character => `<option value="${escapeAttr(character)}"></option>`).join("");
+}
+
+function validateScriptRows(rows) {
+  const issues = [];
+  const lineIds = new Map();
+  rows.forEach((row, index) => {
+    for (const column of ["line_id", "character_id", "text"]) {
+      if (!String(row[column] || "").trim()) {
+        issues.push({row: index + 1, column, message: `${column} 不可為空`});
+      }
+    }
+    const lineId = String(row.line_id || "").trim();
+    if (lineId && lineIds.has(lineId)) {
+      issues.push({row: index + 1, column: "line_id", message: `line_id 與第 ${lineIds.get(lineId)} 列重複`});
+    } else if (lineId) {
+      lineIds.set(lineId, index + 1);
+    }
+    if (!/^[1-9]\d*$/.test(String(row.take_count || "").trim())) {
+      issues.push({row: index + 1, column: "take_count", message: "take_count 必須是正整數"});
+    }
+  });
+  return issues;
+}
+
+function decorateScriptInput(input, rowIndex, column, editor) {
+  if (column === "character_id") {
+    input.setAttribute("list", "profile-character-options");
+    const character = String(editor.rows[rowIndex].character_id || "").trim();
+    const missing = !!character && !profileCharacters.has(character);
+    input.classList.toggle("warning", missing);
+    input.title = missing ? "此角色沒有 voice profile；仍可儲存，但生成前必須補齊。" : "";
+  } else if (column === "take_count") {
+    input.type = "number";
+    input.min = "1";
+    input.step = "1";
+  }
+}
+
+function renderScriptProfileBadge(row) {
+  const character = String(row.character_id || "").trim();
+  if (!character) return '<span class="profile-badge warn">未填角色</span>';
+  return profileCharacters.has(character)
+    ? '<span class="profile-badge ok">有 profile</span>'
+    : '<span class="profile-badge warn">無 profile</span>';
+}
+
+function renderEmotionChips(editor) {
+  const current = editor.rows.map(row => String(row.emotion || "").trim()).filter(Boolean);
+  const emotions = Array.from(new Set([...(editor.options?.emotion || []), ...current]));
+  const host = $("#emotion-chips");
+  host.innerHTML = '<span class="dim">常用情緒：</span>' + (
+    emotions.length
+      ? emotions.map(emotion => `<button type="button" class="chip mono" data-emotion="${escapeAttr(emotion)}">${escapeHtml(emotion)}</button>`).join("")
+      : '<span class="dim">目前沒有已使用的情緒，可直接在表格輸入。</span>'
+  );
+}
+
+function updateScriptDerived(editor) {
+  editor.refreshDerived();
+  renderEmotionChips(editor);
+}
+
+const scriptEditor = new CsvEditor({
+  name: "script",
+  tab: "script",
+  host: "#script-editor",
+  labels: {
+    line_id: "line_id",
+    character_id: "character_id",
+    text: "台詞",
+    emotion: "情緒",
+    take_count: "take 數",
+  },
+  multiline: ["text"],
+  mono: ["line_id", "character_id", "emotion", "take_count"],
+  validate: validateScriptRows,
+  decorateInput: decorateScriptInput,
+  onChange: (rows, rowIndex, column, editor) => renderEmotionChips(editor),
+  afterLoad: async editor => {
+    await loadProfileCharacters();
+    updateScriptDerived(editor);
+  },
+  computedColumns: [
+    {key: "profile", label: "profile 狀態", render: renderScriptProfileBadge},
+  ],
+});
+
+$("#emotion-chips").addEventListener("click", event => {
+  const button = event.target.closest("[data-emotion]");
+  if (!button || !scriptEditor.rows.length) return;
+  const active = scriptEditor.activeCell;
+  const rowIndex = active && active.column === "emotion" ? active.row : 0;
+  scriptEditor.rows[rowIndex].emotion = button.dataset.emotion;
+  const input = scriptEditor.host.querySelector(`[data-row="${rowIndex}"][data-column="emotion"]`);
+  if (input) {
+    input.value = button.dataset.emotion;
+    input.focus();
+  }
+  scriptEditor.setDirty(true);
+  scriptEditor.validateRows();
+});
+
+$("#btn-fill-line-ids").addEventListener("click", async () => {
+  if (!scriptEditor.columns.length) await scriptEditor.load();
+  const prefix = $("#line-prefix").value;
+  const start = Number.parseInt($("#line-start").value, 10);
+  if (!Number.isInteger(start) || start < 0) {
+    toast("起始號必須是 0 以上的整數。", "err");
+    $("#line-start").focus();
+    return;
+  }
+  let next = start;
+  let filled = 0;
+  scriptEditor.rows.forEach(row => {
+    if (!String(row.line_id || "").trim()) {
+      row.line_id = `${prefix}${String(next).padStart(3, "0")}`;
+      next += 1;
+      filled += 1;
+    }
+  });
+  if (!filled) {
+    toast("目前沒有空白 line_id。", "warn");
+    return;
+  }
+  scriptEditor.renderRows();
+  scriptEditor.setDirty(true);
+  scriptEditor.validateRows();
+  toast(`已補齊 ${filled} 個 line_id，請確認後儲存。`, "ok");
+});
+
+$("#btn-production-generate").addEventListener("click", async () => {
+  if (!scriptEditor.columns.length) await scriptEditor.load();
+  if (scriptEditor.dirty && !(await scriptEditor.save())) return;
+  const issues = scriptEditor.validateRows();
+  if (issues.length) {
+    scriptEditor.focusIssue(issues[0]);
+    return;
+  }
+  toast("台詞表已儲存；生成前預估與任務執行將於 Phase 3 接上。", "warn", 5500);
 });
 
 $("#btn-refresh").addEventListener("click", () => refreshCheck(true));

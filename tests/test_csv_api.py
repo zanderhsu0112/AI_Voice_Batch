@@ -124,3 +124,23 @@ def test_existing_voice_design_round_trip_changes_only_target(tmp_path: Path) ->
     assert actual[0] == original[0]
     assert actual[2] == original[2]
     assert len(list(store.backup_dir.glob('voice_design.*.csv'))) == 1
+
+
+def test_script_get_includes_manifest_emotion_options(tmp_path: Path) -> None:
+    '''script GET 需依歷史 manifest 順序回傳不重複情緒。'''
+    store = CsvStore(tmp_path)
+    store.write(
+        'script',
+        [{'line_id': 'S01', 'character_id': 'A', 'text': '台詞', 'emotion': 'calm', 'take_count': '1'}],
+    )
+    log_dir = tmp_path / 'logs'
+    log_dir.mkdir()
+    (log_dir / 'production_manifest.csv').write_text(
+        '\ufeffcreated_at,emotion\n1,serious\n2,nervous\n3,serious\n',
+        encoding='utf-8',
+    )
+
+    response = TestClient(create_app(store)).get('/api/csv/script')
+
+    assert response.status_code == 200
+    assert response.json()['options']['emotion'] == ['serious', 'nervous']

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +15,24 @@ from webui.csv_store import CsvStore, CsvValidationError, csv_store
 # 專案根目錄與前端單檔頁面位置。
 ROOT_DIR = Path(__file__).resolve().parents[2]
 INDEX_HTML = ROOT_DIR / "webui" / "index.html"
+
+
+def script_emotion_options(root_dir: Path) -> list[str]:
+    """從 production manifest 依出現順序整理常用情緒。"""
+    manifest = root_dir / 'logs' / 'production_manifest.csv'
+    if not manifest.exists():
+        return []
+    try:
+        with manifest.open('r', encoding='utf-8-sig', newline='') as file:
+            rows = csv.DictReader(file)
+            emotions: list[str] = []
+            for row in rows:
+                emotion = str(row.get('emotion', '') or '').strip()
+                if emotion and emotion not in emotions:
+                    emotions.append(emotion)
+            return emotions
+    except (OSError, csv.Error):
+        return []
 
 
 def character_flow_status() -> list[dict[str, Any]]:
@@ -121,7 +140,10 @@ def create_app(store: CsvStore | None = None) -> FastAPI:
                 status_code=422,
                 content={'errors': [issue.as_dict() for issue in error.issues]},
             )
-        return JSONResponse({'name': name, 'columns': list(schema.columns), 'rows': rows})
+        payload: dict[str, Any] = {'name': name, 'columns': list(schema.columns), 'rows': rows}
+        if name == 'script':
+            payload['options'] = {'emotion': script_emotion_options(target_store.root_dir)}
+        return JSONResponse(payload)
 
     @app.put('/api/csv/{name}')
     def api_put_csv(name: str, payload: dict[str, Any]) -> JSONResponse:
