@@ -1648,6 +1648,7 @@ class CsvEditor {
     this.displayName = options.displayName || `${options.name}.csv`;
     this.newRow = options.newRow || null;
     this.beforeSave = options.beforeSave || null;
+    this.afterSave = options.afterSave || null;
     // 一頁最多一顆主色按鈕（§2.6）：只有以「儲存」為主要動作的頁面才把儲存鈕設為主色。
     this.savePrimary = !!options.savePrimary;
     // 引導層／專家層欄位分層（U2.4）：visibleColumns 回傳目前要顯示的欄位子集。
@@ -1720,6 +1721,7 @@ class CsvEditor {
       this.setDirty(false);
       this.showErrors([]);
       toast(`已儲存${this.displayName}（${payload.saved} 列）`, "ok");
+      if (this.afterSave) await this.afterSave(this);
       return true;
     } catch (error) {
       toast(`儲存${this.displayName}失敗：${error.message}`, "err", 6000);
@@ -2793,7 +2795,30 @@ function updateScriptDerived(editor) {
 }
 
 /* ===== 就地錯誤與逐列狀態（U1.4）===== */
-const productionPlanState = {lines: new Map(), errorIds: new Set()};
+const productionPlanState = {lines: new Map(), errorIds: new Set(), usedLineIds: new Set()};
+
+async function loadUsedLineIds() {
+  // 從 production 紀錄收集歷史上生成過的 line_id：自動編號會避開這些號碼，
+  // 否則「刪光重寫」會編回舊號、與既有成品撞名而被 skip-exists 略過。
+  try {
+    const collected = new Set();
+    let offset = 0;
+    for (let page = 0; page < 10; page += 1) {
+      const response = await fetch(`/api/logs/production_manifest?limit=500&offset=${offset}`);
+      if (!response.ok) return;
+      const payload = await response.json();
+      (payload.rows || []).forEach(row => {
+        const lineId = String(row.line_id || "").trim();
+        if (lineId) collected.add(lineId);
+      });
+      offset += 500;
+      if (offset >= Number(payload.total || 0)) break;
+    }
+    productionPlanState.usedLineIds = collected;
+  } catch (error) {
+    // 歷史編號屬輔助防撞資訊，查詢失敗時安靜略過。
+  }
+}
 
 async function loadRecentErrorIds() {
   // 取最近錯誤的編號集合（errors.csv 的 line_id 欄同時承載 voice_design 的 voice_id）。
@@ -2934,7 +2959,11 @@ async function loadProductionPlan() {
   productionPlanLoading = true;
   $("#production-plan-detail").textContent = "載入預估中…";
   try {
-    const [response] = await Promise.all([fetch("/api/production/plan"), loadRecentErrorIds()]);
+    const [response] = await Promise.all([
+      fetch("/api/production/plan"),
+      loadRecentErrorIds(),
+      loadUsedLineIds(),
+    ]);
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.message || payload.errors?.[0]?.message || `HTTP ${response.status}`);
     $("#plan-total").textContent = payload.total;
@@ -2963,15 +2992,18 @@ async function loadProductionPlan() {
 }
 
 function autoFillLineIds(editor) {
-  // line_id 全自動（U1.3）：儲存與生成前補齊空白編號，接續同前綴的最大既有號碼。
+  // line_id 全自動（U1.3）：儲存與生成前補齊空白編號，接續同前綴的最大既有號碼；
+  // 同時避開歷史上生成過的編號（表裡刪掉的舊句），免得與既有成品撞名。
   const prefix = $("#line-prefix").value;
   const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const pattern = new RegExp(`^${escaped}(\\d+)$`);
   let max = 0;
-  editor.rows.forEach(row => {
-    const match = String(row.line_id || "").trim().match(pattern);
+  const bump = value => {
+    const match = String(value || "").trim().match(pattern);
     if (match) max = Math.max(max, Number(match[1]));
-  });
+  };
+  editor.rows.forEach(row => bump(row.line_id));
+  productionPlanState.usedLineIds.forEach(bump);
   const start = Number.parseInt($("#line-start").value, 10);
   let next = Math.max(max + 1, Number.isInteger(start) && start > 0 ? start : 1);
   let filled = 0;
@@ -3002,6 +3034,8 @@ const scriptEditor = new CsvEditor({
     };
   },
   beforeSave: editor => autoFillLineIds(editor),
+  // 儲存後自動重新預估，狀態欄與常駐預估立即反映最新內容。
+  afterSave: () => loadProductionPlan(),
   labels: {
     line_id: "line_id",
     character_id: "character_id",
@@ -3017,7 +3051,23 @@ const scriptEditor = new CsvEditor({
     : ["text", "character_id", "emotion"],
   validate: validateScriptRows,
   decorateInput: decorateScriptInput,
-  onChange: (rows, rowIndex, column, editor) => renderEmotionChips(editor),
+  onChange: (rows, rowIndex, column, editor) => {
+    renderEmotionChips(editor);
+    // 台詞文字不在輸出檔名裡：已生成過成品的句子改字後，同名檔會被 skip-exists 略過。
+    // 因此清空編號，儲存時自動換新號重新生成；舊成品保留不動。
+    if (column === "text") {
+      const row = rows[rowIndex];
+      const lineId = String(row.line_id || "").trim();
+      const plan = lineId ? productionPlanState.lines.get(lineId) : null;
+      if (plan && plan.exists > 0) {
+        row.line_id = "";
+        editor.refreshDerived();
+        const input = editor.host.querySelector(`[data-row="${rowIndex}"][data-column="line_id"]`);
+        if (input) input.value = "";
+        toast(`「${lineId}」已生成過成品：修改台詞後會換新編號重新生成，舊成品保留。`, "warn", 6500);
+      }
+    }
+  },
   afterLoad: async editor => {
     await loadProfileCharacters();
     updateScriptDerived(editor);
