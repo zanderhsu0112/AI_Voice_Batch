@@ -1,7 +1,7 @@
 # AI_Voice_Batch 專案總覽
 
 > 本文件是整個 `D:\AI_Voice_Batch` 資料夾的完整說明，目的是讓任何 AI（例如網頁版 Claude）在**看不到實際檔案**的情況下，也能完全掌握專案架構、資料格式與程式邏輯，並能直接產出可用的修改建議或完整程式碼。
-> 最後更新：2026-07-15
+> 最後更新：2026-07-16
 
 ---
 
@@ -348,18 +348,20 @@ run_webui.bat --port 8766
 run_webui.bat --no-browser
 ```
 
-### 11.2 八個分頁
+### 11.2 三個工作區＋工具抽屜（v1.1 UX 改版）
 
-1. **儀表板**：ComfyUI／queue、workflow、CSV schema、reference wav、輸出與 manifest 健康檢查；流程訊號條顯示每個角色進度。
-2. **音色設計**：編輯 `voice_design.csv`、留空沿用、sample／檔名預覽、生成候選。
-3. **試聽選音**：候選波形、拖曳進度、鍵盤選音、A/B 比較、即時寫回 selection、套用 profile。
-4. **角色檔案**：編輯 `voice_profiles.csv`，檢查並播放 reference wav。
-5. **台詞生成**：編輯 `script.csv`、Excel 多列貼上、line_id 產生器、生成前 take／skip／缺 profile 預估。
-6. **成品試聽**：依角色與 line 分組，篩選關鍵字／重複 hash，逐 take 顯示波形、播放器與音訊中繼資料。
-7. **紀錄**：四份 manifest／errors 的伺服器端分頁、排序與篩選；errors 可展開並複製 traceback。
-8. **設定與工具**：ComfyUI server 覆寫、開啟白名單資料夾、重建靜態頁、冒煙播放器，以及 v1／v2 保留功能。
+v1.1 依 `WEBUI_UX_TASKS.md` 完成 UX 簡化：角色為中心、一頁一主動作、引導層＋專家層、膠水自動化、就地呈現。一級導覽為頂部三分頁＋右上齒輪抽屜：
 
-全站按 `?` 開啟快捷鍵總表；`Alt+1～8` 切換分頁，`Ctrl+S` 儲存目前 CSV，`Esc` 關閉浮層或任務抽屜。試聽選音另支援 Space、方向鍵、Enter、A／B。
+1. **總覽**：阻斷橫幅（僅在 ComfyUI 離線、profile 缺檔等 A 級問題時出現，附修復動作與「查看完整檢查」）；流程訊號條（每段可點、選音段直達該角色）；**角色卡片牆**（階段徽章 `未設計→已有候選→已定音→成品 N take`、每卡下一步按鈕、定音後 ref 快速播放、任務中就地進度環、需人工行動排前）；「＋ 新增角色」開精靈；全空狀態只有一顆大按鈕。
+2. **音色工作區**：左欄角色清單（徽章＋候選數）；右側三段式——①設計區（角色為單位的音色描述＋試音句清單，落盤仍為 `voice_design.csv` 留空沿用格式，主按鈕「生成候選」）、②候選區（波形、全鍵盤、A/B、重複標記；**「設為正式音色」＝一步定音**：單一確認框（ref_text 預填可改、profile_id/language 收進「進階」）自動完成 selection 寫入＋單角色 apply）、③定音狀態列（正式音色播放＋「重新選音」確認）。**專家模式**開關（記憶）切出 v1.0 完整表格層：voice_design 全欄表（沿用視覺化、檔名預覽、重排警告、貼上）、voice_profiles 直編（缺檔徽章、路徑檢查）、voice_selection 檢視＋手動「套用選音」。
+3. **台詞工作區**：引導層欄位只有 台詞｜角色（下拉）｜情緒（chips）｜狀態；新列自動帶入上一列角色與情緒；line_id 於儲存／生成時依前綴自動補齊（專家層可手改）；take 數用表頭全域預設（記憶）。**狀態欄＝行內成品**：`草稿→待生成→✓N takes（點擊行內展開試聽）→⚠（點擊展開最近一筆錯誤）`；主按鈕「生成」旁常駐預估（未定音角色可點直達選音）；「重試失敗」按鈕（skip-exists 補洞）；**畫廊檢視**切換保留 v1.0 成品試聽完整功能。
+4. **工具抽屜**（齒輪／`Alt+0`）：連線（server 覆寫、重新偵測）／完整檢查報告（v1.0 check 卡片）／紀錄（四頁籤、伺服器端分頁、traceback 展開複製、最近錯誤）／維護（開資料夾、重建靜態頁、冒煙測試）／舊版（v1 characters 編輯＋執行、v2 執行）／常數唯讀。
+
+**新增角色精靈**：四步 stepper（命名→描述＋試音句〔模板句一鍵套用〕→生成並內嵌試聽→定音完成 CTA「去寫台詞」），任一步可切換到完整工作區；落盤與工作區路徑完全一致。
+
+全站微交互（§2.6）：一頁最多一顆琥珀主按鈕；刪列＝可復原 Toast；全站單一播放＋聽過標記；驗證於送出時阻擋並定位；完成 Toast 一律附「前往下一步」；候選數／take 數／情緒 chips／專家模式記憶於 `webui_config.json`；引導層文案不出現 selection／profile／apply／manifest 等管線詞。
+
+快捷鍵：`?` 總表、`Alt+1～3` 切工作區、`Alt+0` 開關工具抽屜、`Ctrl+S` 儲存、`Esc` 關閉浮層／抽屜；試聽支援 Space、方向鍵、Enter（開定音確認框）、A／B。
 
 ### 11.3 後端結構
 
@@ -373,6 +375,8 @@ run_webui.bat --no-browser
 
 任務 API 支援 `voice_design`、`production`、`v1`、`v2`、`test_one_line`、`review`；同時間只執行一個任務。兩階段 batch 以 `@@PROGRESS` 協議回報 generated／skipped／failed；取消會中斷 ComfyUI、停止子行程並清除 `__comfy_tmp`。`test_one_line.wav` 已存在時拒絕覆蓋。
 
+v1.1 新增式後端擴充（CSV 格式與 CLI 相容性零改動）：`/api/selection/apply` 接受可選 `character_id`（一步定音只套用單一角色；`run_pipeline.apply_selection` 支援 `character_ids` 子集，CLI 全表行為不變）；`/api/production/plan` 回應含 `lines[]` 逐列彙總（exists／pending／missing_profile，供台詞狀態欄）；`/api/logs/{name}` 支援 `line_id`／`voice_id` 篩選（errors.csv 的 line_id 欄同時承載 voice_design 的 voice_id）；`webui_config.json` 增 `expert_mode` 與 `last_defaults`（候選數、take 數、常用情緒）。
+
 ### 11.4 安全與效能
 
 - wav 一律不覆蓋；既存輸出記 `skipped_exists`。
@@ -382,6 +386,6 @@ run_webui.bat --no-browser
 - 候選與成品掃描結果保留於前端頁面快取，只由「重新掃描／重新整理」強制刷新。
 - UI 使用系統字體、完整鍵盤焦點框與 `prefers-reduced-motion`，斷網仍可完整載入。
 
-### 11.5 驗收狀態（2026-07-15）
+### 11.5 驗收狀態（2026-07-16）
 
-Phase 0～5 已完成。自動測試 62 項通過；§8 E2E 已驗證候選生成、全鍵盤選音、套用 profile、三列 production、重跑全數 skipped 且 wav 的 mtime／SHA256 不變、取消後無 tmp 且可立即重啟、紀錄 traceback、冒煙生成與 Range 播放、斷網載入，以及 `run_pipeline.bat check`／`voice-design` CLI 回歸。Phase 6 成品定案屬選配，目前未實作。
+v1.0 Phase 0～5 已完成並通過 §8 E2E（62 項自動測試）。v1.1 UX 改版（`WEBUI_UX_TASKS.md` U1.1～U2.5）已完成：自動測試 66 項通過（新增 apply 子集、logs 篩選、plan lines[]、settings v1.1 欄位）、CLI `check`／`apply-selection` 回歸不變；`WEBUI_UX_TASKS.md` §5 的 E2E v1.1 腳本中涉及實際生成與瀏覽器操作的項目待人工執行。Phase 6 成品定案屬選配，目前未實作。
