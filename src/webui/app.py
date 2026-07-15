@@ -1,21 +1,58 @@
 from __future__ import annotations
 
 import csv
+import mimetypes
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
-from fastapi import FastAPI, Query
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi import FastAPI, Query, Request
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 
 import run_pipeline
 
 from webui.csv_store import CsvStore, CsvValidationError, csv_store
 from webui.scan import AudioScanner, audio_scanner
+from webui.security import PathSecurity, UnsafePathError, path_security
 
 
 # 專案根目錄與前端單檔頁面位置。
 ROOT_DIR = Path(__file__).resolve().parents[2]
 INDEX_HTML = ROOT_DIR / "webui" / "index.html"
+
+
+def parse_byte_range(value: str, size: int) -> tuple[int, int]:
+    """解析單一 HTTP bytes Range，回傳含頭尾的位元組位置。"""
+    if not value.startswith('bytes=') or ',' in value:
+        raise ValueError('只支援單一 bytes Range')
+    start_text, separator, end_text = value[6:].partition('-')
+    if not separator or (not start_text and not end_text):
+        raise ValueError('Range 格式錯誤')
+    try:
+        if not start_text:
+            suffix = int(end_text)
+            if suffix <= 0:
+                raise ValueError
+            return max(0, size - suffix), size - 1
+        start = int(start_text)
+        end = int(end_text) if end_text else size - 1
+    except ValueError as error:
+        raise ValueError('Range 數值錯誤') from error
+    if start < 0 or start >= size or end < start:
+        raise ValueError('Range 超出檔案範圍')
+    return start, min(end, size - 1)
+
+
+def iter_file_range(path: Path, start: int, end: int) -> Iterator[bytes]:
+    """分段串流指定檔案的閉區間位元組。"""
+    remaining = end - start + 1
+    with path.open('rb') as file:
+        file.seek(start)
+        while remaining > 0:
+            block = file.read(min(64 * 1024, remaining))
+            if not block:
+                break
+            remaining -= len(block)
+            yield block
 
 
 def script_emotion_options(root_dir: Path) -> list[str]:
@@ -128,6 +165,7 @@ def recent_errors(limit: int = 5) -> list[dict[str, str]]:
 def create_app(
     store: CsvStore | None = None,
     scanner: AudioScanner | None = None,
+    path_guard: PathSecurity | None = None,
 ) -> FastAPI:
     """組裝 FastAPI 應用：靜態頁與 API 路由。"""
     app = FastAPI(title="AI_Voice_Batch Web 控制台", docs_url=None, redoc_url=None)
@@ -211,5 +249,43 @@ def create_app(
         '''掃描正式成品；with_hash 會補算尚未快取的 sha256。'''
         target_scanner = scanner or audio_scanner
         return JSONResponse(target_scanner.scan_production(with_hash=with_hash))
+
+    @app.get('/api/audio')
+    def api_audio(request: Request, path: str = Query(...)) -> Response:
+        '''從白名單串流音檔，並支援瀏覽器拖曳播放需要的 Range。'''
+        guard = path_guard or path_security
+        try:
+            audio_path = guard.resolve_audio(path)
+        except UnsafePathError as error:
+            return JSONResponse(status_code=400, content={'message': str(error)})
+
+        size = audio_path.stat().st_size
+        range_header = request.headers.get('range', '')
+        start, end, status_code = 0, max(0, size - 1), 200
+        if range_header:
+            try:
+                start, end = parse_byte_range(range_header, size)
+            except ValueError as error:
+                return JSONResponse(
+                    status_code=416,
+                    content={'message': str(error)},
+                    headers={'Content-Range': f'bytes */{size}', 'Accept-Ranges': 'bytes'},
+                )
+            status_code = 206
+
+        content_length = max(0, end - start + 1)
+        headers = {
+            'Accept-Ranges': 'bytes',
+            'Content-Length': str(content_length),
+        }
+        if status_code == 206:
+            headers['Content-Range'] = f'bytes {start}-{end}/{size}'
+        media_type = mimetypes.guess_type(audio_path.name)[0] or 'application/octet-stream'
+        return StreamingResponse(
+            iter_file_range(audio_path, start, end),
+            status_code=status_code,
+            media_type=media_type,
+            headers=headers,
+        )
 
     return app

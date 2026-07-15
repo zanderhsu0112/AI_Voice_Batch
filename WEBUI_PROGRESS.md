@@ -26,6 +26,8 @@
 | T2.1 | ✅ 完成 | Codex | 2026-07-15 | 抽出 pipeline_common；固定 seed、batch alias、現行候選與全部 production manifest 檔名回歸 5 passed |
 | T2.2 | ✅ 完成 | Codex | 2026-07-15 | scan.py、候選/成品 API、soundfile metadata、hash 快取與 dup；實掃 30 候選/9 成品，第二次 0.0245s < 第一次 0.1131s |
 
+| T2.3 | ✅ 完成 | Codex | 2026-07-15 | security.py 白名單與 `/api/audio` Range 串流；穿越/非音訊回 400、無效 Range 回 416，隔離測試 9 passed，實檔 Range 206/100 bytes |
+
 ## 已知偏差
 | 編號 | 位置 | 描述 | 分級 | 處置 |
 |---|---|---|---|---|
