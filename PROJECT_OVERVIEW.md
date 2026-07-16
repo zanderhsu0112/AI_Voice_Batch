@@ -54,10 +54,12 @@ D:\AI_Voice_Batch\
 ├── run_webui.bat                  # Web 控制台入口（見 §11）
 │
 ├── config\
-│   └── app_config.example.json    # 機器層設定範本（複製為 app_config.json 後改本機值，見 §12；app_config.json 已 gitignore）
+│   ├── app_config.example.json    # 機器層設定範本（複製為 app_config.json 後改本機值，見 §12；app_config.json 已 gitignore）
+│   └── engines.json               # TTS 引擎註冊表（版控；active_engine 切換與 comfy_workflow 宣告式設定，見 §13）
 │
 ├── src\
 │   ├── app_config.py              # 機器層設定 loader：CLI > AVB_ 環境變數 > config/app_config.json > 內建預設（見 §12）
+│   ├── engines\                   # TTS 引擎抽象層（base／qwen3_comfy／comfy_workflow／registry／stub，見 §13）
 │   ├── run_pipeline.py            # v3 總控（見 §5.1）
 │   ├── batch_voice_design.py      # v3 第一階段：候選音色生成（見 §5.2）
 │   ├── batch_generate_from_profile.py  # v3 第二階段：正式台詞生成（見 §5.3）
@@ -158,6 +160,7 @@ voice_id,character_id,voice_design_prompt,audition_text,audition_count
 | `ref_audio_path` | reference wav 路徑（相對於專案根目錄或絕對路徑） |
 | `ref_text` | reference wav 裡說的文字 |
 | `language` | 如 `Chinese` |
+| `engine` | 【v1.2 E4，additive】定音當下的 active 引擎；舊檔缺欄＝視為 `qwen3_comfy`，不需遷移 |
 
 ### 4.4 `data/script.csv`（階段② 輸入）
 
@@ -184,8 +187,8 @@ S01_003,BOSS,終於來到這裡了嗎。,dark,3
 
 ### 4.6 logs 欄位
 
-- `voice_design_manifest.csv`：`created_at, voice_id, character_id, candidate, voice_design_prompt, audition_text, output_path, source_output, status`
-- `production_manifest.csv`：`created_at, line_id, character_id, profile_id, emotion, take, text, ref_audio_path, ref_text, language, output_path, source_output, status`
+- `voice_design_manifest.csv`：`created_at, voice_id, character_id, candidate, voice_design_prompt, audition_text, output_path, source_output, status, engine`（engine 為 v1.2 E4 新增；**既有舊檔沿用原表頭追加**、不遷移，缺欄視為 `qwen3_comfy`）
+- `production_manifest.csv`：`created_at, line_id, character_id, profile_id, emotion, take, text, ref_audio_path, ref_text, language, output_path, source_output, status, engine`（同上）
 - `manifest.csv`（v1/v2 歷史，功能已退役、檔案保留）：`created_at, line_id, character_id, emotion, take, text, output_path, status`
 - `errors.csv`（共用，append）：`created_at, stage, line_id/voice_id, character_id, profile_id, emotion, take/candidate, output_path, error, traceback`
 - status 值：`generated`（v1 歷史）、`generated_comfy`、`skipped_exists`
@@ -324,7 +327,8 @@ run_pipeline.bat review
 - 修改生成邏輯 → 動 `batch_voice_design.py`（階段①）或 `batch_generate_from_profile.py`（階段②）；兩檔有大量平行結構（`safe_filename_part`、`append_csv_row`、`save_comfy_audio_as_wav` 幾乎相同），改一邊時考慮同步另一邊，或提案抽共用模組。
 - 修改流程編排 / 檢查 / HTML 頁 → 動 `run_pipeline.py`。
 - 修改 ComfyUI 通訊 → 動 `comfy_client.py`（注意 `replace_workflow_fields` 是「遞迴依 key 名全域替換」，新增欄位時只要 workflow 節點 inputs 有那個 key 名就會被換掉）。
-- 新增 CSV 欄位 → 同步更新：對應 loader 的 `required_columns`、`run_pipeline.py` 的 `print_check` 檢查清單、manifest fieldnames。
+- 新增 CSV 欄位 → 同步更新：對應 loader 的 `required_columns`、`run_pipeline.py` 的 `print_check` 檢查清單、manifest fieldnames；**additive 欄位**（如 engine）不列入 required，csv_store 以 `optional_columns` 宣告讓舊檔可讀，manifest 追加沿用舊檔原表頭。
+- 修改生成引擎 → 動 `src/engines/`（介面 `base.py`、內建 `qwen3_comfy.py`、泛用 `comfy_workflow.py`、註冊表 `registry.py`）；批次腳本只透過 `get_active_engine()` 與 request 物件互動（見 §13）。
 - 永遠遵守 §3 規則（不覆蓋 wav、中文註解、utf-8-sig、錯誤進 errors.csv）。
 
 ---
@@ -351,7 +355,9 @@ v1.1 依 `docs/archive/WEBUI_UX_TASKS.md` 完成 UX 簡化：角色為中心、�
 1. **總覽**：阻斷橫幅（僅在 ComfyUI 離線、profile 缺檔等 A 級問題時出現，附修復動作與「查看完整檢查」）；流程訊號條（每段可點、選音段直達該角色）；**角色卡片牆**（階段徽章 `未設計→已有候選→已定音→成品 N take`、每卡下一步按鈕、定音後 ref 快速播放、任務中就地進度環、需人工行動排前）；「＋ 新增角色」開精靈；全空狀態只有一顆大按鈕。
 2. **音色工作區**：左欄角色清單（徽章＋候選數）；右側三段式——①設計區（角色為單位的音色描述＋試音句清單，落盤仍為 `voice_design.csv` 留空沿用格式，主按鈕「生成候選」）、②候選區（波形、全鍵盤、A/B、重複標記；**「設為正式音色」＝一步定音**：單一確認框（ref_text 預填可改、profile_id/language 收進「進階」）自動完成 selection 寫入＋單角色 apply）、③定音狀態列（正式音色播放＋「重新選音」確認）。**專家模式**開關（記憶）切出 v1.0 完整表格層：voice_design 全欄表（沿用視覺化、檔名預覽、重排警告、貼上）、voice_profiles 直編（缺檔徽章、路徑檢查）、voice_selection 檢視＋手動「套用選音」。
 3. **台詞工作區**：引導層欄位只有 台詞｜角色（下拉）｜情緒（chips）｜狀態；新列自動帶入上一列角色與情緒；line_id 於儲存／生成時依前綴自動補齊（專家層可手改）；take 數用表頭全域預設（記憶）。**狀態欄＝行內成品**：`草稿→待生成→✓N takes（點擊行內展開試聽）→⚠（點擊展開最近一筆錯誤）`；主按鈕「生成」旁常駐預估（未定音角色可點直達選音）；「重試失敗」按鈕（skip-exists 補洞）；**畫廊檢視**切換保留 v1.0 成品試聽完整功能。
-4. **工具抽屜**（齒輪／`Alt+0`）：**連線與路徑**（session server 覆寫＋重新偵測；機器設定表單：server／探測清單／上傳模式／input 目錄，直寫 `config/app_config.json`；「測試連線與上傳」跑 round-trip）／完整檢查報告（v1.0 check 卡片＋環境依賴＋設定來源層）／紀錄（四頁籤、伺服器端分頁、traceback 展開複製、最近錯誤）／維護（開資料夾、重建靜態頁、冒煙測試）／常數唯讀。（v1.2 Phase C：舊版區已隨 v1/v2 退役移除；未建機器設定檔時總覽顯示引導橫幅直達連線與路徑。）
+4. **工具抽屜**（齒輪／`Alt+0`）：**連線與路徑**（session server 覆寫＋重新偵測；機器設定表單：server／探測清單／上傳模式／input 目錄，直寫 `config/app_config.json`；「測試連線與上傳」跑 round-trip）／完整檢查報告（v1.0 check 卡片＋環境依賴＋設定來源層）／紀錄（四頁籤、伺服器端分頁、traceback 展開複製、最近錯誤）／維護（開資料夾、重建靜態頁、冒煙測試）／**引擎**（active 切換、能力一覽、逐引擎 doctor，見 §13）／常數唯讀。（v1.2 Phase C：舊版區已隨 v1/v2 退役移除；未建機器設定檔時總覽顯示引導橫幅直達連線與路徑。）
+
+**能力感知（v1.2 E4）**：active 引擎無 `voice_design` 能力時，音色工作區設計區降級顯示說明，替代路徑「**從既有音檔建立正式音色**」（選檔限 out／data 白名單→填 ref_text→建 profile）成為主要入口；此面板對所有引擎常駐開放（手上已有錄音時不必跑階段①）。台詞工作區常駐預估在 profile 的 engine 與 active 引擎不符時顯示 ⚠ 警告（可續跑，由使用者判斷 ref 通用性）。
 
 **新增角色精靈**：四步 stepper（命名→描述＋試音句〔模板句一鍵套用〕→生成並內嵌試聽→定音完成 CTA「去寫台詞」），任一步可切換到完整工作區；落盤與工作區路徑完全一致。
 
@@ -408,3 +414,15 @@ v1.2 平台化進行中（規格：`PLATFORM_TASKS.md`；分支 `platform-v1.2`�
 `run_pipeline.bat check`（與 webui 完整檢查報告）的「設定」分區會列出每一鍵的生效值與來源層（CLI 參數／環境變數／config 檔／內建預設），供排查「為什麼連到這台」。批次腳本 `--server` 未指定時依 env→config 解析，設定為 `auto` 時沿用舊預設 `127.0.0.1:8188`（批次腳本不做探測）。
 
 **安全註記（遠端 ComfyUI）**：webui 本身仍只綁定 `127.0.0.1`，不對外提供服務；把 `comfy.server`／`probe_hosts` 指向另一台機器屬於**對外連線**，ComfyUI API 無認證，僅建議在可信任的區網內使用。
+
+## 13. TTS 引擎抽象（v1.2 Phase E 起）
+
+引擎是可抽換模組：**管線層**（seed 計算、檔名、skip-exists、manifest／errors、時長檢查）引擎無關；**引擎層**只負責「文字（＋參考音）→ 暫存 wav」（檔名含 `__comfy_tmp` 供取消清理）。
+
+- `src/engines/base.py`：介面（`TTSEngine`、`EngineCapabilities`、`DesignVoiceRequest`／`SynthesizeRequest`／`AudioResult`／`CheckItem`）。
+- `src/engines/qwen3_comfy.py`：內建引擎＝現行兩階段（封裝 workflow 欄位替換、LoadAudio 檔名、flac→wav、ref 上傳 http/copy 雙模式）。
+- `src/engines/comfy_workflow.py`：**泛用引擎**——換 ComfyUI 上的其他 TTS 模型只要在 `config/engines.json` 加一段設定＋放一份 API workflow，宣告式 mapping：`by_key`（依 key 名遞迴替換）＋`by_node`（`節點id.inputs.欄位` 精準指定，值可用 `@text`／`@seed`／`@ref_audio_filename` 等保留字）；壞 mapping 在 doctor 就報中文錯誤。指南：`docs/ADDING_ENGINES.md`。
+- `src/engines/registry.py`：讀 `config/engines.json`（缺檔＝內建 qwen3_comfy）；`active_engine` 決定全專案引擎（單一 active，不做逐角色混用）。
+- `src/engines/stub_api_engine.py`：非 ComfyUI 的 API 型引擎 TODO 範本（E5）。
+- webui API：`GET /api/engines`（清單＋能力＋doctor）、`POST /api/engines/active`（切換）、`GET /api/audio-files`（白名單選檔）。
+- 資料欄位：`voice_profiles.csv` 與兩份 manifest 的 `engine` 欄（additive，見 §4.3／§4.6）。

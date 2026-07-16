@@ -832,6 +832,7 @@
           <div class="panel finalized-bar" id="finalized-bar" hidden></div>
           <div class="panel" id="voices-design-zone">
             <h3>① 設計區 <span class="dim" style="font-weight:400">描述音色與試音句（自動帶入、可改）</span></h3>
+            <div id="design-capability-note" hidden>目前引擎不支援「文字描述設計音色」；請改用下方「從既有音檔建立正式音色」。</div>
             <div id="design-guided"><span class="dim">載入中…</span></div>
             <div class="page-action-bar" style="margin:12px 0 0">
               <span class="dim" id="design-dirty-hint"></span>
@@ -839,6 +840,26 @@
               <button type="button" class="primary" id="btn-voice-design-generate" data-job-type="voice_design">生成候選</button>
             </div>
           </div>
+          <details class="panel" id="from-audio-panel">
+            <summary id="from-audio-title">從既有音檔建立正式音色 <span class="dim" style="font-weight:400">手上已有錄音時，不必跑音色設計</span></summary>
+            <div class="setting-field" style="margin-top:10px">
+              <label>音檔（限專案 out／data 內）<input class="mono" id="from-audio-path" list="from-audio-files" placeholder="out/production/…/xxx.wav" autocomplete="off"><datalist id="from-audio-files"></datalist></label>
+            </div>
+            <div class="setting-field">
+              <label>音檔文字（需與音檔內容一致）<textarea id="from-audio-ref-text" rows="2"></textarea></label>
+            </div>
+            <details>
+              <summary class="dim">進階（正式音色編號／語言）</summary>
+              <div class="setting-field">
+                <label>profile_id<input class="mono" id="from-audio-profile-id" placeholder="留空＝〈角色〉_PROFILE_001"></label>
+                <label>language<input class="mono" id="from-audio-language" value="Chinese"></label>
+              </div>
+            </details>
+            <div class="page-action-bar" style="margin-top:10px">
+              <button type="button" id="btn-from-audio-create">建立正式音色</button>
+              <span class="dim" id="from-audio-state"></span>
+            </div>
+          </details>
           <div class="panel audition-main" id="voices-audition-zone">
             <h3>② 候選區 <span class="dim" style="font-weight:400">點「設為正式音色」一步定音</span></h3>
             <div id="audition-none" class="dim" hidden>這個角色還沒有候選音檔；請在上方設計區按「生成候選」。</div>
@@ -973,6 +994,7 @@
     <button type="button" data-tools-section="check">完整檢查報告</button>
     <button type="button" data-tools-section="logs">紀錄</button>
     <button type="button" data-tools-section="maintenance">維護</button>
+    <button type="button" data-tools-section="engines">引擎</button>
     <button type="button" data-tools-section="constants">常數</button>
   </div>
   <div class="tools-drawer-body">
@@ -1070,6 +1092,13 @@
           <span class="mono" id="smoke-player-state">冒煙輸出可播放</span>
           <audio id="smoke-audio" controls preload="metadata"></audio>
         </div>
+      </div>
+    </div>
+    <div class="tools-section" data-tools-body="engines">
+      <div class="panel">
+        <h3>TTS 引擎</h3>
+        <p class="dim">全專案單一 active 引擎；換模型見 <span class="mono">docs/ADDING_ENGINES.md</span>（加一段 <span class="mono">config/engines.json</span> 設定＋一份 workflow，不改程式）。</p>
+        <div id="engines-list"><div class="dim">載入引擎清單中…</div></div>
       </div>
     </div>
     <div class="tools-section" data-tools-body="constants">
@@ -1611,6 +1640,166 @@ $("#btn-appcfg-test").addEventListener("click", async () => {
   } catch (error) {
     host.innerHTML = `<p class="mono" style="margin:4px 0">✗ ${escapeHtml(error.message)}</p>`;
     toast(`測試失敗：${error.message}`, "err", 6000);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+/* ===== TTS 引擎（v1.2 E4：active 切換、能力感知、從既有音檔建 profile）===== */
+const engineState = {active: "qwen3_comfy", capabilities: null, engines: [], audioFiles: null};
+
+function capabilityChips(caps) {
+  if (!caps) return `<span class="dim">設定有誤，無法解析能力</span>`;
+  const items = [
+    ["音色設計", caps.voice_design], ["參考克隆", caps.ref_clone], ["情緒指令", caps.emotion_instruct],
+  ];
+  return items.map(([label, ok]) => `<span class="mono" style="margin-right:8px">${ok ? "✓" : "✗"} ${label}</span>`).join("");
+}
+
+function renderEnginesList() {
+  const host = $("#engines-list");
+  if (!host) return;
+  host.innerHTML = engineState.engines.map(entry => `
+    <div class="panel" style="margin-top:10px">
+      <div class="page-action-bar">
+        <b class="mono">${escapeHtml(entry.name)}</b>
+        <span class="dim">${escapeHtml(entry.type)}</span>
+        ${entry.active ? `<span class="mono">（active）</span>` : `<button type="button" data-engine-activate="${escapeAttr(entry.name)}">設為 active</button>`}
+      </div>
+      <div style="margin:6px 0">${capabilityChips(entry.capabilities)}</div>
+      <div>${(entry.doctor || []).map(item =>
+        `<p class="mono" style="margin:3px 0">${item.status === "fail" ? "✗" : item.status === "warn" ? "⚠" : "✓"} ${escapeHtml(item.message)}</p>`
+      ).join("")}</div>
+    </div>
+  `).join("") || `<div class="dim">沒有已註冊的引擎。</div>`;
+  host.querySelectorAll("[data-engine-activate]").forEach(button => {
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      try {
+        const response = await fetch("/api/engines/active", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({name: button.dataset.engineActivate}),
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+        acceptEnginesPayload(payload);
+        toast(`已切換 active 引擎為 ${engineState.active}。`, "ok");
+        loadProductionPlan();
+      } catch (error) {
+        toast(`切換引擎失敗：${error.message}`, "err", 6000);
+      } finally {
+        button.disabled = false;
+      }
+    });
+  });
+}
+
+function acceptEnginesPayload(payload) {
+  engineState.active = payload.active_engine || "qwen3_comfy";
+  engineState.engines = payload.engines || [];
+  engineState.capabilities = engineState.engines.find(entry => entry.active)?.capabilities || null;
+  renderEnginesList();
+  applyEngineCapabilities();
+}
+
+async function loadEngines() {
+  try {
+    const response = await fetch("/api/engines");
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+    acceptEnginesPayload(payload);
+  } catch (error) {
+    const host = $("#engines-list");
+    if (host) host.innerHTML = `<div class="dim">引擎清單載入失敗：${escapeHtml(error.message)}</div>`;
+  }
+}
+
+function applyEngineCapabilities() {
+  // 能力感知：引擎無 voice_design 時，設計區降級、替代路徑成為主要入口。
+  const caps = engineState.capabilities;
+  const noDesign = !!caps && !caps.voice_design;
+  const note = $("#design-capability-note");
+  if (note) {
+    note.hidden = !noDesign;
+    if (noDesign) note.textContent = `目前引擎（${engineState.active}）不支援「文字描述設計音色」；請改用下方「從既有音檔建立正式音色」。`;
+  }
+  const guided = $("#design-guided");
+  if (guided) guided.hidden = noDesign;
+  const generateButton = $("#btn-voice-design-generate");
+  if (generateButton) generateButton.hidden = noDesign;
+  const panel = $("#from-audio-panel");
+  if (panel && noDesign) panel.open = true;
+}
+
+async function loadAudioFileOptions() {
+  // 選檔範圍限白名單目錄（out／data），沿用 security.py 的解析。
+  if (engineState.audioFiles) return engineState.audioFiles;
+  const files = [];
+  for (const root of ["out", "data"]) {
+    try {
+      const response = await fetch(`/api/audio-files?root=${root}`);
+      const payload = await response.json().catch(() => ({}));
+      if (response.ok) files.push(...(payload.files || []));
+    } catch (error) { /* 目錄不存在時忽略 */ }
+  }
+  engineState.audioFiles = files;
+  const datalist = $("#from-audio-files");
+  if (datalist) datalist.innerHTML = files.slice(0, 500).map(file => `<option value="${escapeAttr(file)}">`).join("");
+  return files;
+}
+
+$("#from-audio-path").addEventListener("focus", () => { loadAudioFileOptions(); });
+
+$("#btn-from-audio-create").addEventListener("click", async () => {
+  const state = $("#from-audio-state");
+  const character = currentAuditionCharacter()?.character_id || voicesState?.selected || "";
+  const path = $("#from-audio-path").value.trim();
+  const refText = $("#from-audio-ref-text").value.trim();
+  if (!character) { state.textContent = "請先在左欄選擇角色。"; return; }
+  if (!path || !(path.startsWith("out/") || path.startsWith("data/"))) {
+    state.textContent = "音檔路徑必須在專案 out／data 內（例：out/production/A/xxx.wav）。";
+    return;
+  }
+  if (!refText) { state.textContent = "請填入音檔文字（克隆需要與音檔一致的文字）。"; return; }
+  const files = await loadAudioFileOptions();
+  if (files.length && !files.includes(path)) {
+    state.textContent = "找不到這個音檔；請從清單選擇既有檔案。";
+    return;
+  }
+  const button = $("#btn-from-audio-create");
+  button.disabled = true;
+  state.textContent = "建立中…";
+  try {
+    const response = await fetch("/api/csv/voice_profiles");
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+    const rows = payload.rows || [];
+    const profile = {
+      character_id: character,
+      profile_id: $("#from-audio-profile-id").value.trim() || `${character}_PROFILE_001`,
+      ref_audio_path: path,
+      ref_text: refText,
+      language: $("#from-audio-language").value.trim() || "Chinese",
+      engine: engineState.active,
+    };
+    const index = rows.findIndex(row => (row.character_id || "").trim() === character);
+    if (index >= 0) rows[index] = profile; else rows.push(profile);
+    const saved = await fetch("/api/csv/voice_profiles", {
+      method: "PUT",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({rows}),
+    });
+    const savedPayload = await saved.json().catch(() => ({}));
+    if (!saved.ok) throw new Error(savedPayload.message || savedPayload.errors?.[0]?.message || `HTTP ${saved.status}`);
+    state.textContent = "";
+    toast(`已為「${character}」建立正式音色（${profile.profile_id}）。`, "ok", 5000, {label: "去寫台詞", run: () => switchTab("lines")});
+    auditionState.loaded = false;
+    loadAudition();
+    refreshCheck(true);
+  } catch (error) {
+    state.textContent = `建立失敗：${error.message}`;
+    toast(`建立正式音色失敗：${error.message}`, "err", 6000);
   } finally {
     button.disabled = false;
   }
@@ -3026,12 +3215,19 @@ function renderPlanInline(payload) {
   const host = $("#plan-inline");
   if (!host) return;
   const missing = payload.missing_profiles || [];
+  // E4：profile 引擎與 active 引擎不符的警告（可續跑，由使用者判斷 ref 是否通用）。
+  const mismatches = payload.engine_mismatches || [];
+  const mismatchNote = mismatches.length
+    ? `、<span class="mono" title="這些角色的正式音色由其他引擎定音：${escapeAttr(
+        mismatches.map(item => `${item.character_id}（${item.profile_engine}）`).join("、")
+      )}；目前 active 引擎為 ${escapeAttr(payload.active_engine || "")}。可續跑，但建議確認 ref 音檔通用性。">⚠ ${mismatches.length} 角色音色來自其他引擎</span>`
+    : "";
   host.innerHTML = `${payload.pending} 個 take 待生成、${payload.skipped_exists} 個已存在將略過` + (
     missing.length
       ? `、<button type="button" class="line-error-button" data-plan-missing="${escapeAttr(missing[0])}"
           title="點擊直達該角色的選音">${missing.length} 角色未定音</button>`
       : ""
-  );
+  ) + mismatchNote;
   host.querySelector("[data-plan-missing]")?.addEventListener("click", event => {
     gotoAuditionCharacter(event.currentTarget.dataset.planMissing);
   });
@@ -4806,6 +5002,7 @@ $("#btn-add-character-side").addEventListener("click", openWizard);
 switchTab(location.hash.replace("#", ""));
 loadSettings().then(() => refreshCheck());
 loadAppConfig();
+loadEngines();
 refreshSmokePlayer();
 syncCurrentJob();
 connectJobWebSocket();

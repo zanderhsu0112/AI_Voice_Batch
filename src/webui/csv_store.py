@@ -43,10 +43,15 @@ RowValidator = Callable[[list[dict[str, str]]], list[CsvValidationIssue]]
 
 @dataclass(frozen=True)
 class CsvSchema:
-    '''定義一張可由 Web 控制台編輯的 CSV。'''
+    '''定義一張可由 Web 控制台編輯的 CSV。
+
+    optional_columns：additive 新欄位（如 E4 的 engine）；舊檔表頭缺這些欄仍可讀，
+    讀入時補空字串（＝使用預設值），寫出時一律帶上完整欄位。
+    '''
 
     columns: tuple[str, ...]
     validator: RowValidator
+    optional_columns: tuple[str, ...] = ()
 
 
 def _required(row: Mapping[str, str], row_number: int, columns: Sequence[str]) -> list[CsvValidationIssue]:
@@ -142,8 +147,10 @@ SCHEMAS: dict[str, CsvSchema] = {
         _validate_voice_selection,
     ),
     'voice_profiles': CsvSchema(
-        ('character_id', 'profile_id', 'ref_audio_path', 'ref_text', 'language'),
+        # E4 新增 engine 欄（additive）：舊檔缺欄讀入為空字串＝預設 qwen3_comfy，不需手動遷移。
+        ('character_id', 'profile_id', 'ref_audio_path', 'ref_text', 'language', 'engine'),
         _validate_voice_profiles,
+        optional_columns=('engine',),
     ),
     'script': CsvSchema(
         ('line_id', 'character_id', 'text', 'emotion', 'take_count'),
@@ -201,7 +208,10 @@ class CsvStore:
         with csv_path.open('r', encoding='utf-8-sig', newline='') as file:
             reader = csv.DictReader(file)
             fieldnames = tuple(reader.fieldnames or ())
-            missing = [column for column in schema.columns if column not in fieldnames]
+            missing = [
+                column for column in schema.columns
+                if column not in fieldnames and column not in schema.optional_columns
+            ]
             if missing:
                 raise CsvValidationError(
                     [CsvValidationIssue(0, column, f'CSV 缺少欄位：{column}') for column in missing]

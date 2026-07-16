@@ -1,8 +1,10 @@
-'''引擎註冊表：讀 config/engines.json 決定 active 引擎並建立實例（v1.2 E2；E3 擴充泛用引擎）。'''
+'''引擎註冊表：讀 config/engines.json 決定 active 引擎並建立實例（v1.2 E2；E3 泛用引擎；E4 列表與切換）。'''
 
 from __future__ import annotations
 
 import json
+import os
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -46,6 +48,49 @@ def create_engine(name: str, spec: dict[str, Any], server: str, config_path: Pat
 
         return ComfyWorkflowEngine(name, spec, server)
     raise EngineError(f'引擎 {name} 的 type 不支援：{engine_type!r}（支援 builtin／comfy_workflow）')
+
+
+def list_engines(server: str = '', config_path: Path | None = None) -> dict[str, Any]:
+    '''列出全部已註冊引擎（跳過底線開頭的範例），含能力宣告與 doctor 結果（E4 引擎區用）。'''
+    payload = load_engines_config(config_path)
+    active_name = str(payload.get('active_engine', 'qwen3_comfy'))
+    engines_out: list[dict[str, Any]] = []
+    for name, spec in payload.get('engines', {}).items():
+        if name.startswith('_') or not isinstance(spec, dict):
+            continue
+        entry: dict[str, Any] = {'name': name, 'type': str(spec.get('type', '')), 'active': name == active_name}
+        try:
+            engine = create_engine(name, spec, server, config_path)
+            entry['capabilities'] = asdict(engine.capabilities)
+            entry['doctor'] = [
+                {'status': item.status, 'message': item.message, 'fix': item.fix}
+                for item in engine.doctor()
+            ]
+        except EngineError as error:
+            entry['capabilities'] = None
+            entry['doctor'] = [{'status': 'fail', 'message': str(error), 'fix': '請修正 config/engines.json 的該引擎設定。'}]
+        engines_out.append(entry)
+    return {'active_engine': active_name, 'engines': engines_out}
+
+
+def save_active_engine(name: str, config_path: Path | None = None) -> dict[str, Any]:
+    '''切換 active 引擎並原子寫回 config/engines.json（保留檔內註解鍵）。'''
+    path = config_path or DEFAULT_ENGINES_CONFIG
+    payload = load_engines_config(path)
+    engines = payload.get('engines', {})
+    if name.startswith('_') or name not in engines:
+        raise EngineError(f'無法切換：引擎未註冊：{name}（已註冊：{", ".join(k for k in sorted(engines) if not k.startswith("_"))}）')
+    payload['active_engine'] = name
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f'.{path.name}.{os.getpid()}.tmp')
+    try:
+        temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        temporary.replace(path)
+    finally:
+        if temporary.exists():
+            temporary.unlink()
+    return payload
 
 
 def create_active_engine(server: str, config_path: Path | None = None) -> TTSEngine:

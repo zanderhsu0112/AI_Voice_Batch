@@ -154,9 +154,17 @@ def build_output_path(row: dict[str, Any], candidate_number: int) -> Path:
 
 
 def append_csv_row(path: Path, fieldnames: list[str], row: dict[str, Any]) -> None:
-    """用 utf-8-sig 追加一列 CSV；新檔案會先寫入表頭。"""
+    """用 utf-8-sig 追加一列 CSV；新檔案會先寫入表頭。
+
+    既有檔案沿用其原表頭欄序（additive 欄位不遷移舊檔，缺欄視為預設值），避免新舊列欄位錯位。
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     should_write_header = not path.exists()
+    if not should_write_header:
+        with path.open("r", encoding="utf-8-sig", newline="") as file:
+            existing_header = next(csv.reader(file), None)
+        if existing_header:
+            fieldnames = existing_header
 
     with path.open("a", encoding="utf-8-sig", newline="") as file:
         writer = csv.DictWriter(file, fieldnames=fieldnames)
@@ -171,8 +179,9 @@ def write_manifest(
     output_path: Path | str,
     source_output: str,
     status: str,
+    engine_name: str = "qwen3_comfy",
 ) -> None:
-    """把 Voice Design 成功或略過結果寫入專用 manifest。"""
+    """把 Voice Design 成功或略過結果寫入專用 manifest（E4 起含 engine 欄；舊檔沿用原表頭）。"""
     append_csv_row(
         MANIFEST_CSV,
         [
@@ -185,6 +194,7 @@ def write_manifest(
             "output_path",
             "source_output",
             "status",
+            "engine",
         ],
         {
             "created_at": datetime.now().isoformat(timespec="seconds"),
@@ -196,6 +206,7 @@ def write_manifest(
             "output_path": str(output_path),
             "source_output": source_output,
             "status": status,
+            "engine": engine_name,
         },
     )
 
@@ -233,9 +244,10 @@ def generate_candidate(engine: TTSEngine, row: dict[str, Any], candidate_number:
     管線層職責：skip-exists、seed 與檔名計算、時長檢查、manifest；引擎只負責生成音訊。
     """
     output_path = build_output_path(row, candidate_number)
+    engine_name = getattr(engine, "name", "") or "qwen3_comfy"
     if output_path.exists():
         print(f"略過已存在音檔：{output_path}")
-        write_manifest(row, candidate_number, output_path, "", "skipped_exists")
+        write_manifest(row, candidate_number, output_path, "", "skipped_exists", engine_name)
         return "skipped_exists"
 
     result = engine.design_voice(
@@ -250,7 +262,7 @@ def generate_candidate(engine: TTSEngine, row: dict[str, Any], candidate_number:
     )
     finalize_engine_wav(result.temp_wav_path, output_path, DEFAULT_MAX_DURATION_SECONDS)
     print(f"完成候選音色：{output_path}")
-    write_manifest(row, candidate_number, output_path, result.source_output or result.prompt_id, "generated_comfy")
+    write_manifest(row, candidate_number, output_path, result.source_output or result.prompt_id, "generated_comfy", engine_name)
     return "generated"
 
 

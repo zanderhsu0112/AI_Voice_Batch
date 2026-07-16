@@ -81,9 +81,9 @@
 | P4 | ✅ 自動部分完成 | Claude Code | 2026-07-16 | `SETUP.md`（7 步含逐步失敗排解）＋`environment.yml`（Python 3.12＋直接依賴鎖版，torch CUDA 例外說明）＋requirements.txt 移除 pandas（v1 專用已無引用）；doctor 擴充：「環境與依賴」分區（Python／conda／必要與選用依賴／config 檔）＋ComfyUI 分區內 ref 上傳 round-trip（http 探測檔上傳驗證、copy 目錄可寫檢查）；webui：抽屜「連線」→「連線與路徑」（機器設定表單直寫 config/app_config.json、測試連線與上傳按鈕）、`/api/app-config` GET/PUT/test 三端點、總覽 config 缺失引導橫幅（localStorage 記憶不再提醒）；新增 5 項 API pytest＋14 個靜態標記，全套 84 passed；http round-trip 對本機真實 ComfyUI（8000 埠）實測通過。[人工] 待辦：第二台電腦依 SETUP.md 從零走通 |
 | E1 | ✅ 完成 | Claude Code | 2026-07-16 | `src/engines/base.py`：`EngineCapabilities`／`DesignVoiceRequest`／`SynthesizeRequest`／`AudioResult`／`CheckItem`／`TTSEngine`（全中文 docstring＋型別；未支援能力預設拋 `EngineCapabilityError`）；`pipeline_common.finalize_engine_wav`（時長檢查＋不覆蓋留在管線層，過長訊息與 v1.1 逐字相同）；mock 引擎 pytest 驗證職責切分（seed／檔名／skip-exists／manifest 在管線層、skip 時引擎零呼叫、時長超標清暫存寫 errors） |
 | E2 | ✅ 完成 | Claude Code | 2026-07-16 | `src/engines/qwen3_comfy.py` 封裝 workflow 替換／LoadAudio 檔名／flac→wav／ref 上傳雙模式（P2 函式移入，簽名改 source_path＋profile_id）；`engines/registry.py`（缺 config 時預設 qwen3_comfy）；兩支 batch 改走 `get_active_engine`＋request 物件，workflow 缺檔訊息、欄位替換值、初始化失敗時序逐項比對 v1.1；硬關卡驗證：pipeline_common 檔名／seed 函式零改動＋既有 manifest 回歸測試（T2.1）續綠、`--progress-json` 協議測試綠、兩支 `--help`／check exit 0；全套 91 passed |
-| E3 | ⬜ 未開始 | — | — | 泛用 comfy_workflow 引擎（engines.json mapping） |
-| E4 | ⬜ 未開始 | — | — | 能力感知 UI＋engine 欄位 |
-| E5 | ⬜ 選配 | — | — | 非 ComfyUI 引擎 stub 與文件 |
+| E3 | ✅ 完成 | Claude Code | 2026-07-16 | `engines/comfy_workflow.py`：宣告式 mapping（`by_key` 遞迴替換＋`by_node` 節點精準指定＋`@保留字` 注入）、`load_audio_node`、能力宣告；`config/engines.json`（版控，含中文註解與 `_example_new_tts` 範例）；`docs/ADDING_ENGINES.md`（路徑 A 五步指南＋路徑 B API 型＋排錯表）；壞 mapping（節點／欄位不存在、未知保留字）在 doctor／ensure_ready 就報中文錯誤、未對映 text/seed 出 warn；6 項 pytest，全套 97 passed |
+| E4 | ✅ 完成 | Claude Code | 2026-07-16 | engine 欄 additive 三處：voice_profiles（csv_store 新增 `optional_columns` 機制——修掉舊檔缺欄被 422 擋下的 bug、apply 定音戳記 active 引擎）、兩份 manifest（新檔含欄、舊檔沿用原表頭追加防錯位）；工具抽屜「引擎」區（清單＋能力 chips＋逐引擎 doctor＋active 切換寫回 engines.json 保留註解）；能力感知：無 voice_design 時設計區降級、「從既有音檔建立正式音色」（選檔限 out/data 白名單經 `/api/audio-files`、對所有引擎常駐）；plan 增 `active_engine`／`engine_mismatches`＋預估區 ⚠ 警告；新增 API `GET/POST /api/engines*`；6 項 pytest＋12 靜態標記，全套 102 passed、node --check OK、實機 `/api/engines` 與 plan 驗證通過 |
+| E5 | ✅ 完成（選配） | Claude Code | 2026-07-16 | `engines/stub_api_engine.py` TODO 範本（錯誤處理／逾時／doctor 樣板、紅線提醒）；ADDING_ENGINES.md「路徑 B：API 型引擎」章節（E3 時一併交付） |
 
 ## v1.1 修正紀錄
 | 編號 | 位置 | 描述 | 處置 |

@@ -249,6 +249,18 @@ def build_production_plan(
                 'missing_profile': missing_profile,
             }
         )
+    # E4：profile 的 engine 與 active 引擎不符時提示（可續跑——部分引擎間 ref 音檔可通用，由使用者判斷）。
+    active_engine = run_pipeline.active_engine_name()
+    engine_mismatches: list[dict[str, str]] = []
+    used_characters = {str(row.get('character_id') or '').strip() for row in script_rows}
+    for profile_row in profile_rows:
+        character_id = str(profile_row.get('character_id') or '').strip()
+        profile_engine = str(profile_row.get('engine') or '').strip() or 'qwen3_comfy'
+        if character_id and character_id in used_characters and profile_engine != active_engine:
+            engine_mismatches.append(
+                {'character_id': character_id, 'profile_engine': profile_engine, 'active_engine': active_engine}
+            )
+
     return {
         'total': total,
         'skipped_exists': skipped_exists,
@@ -258,6 +270,8 @@ def build_production_plan(
         'missing_profiles': missing_profiles,
         'items': items,
         'lines': lines,
+        'active_engine': active_engine,
+        'engine_mismatches': engine_mismatches,
     }
 
 
@@ -341,6 +355,7 @@ def create_app(
     config_store: SettingsStore | None = None,
     folder_opener: Callable[[Path], None] | None = None,
     machine_config_path: Path | None = None,
+    engines_config_path: Path | None = None,
 ) -> FastAPI:
     """組裝 FastAPI 應用：靜態頁與 API 路由。"""
     app = FastAPI(title="AI_Voice_Batch Web 控制台", docs_url=None, redoc_url=None)
@@ -549,6 +564,56 @@ def create_app(
             'production_max_seconds': _as_display_number(app_config.get('generation.max_duration_stage2')),
         }
         return JSONResponse(payload)
+
+    @app.get('/api/engines')
+    def api_list_engines() -> JSONResponse:
+        '''列出全部已註冊引擎：active 標記、能力宣告與逐引擎 doctor（E4 引擎區）。'''
+        from engines.base import EngineError
+        from engines.registry import list_engines
+
+        try:
+            return JSONResponse(list_engines(config_path=engines_config_path))
+        except EngineError as error:
+            return JSONResponse(status_code=500, content={'message': str(error)})
+
+    @app.post('/api/engines/active')
+    def api_set_active_engine(payload: dict[str, Any]) -> JSONResponse:
+        '''切換 active 引擎並寫回 config/engines.json。'''
+        from engines.base import EngineError
+        from engines.registry import save_active_engine
+
+        name = str(payload.get('name') or '').strip()
+        try:
+            save_active_engine(name, engines_config_path)
+        except EngineError as error:
+            return JSONResponse(status_code=422, content={'message': str(error)})
+        except OSError as error:
+            return JSONResponse(status_code=500, content={'message': f'寫入引擎設定失敗：{error}'})
+        return api_list_engines()
+
+    @app.get('/api/audio-files')
+    def api_audio_files(root: str = Query(default='out')) -> JSONResponse:
+        '''列出白名單資料夾內的音訊檔（「從既有音檔建立正式音色」選檔用）。'''
+        guard = path_guard or path_security
+        target_store = store or csv_store
+        try:
+            base = guard.resolve(root)
+            if not base.is_dir():
+                raise UnsafePathError('指定路徑不是資料夾')
+        except UnsafePathError as error:
+            return JSONResponse(status_code=400, content={'message': str(error)})
+        audio_suffixes = {'.wav', '.flac', '.mp3', '.ogg'}
+        files: list[str] = []
+        limit = 2000
+        truncated = False
+        for path in sorted(base.rglob('*')):
+            if path.suffix.lower() not in audio_suffixes or not path.is_file():
+                continue
+            if len(files) >= limit:
+                truncated = True
+                break
+            files.append(path.relative_to(target_store.root_dir).as_posix())
+        return JSONResponse({'files': files, 'truncated': truncated})
 
     @app.get('/api/app-config')
     def api_get_app_config() -> JSONResponse:

@@ -223,7 +223,8 @@ def test_apply_selection_subset_only_affects_target_character(tmp_path: Path) ->
     profiles = {row['character_id']: row for row in store.read('voice_profiles')}
     assert profiles['B']['ref_audio_path'] == 'out/valid.wav'
     assert 'A' not in profiles
-    assert profiles['OLD'] == _profile()
+    # E4 additive：voice_profiles 讀回含 engine 欄；未動的舊列缺欄＝空字串（視為預設 qwen3_comfy）。
+    assert profiles['OLD'] == {**_profile(), 'engine': ''}
 
 
 def test_selection_api_apply_single_character(tmp_path: Path) -> None:

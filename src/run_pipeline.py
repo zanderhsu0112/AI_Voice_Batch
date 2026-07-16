@@ -82,6 +82,16 @@ def request_json(server: str, path: str, timeout: int = 5) -> dict[str, Any]:
         return json.loads(response.read().decode("utf-8"))
 
 
+def active_engine_name() -> str:
+    """取得 active 引擎名稱（config/engines.json；缺檔或壞檔時回預設 qwen3_comfy）。"""
+    try:
+        from engines.registry import load_engines_config
+
+        return str(load_engines_config().get("active_engine", "qwen3_comfy"))
+    except Exception:
+        return "qwen3_comfy"
+
+
 def detect_server(preferred_server: str | None = None) -> str:
     """自動偵測可用的 ComfyUI server；優先序：CLI 指定 ＞ 設定的 comfy.server ＞ 探測清單。"""
     config = get_app_config()
@@ -592,6 +602,8 @@ def apply_selection(
             "ref_audio_path": selected_candidate_path,
             "ref_text": row.get("ref_text", ""),
             "language": row.get("language", "Chinese"),
+            # E4：定音當下以 active 引擎戳記（候選就是它生成的）；舊列缺欄視為預設 qwen3_comfy。
+            "engine": active_engine_name(),
         }
         pending_profiles[character_id] = profile
         results.append(
@@ -616,7 +628,7 @@ def apply_selection(
     if written:
         write_csv_rows(
             profiles_path,
-            ["character_id", "profile_id", "ref_audio_path", "ref_text", "language"],
+            ["character_id", "profile_id", "ref_audio_path", "ref_text", "language", "engine"],
             final_rows,
         )
     if announce and not failed:
