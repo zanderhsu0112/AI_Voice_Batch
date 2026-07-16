@@ -17,8 +17,10 @@ from comfy_client import (
     ComfyUIError,
     download_output_file,
     extract_output_files,
+    get_input_file_size,
     replace_workflow_fields,
     run_workflow,
+    upload_input_file,
 )
 from pipeline_common import (
     build_production_filename as build_filename,
@@ -36,8 +38,8 @@ OUT_DIR = ROOT_DIR / "out" / "production"
 LOG_DIR = ROOT_DIR / "logs"
 MANIFEST_CSV = LOG_DIR / "production_manifest.csv"
 ERRORS_CSV = LOG_DIR / "errors.csv"
-# ComfyUI input 目錄與生成參數改由 app_config 提供（v1.2 P1），內建預設與舊常數完全相同。
-COMFY_INPUT_DIR = Path(get_app_config().get("comfy.input_dir"))
+# 生成參數改由 app_config 提供（v1.2 P1），內建預設與舊常數完全相同；
+# ref 上傳模式與 copy 模式的 input 目錄同樣走 app_config（v1.2 P2），於呼叫時讀取。
 DEFAULT_MAX_NEW_TOKENS = get_app_config().get("generation.max_new_tokens")
 DEFAULT_MAX_DURATION_SECONDS = get_app_config().get("generation.max_duration_stage2")
 PROGRESS_PREFIX = "@@PROGRESS "
@@ -157,15 +159,21 @@ def resolve_ref_audio_path(ref_audio_path: str) -> Path:
     return resolved
 
 
-def copy_ref_audio_to_comfy_input(profile: dict[str, Any]) -> str:
-    """把 reference wav 複製到 ComfyUI input，並回傳 LoadAudio 需要的檔名。"""
-    source_path = resolve_ref_audio_path(str(profile["ref_audio_path"]))
+def build_ref_input_name(source_path: Path, profile: dict[str, Any]) -> str:
+    """組出 reference 在 ComfyUI input 目錄的檔名：{profile_id}_{sha256(路徑)前10碼}{副檔名}。"""
     profile_id = safe_filename_part(str(profile["profile_id"]))
     digest = hashlib.sha256(str(source_path).encode("utf-8")).hexdigest()[:10]
-    target_name = f"{profile_id}_{digest}{source_path.suffix.lower() or '.wav'}"
-    target_path = COMFY_INPUT_DIR / target_name
+    return f"{profile_id}_{digest}{source_path.suffix.lower() or '.wav'}"
 
-    COMFY_INPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+def copy_ref_audio_to_comfy_input(profile: dict[str, Any]) -> str:
+    """copy 模式：把 reference wav 複製到本機 ComfyUI input 目錄，回傳 LoadAudio 需要的檔名。"""
+    source_path = resolve_ref_audio_path(str(profile["ref_audio_path"]))
+    target_name = build_ref_input_name(source_path, profile)
+    input_dir = Path(get_app_config().get("comfy.input_dir"))
+    target_path = input_dir / target_name
+
+    input_dir.mkdir(parents=True, exist_ok=True)
     if target_path.exists():
         if target_path.stat().st_size != source_path.stat().st_size:
             raise FileExistsError(f"ComfyUI input 已有同名但大小不同的 reference audio：{target_path}")
@@ -173,6 +181,36 @@ def copy_ref_audio_to_comfy_input(profile: dict[str, Any]) -> str:
 
     shutil.copy2(source_path, target_path)
     return target_name
+
+
+def upload_ref_audio_via_http(profile: dict[str, Any], server: str) -> str:
+    """http 模式：經 ComfyUI 上傳端點把 reference 送進 input 目錄（本機與遠端一體適用）。
+
+    防呆語意與 copy 模式一致：同名同大小→沿用不重傳；同名不同大小→報錯不覆蓋。
+    """
+    source_path = resolve_ref_audio_path(str(profile["ref_audio_path"]))
+    target_name = build_ref_input_name(source_path, profile)
+    source_size = source_path.stat().st_size
+
+    existing_size = get_input_file_size(server, target_name)
+    if existing_size is not None:
+        if existing_size != source_size:
+            raise FileExistsError(
+                f"ComfyUI input 已有同名但大小不同的 reference audio：{target_name}"
+                f"（遠端 {existing_size} bytes，本機 {source_size} bytes）"
+            )
+        return target_name
+
+    upload_input_file(server, target_name, source_path.read_bytes())
+    return target_name
+
+
+def prepare_ref_audio(profile: dict[str, Any], server: str) -> str:
+    """依 comfy.ref_upload_mode 選擇 http（預設，支援遠端）或 copy（本機直塞 input 目錄）。"""
+    mode = get_app_config().get("comfy.ref_upload_mode")
+    if mode == "http":
+        return upload_ref_audio_via_http(profile, server)
+    return copy_ref_audio_to_comfy_input(profile)
 
 
 def build_output_path(line: dict[str, Any], take_number: int) -> Path:
@@ -374,7 +412,7 @@ def generate_take(
             "max_new_tokens": DEFAULT_MAX_NEW_TOKENS,
         },
     )
-    replace_load_audio_filename(workflow, copy_ref_audio_to_comfy_input(profile))
+    replace_load_audio_filename(workflow, prepare_ref_audio(profile, server))
 
     prompt_id, history = run_workflow(server, workflow)
     source_output = save_comfy_audio_as_wav(server, extract_output_files(history), output_path)

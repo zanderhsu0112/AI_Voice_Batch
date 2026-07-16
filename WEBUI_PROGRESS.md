@@ -76,7 +76,7 @@
 | C3 | ✅ 完成 | Claude Code | 2026-07-16 | 三個 commit 逐項退役：①v1（batch_generate.py＋bat＋characters.csv×2＋jobs/schema/UI/測試連動＋AGENTS 前六條改寫）②v2（batch_generate_comfy.py＋single_line workflow＋舊版抽屜整區）③五支 bat＋script_template.csv＋PROJECT_OVERVIEW 全面同步（世代表、目錄樹、§3–§6、§11）。每項後 66 項測試全綠；review 與 omega-control-room 依裁決保留 |
 | C4 | ✅ 完成 | Claude Code | 2026-07-16 | comfy_client：重複 `DEFAULT_SERVER` 移除、websocket 型別改 `TYPE_CHECKING`（執行期仍延遲匯入保留中文指引）、v2 專用 `extract_output_paths` 移除；run_pipeline 未使用 `defaultdict` 移除；前端死 CSS 兩處（`.page .sub`、`.audition-toolbar`）移除、`voice-group-*`／`.blocked` 確認為動態 class 保留、無孤兒 id 與舊殼層殘片；66 項測試全綠、CLI `check` exit 0 輸出回歸一致。[人工] workflows JSON 中文亂碼重匯出屬選配，待使用者操作 |
 | P1 | ✅ 完成 | Claude Code | 2026-07-16 | `src/app_config.py`（CLI＞AVB_ env＞config/app_config.json＞內建預設，含來源層追蹤）＋`config/app_config.example.json`（中文註解、null=用預設可整份照抄）＋.gitignore；接線：run_pipeline 偵測與 check「設定」分區、comfy_client timeout、兩支 batch 的 tokens／時長／input_dir／--server 解析、webui 常數顯示改讀 config；新增 8 項 pytest（四層優先序、刪檔回歸、中文錯誤），全套 74 passed；CLI check exit 0、預設值與舊常數逐一相同（零行為變化）；PROJECT_OVERVIEW 新增 §12 |
-| P2 | ⬜ 未開始 | — | — | 遠端 ComfyUI（ref 上傳 http/copy 雙模式） |
+| P2 | ✅ 完成 | Claude Code | 2026-07-16 | comfy_client 新增 `get_input_file_size`（/view?type=input，404→None）與 `upload_input_file`（multipart /upload/image＋回傳檔名驗證防重名改名）；batch 階段② 拆出 `build_ref_input_name`＋`prepare_ref_audio` 雙模式（**http 新預設**、copy 保留且 input_dir 走 config）；防呆語意兩模式一致（同名同大小沿用／不同大小報錯不覆蓋）；新增 5 項 pytest（假 ComfyUI 非預設埠 round-trip 位元比對、skip 不重傳、大小衝突、伺服器改名防護、copy 逐位元回歸），全套 79 passed；安全註記寫入 PROJECT_OVERVIEW §12 |
 | P3 | ⬜ 未開始 | — | — | 絕對路徑稽核 |
 | P4 | ⬜ 未開始 | — | — | SETUP.md＋doctor 擴充＋連線與路徑 UI（含[人工]新機驗證） |
 | E1 | ⬜ 未開始 | — | — | 引擎介面定義（base.py＋mock 測試） |

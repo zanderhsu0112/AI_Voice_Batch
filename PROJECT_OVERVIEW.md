@@ -215,7 +215,7 @@ CLI：`python src/run_pipeline.py {check|status|voice-design|apply-selection|pro
 ### 5.3 `src/batch_generate_from_profile.py` — 階段②（約 410 行）
 
 - 讀 `script.csv` + `voice_profiles.csv`；每句台詞用 `find_profile()` 找同 character_id 的第一筆 profile，找不到記 error 跳下一句。
-- **reference 音檔上傳方式**：複製到 ComfyUI input 目錄 `~\Documents\ComfyUI\input\{profile_id}_{sha256(路徑)前10碼}{副檔名}`；同名同大小直接沿用，同名不同大小報錯。
+- **reference 音檔上傳方式**（v1.2 P2 起雙模式，依 `comfy.ref_upload_mode`）：檔名規則統一為 `{profile_id}_{sha256(路徑)前10碼}{副檔名}`；**`http`（預設）**＝先以 `GET /view?type=input` 檢查同名檔（同大小→沿用不重傳、不同大小→報錯不覆蓋），再以 `POST /upload/image` 上傳進 input 目錄，本機與遠端 ComfyUI 一體適用（上傳後驗證回傳檔名一致，防 ComfyUI 重名自動改名）；**`copy`**＝複製到 `comfy.input_dir`（防呆語意相同），供離線或特殊安裝。
 - workflow 替換：`text`/`target_text`（台詞）、`ref_text`/`reference_text`/`prompt_text`（多欄位名相容不同 workflow）、`language`/`target_language`、`instruct`（=emotion 欄位）、`seed`（`sha256(line_id|character_id|profile_id|take)`）、`max_new_tokens=64`。另用 `replace_load_audio_filename()` 只改 **LoadAudio 節點**的 `audio` 欄位（避免破壞節點連線）。
 - 音長上限 **30 秒**（`DEFAULT_MAX_DURATION_SECONDS = 30.0`），其餘下載/防覆蓋邏輯同階段①。
 
@@ -397,10 +397,12 @@ v1.2 平台化進行中（規格：`PLATFORM_TASKS.md`；分支 `platform-v1.2`�
 | `comfy.server` | `auto` | `auto`＝依探測清單自動偵測；或指定 `host:port` |
 | `comfy.probe_hosts` | 本機 8000/8188/8189/8190 | 自動偵測探測清單，可加區網位址（env 層逗號分隔） |
 | `comfy.timeout_seconds` | `30` | ComfyUI HTTP JSON 呼叫逾時 |
-| `comfy.ref_upload_mode` | `copy` | 階段② ref 音檔進 input 的方式；P2 實作 `http` 後改預設 |
+| `comfy.ref_upload_mode` | `http` | 階段② ref 音檔進 input 的方式：`http`＝走 ComfyUI `POST /upload/image` 上傳端點（本機與遠端一體適用）；`copy`＝直接複製到本機 input 目錄（離線或特殊安裝用） |
 | `comfy.input_dir` | `~\Documents\ComfyUI\input` | `copy` 模式的 ComfyUI input 目錄 |
 | `generation.max_new_tokens` | `64` | 兩階段 workflow 的 max_new_tokens |
 | `generation.max_duration_stage1` | `20` | 階段① 時長上限（秒），超過視為雜音報錯 |
 | `generation.max_duration_stage2` | `30` | 階段② 時長上限（秒） |
 
 `run_pipeline.bat check`（與 webui 完整檢查報告）的「設定」分區會列出每一鍵的生效值與來源層（CLI 參數／環境變數／config 檔／內建預設），供排查「為什麼連到這台」。批次腳本 `--server` 未指定時依 env→config 解析，設定為 `auto` 時沿用舊預設 `127.0.0.1:8188`（批次腳本不做探測）。
+
+**安全註記（遠端 ComfyUI）**：webui 本身仍只綁定 `127.0.0.1`，不對外提供服務；把 `comfy.server`／`probe_hosts` 指向另一台機器屬於**對外連線**，ComfyUI API 無認證，僅建議在可信任的區網內使用。

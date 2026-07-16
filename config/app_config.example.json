@@ -10,7 +10,7 @@
     "probe_hosts": null,
     "_timeout_seconds": "ComfyUI HTTP JSON 呼叫的逾時秒數。內建預設 30。",
     "timeout_seconds": null,
-    "_ref_upload_mode": "階段② reference 音檔送進 ComfyUI input 的方式：\"copy\"＝複製到本機 input 目錄（現行預設）；\"http\"＝走 ComfyUI 上傳 API（P2 支援遠端後改為預設）。",
+    "_ref_upload_mode": "階段② reference 音檔送進 ComfyUI input 的方式：\"http\"（內建預設）＝走 ComfyUI 上傳 API，本機與遠端一體適用；\"copy\"＝直接複製到本機 input 目錄，供離線或特殊安裝。",
     "ref_upload_mode": null,
     "_input_dir": "copy 模式使用的 ComfyUI input 目錄。內建預設為 家目錄\\Documents\\ComfyUI\\input。",
     "input_dir": null

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import json
+import mimetypes
 import uuid
 from typing import TYPE_CHECKING, Any
 from urllib.error import HTTPError, URLError
@@ -220,6 +221,77 @@ def download_output_file(server: str, output_file: dict[str, str]) -> bytes:
         raise ComfyUIError(f"HTTP {error.code} /view: {detail}") from error
     except URLError as error:
         raise ComfyUIError(f"無法下載 ComfyUI 輸出檔 {url}: {error.reason}") from error
+
+
+def get_input_file_size(server: str, filename: str) -> int | None:
+    """查詢 ComfyUI input 目錄同名檔的大小；檔案不存在時回傳 None。
+
+    供上傳前防呆：同名同大小→沿用不重傳；同名不同大小→由呼叫端報錯（不覆蓋）。
+    """
+    normalized_server = normalize_server(server)
+    query = urlencode({"filename": filename, "type": "input", "subfolder": ""})
+    url = f"http://{normalized_server}/view?{query}"
+
+    try:
+        with urlopen(url, timeout=get_app_config().get("comfy.timeout_seconds")) as response:
+            content_length = response.getheader("Content-Length")
+            if content_length is not None:
+                return int(content_length)
+            return len(response.read())
+    except HTTPError as error:
+        if error.code == 404:
+            return None
+        detail = error.read().decode("utf-8", errors="replace")
+        raise ComfyUIError(f"HTTP {error.code} /view(input): {detail}") from error
+    except URLError as error:
+        raise ComfyUIError(f"無法查詢 ComfyUI input 檔案 {url}: {error.reason}") from error
+
+
+def upload_input_file(server: str, filename: str, data: bytes) -> None:
+    """以 multipart 形式 POST /upload/image，把檔案送進 ComfyUI input 目錄（音訊檔亦走此端點）。
+
+    ComfyUI 對重名檔預設會自動改名，因此上傳後驗證回傳檔名必須與要求一致，
+    不一致代表發生非預期的重名衝突，直接報錯避免 LoadAudio 吃錯檔。
+    """
+    normalized_server = normalize_server(server)
+    boundary = f"----avb-{uuid.uuid4().hex}"
+    content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+    body = (
+        (
+            f"--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="image"; filename="{filename}"\r\n'
+            f"Content-Type: {content_type}\r\n\r\n"
+        ).encode("utf-8")
+        + data
+        + f"\r\n--{boundary}--\r\n".encode("utf-8")
+    )
+    request = Request(
+        f"http://{normalized_server}/upload/image",
+        data=body,
+        headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+        method="POST",
+    )
+
+    try:
+        with urlopen(request, timeout=get_app_config().get("comfy.timeout_seconds")) as response:
+            response_body = response.read().decode("utf-8")
+    except HTTPError as error:
+        detail = error.read().decode("utf-8", errors="replace")
+        raise ComfyUIError(f"HTTP {error.code} /upload/image: {detail}") from error
+    except URLError as error:
+        raise ComfyUIError(f"無法上傳檔案到 ComfyUI {normalized_server}: {error.reason}") from error
+
+    try:
+        payload = json.loads(response_body) if response_body else {}
+    except json.JSONDecodeError as error:
+        raise ComfyUIError(f"/upload/image 回傳不是合法 JSON: {response_body[:500]}") from error
+
+    returned_name = str(payload.get("name", ""))
+    if returned_name and returned_name != filename:
+        raise ComfyUIError(
+            f"ComfyUI 將上傳檔改名為 {returned_name}（原要求 {filename}），"
+            "疑似 input 目錄重名衝突，已中止以避免使用錯誤的 reference。"
+        )
 
 
 def run_workflow(server: str, workflow: dict[str, Any]) -> tuple[str, dict[str, Any]]:

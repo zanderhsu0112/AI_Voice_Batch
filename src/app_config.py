@@ -35,8 +35,8 @@ def _builtin_defaults() -> dict[str, Any]:
         'comfy.server': 'auto',
         'comfy.probe_hosts': ['127.0.0.1:8000', '127.0.0.1:8188', '127.0.0.1:8189', '127.0.0.1:8190'],
         'comfy.timeout_seconds': 30.0,
-        # P1 先維持現行 copy 行為；P2 實作 HTTP 上傳後預設改為 http。
-        'comfy.ref_upload_mode': 'copy',
+        # P2 起預設 http（走 ComfyUI 上傳端點，本機與遠端一體適用）；copy 供離線或特殊安裝。
+        'comfy.ref_upload_mode': 'http',
         'comfy.input_dir': str(Path.home() / 'Documents' / 'ComfyUI' / 'input'),
         'generation.max_new_tokens': 64,
         'generation.max_duration_stage1': 20.0,

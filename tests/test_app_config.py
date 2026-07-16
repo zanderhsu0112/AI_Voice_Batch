@@ -29,7 +29,8 @@ def test_defaults_match_v11_behavior(tmp_path: Path) -> None:
         '127.0.0.1:8000', '127.0.0.1:8188', '127.0.0.1:8189', '127.0.0.1:8190',
     ]
     assert config.get('comfy.timeout_seconds') == 30.0
-    assert config.get('comfy.ref_upload_mode') == 'copy'
+    # P2 起 ref 上傳預設走 http（規格指定的新預設）；其餘鍵仍與 v1.1 常數一致。
+    assert config.get('comfy.ref_upload_mode') == 'http'
     assert config.get('comfy.input_dir') == str(Path.home() / 'Documents' / 'ComfyUI' / 'input')
     assert config.get('generation.max_new_tokens') == 64
     assert config.get('generation.max_duration_stage1') == 20.0
@@ -51,7 +52,7 @@ def test_config_file_layer_overrides_defaults(tmp_path: Path) -> None:
     assert config.get('comfy.probe_hosts') == ['10.0.0.2:8188']
     assert config.get('generation.max_new_tokens') == 128
     # 未提供的鍵仍是內建預設。
-    assert config.get('comfy.ref_upload_mode') == 'copy'
+    assert config.get('comfy.ref_upload_mode') == 'http'
     assert config.source('comfy.ref_upload_mode') == 'default'
 
 
