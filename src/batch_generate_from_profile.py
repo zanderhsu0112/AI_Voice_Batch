@@ -11,6 +11,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from app_config import get_app_config
 from comfy_client import (
     DEFAULT_SERVER,
     ComfyUIError,
@@ -35,9 +36,10 @@ OUT_DIR = ROOT_DIR / "out" / "production"
 LOG_DIR = ROOT_DIR / "logs"
 MANIFEST_CSV = LOG_DIR / "production_manifest.csv"
 ERRORS_CSV = LOG_DIR / "errors.csv"
-COMFY_INPUT_DIR = Path.home() / "Documents" / "ComfyUI" / "input"
-DEFAULT_MAX_NEW_TOKENS = 64
-DEFAULT_MAX_DURATION_SECONDS = 30.0
+# ComfyUI input 目錄與生成參數改由 app_config 提供（v1.2 P1），內建預設與舊常數完全相同。
+COMFY_INPUT_DIR = Path(get_app_config().get("comfy.input_dir"))
+DEFAULT_MAX_NEW_TOKENS = get_app_config().get("generation.max_new_tokens")
+DEFAULT_MAX_DURATION_SECONDS = get_app_config().get("generation.max_duration_stage2")
 PROGRESS_PREFIX = "@@PROGRESS "
 
 
@@ -423,9 +425,18 @@ def generate_line(
 def parse_args() -> argparse.Namespace:
     """解析命令列參數。"""
     parser = argparse.ArgumentParser(description="第二階段：Qwen3-TTS Reference Voice 正式台詞批次生成")
-    parser.add_argument("--server", default=DEFAULT_SERVER, help="ComfyUI server，預設 127.0.0.1:8188")
+    parser.add_argument(
+        "--server",
+        default=None,
+        help="ComfyUI server；未指定時依 AVB_COMFY_SERVER／config/app_config.json，最後回到 127.0.0.1:8188",
+    )
     parser.add_argument("--progress-json", action="store_true", help="額外輸出 Web UI 使用的機器可讀進度")
-    return parser.parse_args()
+    args = parser.parse_args()
+    if not args.server:
+        # CLI 未指定時走設定層；設定為 auto（批次腳本不做探測）時沿用舊預設 8188。
+        configured_server = get_app_config().get("comfy.server")
+        args.server = configured_server if configured_server != "auto" else DEFAULT_SERVER
+    return args
 
 
 def main() -> None:

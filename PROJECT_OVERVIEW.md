@@ -51,7 +51,11 @@ D:\AI_Voice_Batch\
 ├── run_pipeline.bat               # CLI 總控入口：check / voice-design / apply-selection / production / review
 ├── run_webui.bat                  # Web 控制台入口（見 §11）
 │
+├── config\
+│   └── app_config.example.json    # 機器層設定範本（複製為 app_config.json 後改本機值，見 §12；app_config.json 已 gitignore）
+│
 ├── src\
+│   ├── app_config.py              # 機器層設定 loader：CLI > AVB_ 環境變數 > config/app_config.json > 內建預設（見 §12）
 │   ├── run_pipeline.py            # v3 總控（見 §5.1）
 │   ├── batch_voice_design.py      # v3 第一階段：候選音色生成（見 §5.2）
 │   ├── batch_generate_from_profile.py  # v3 第二階段：正式台詞生成（見 §5.3）
@@ -192,8 +196,8 @@ S01_003,BOSS,終於來到這裡了嗎。,dark,3
 
 CLI：`python src/run_pipeline.py {check|status|voice-design|apply-selection|production|review} [--server 127.0.0.1:8188]`
 
-- **常數**：server 自動偵測候選 `("127.0.0.1:8000", "127.0.0.1:8188", "127.0.0.1:8189", "127.0.0.1:8190")`，用 `GET /system_stats` 判斷存活。
-- **`check`**：檢查 ComfyUI 連線與 queue、兩個 workflow JSON 是否存在、三個 CSV 欄位是否齊全、voice_profiles 的 ref wav 是否存在、輸出 wav 數量與 manifest 統計。
+- **server 偵測**：優先序 CLI `--server` ＞ 設定的 `comfy.server`（非 `auto` 時）＞ `comfy.probe_hosts` 探測清單（預設本機 8000/8188/8189/8190，見 §12），用 `GET /system_stats` 判斷存活。
+- **`check`**：檢查 ComfyUI 連線與 queue、兩個 workflow JSON 是否存在、三個 CSV 欄位是否齊全、voice_profiles 的 ref wav 是否存在、輸出 wav 數量與 manifest 統計，以及**每一項機器層設定的生效值與來源層**（§12）。
 - **`voice-design`**：`subprocess` 呼叫 `batch_voice_design.py --server <偵測到的server>` → `ensure_voice_selection()`（產生/合併 voice_selection.csv）→ 產生候選試聽頁 `out/voice_design_candidates/index.html`。
 - **`apply-selection`**：讀 voice_selection.csv，驗證 `selected_candidate_path` 存在後，以 character_id 為 key upsert 進 voice_profiles.csv。
 - **`production`**：`subprocess` 呼叫 `batch_generate_from_profile.py` → 產生 `out/production/index.html`。
@@ -379,3 +383,24 @@ v1.1 新增式後端擴充（CSV 格式與 CLI 相容性零改動）：`/api/sel
 ### 11.5 驗收狀態（2026-07-16）
 
 v1.0 Phase 0～5 已完成並通過 §8 E2E（62 項自動測試）。v1.1 UX 改版（`docs/archive/WEBUI_UX_TASKS.md` U1.1～U2.5）已完成：自動測試 66 項通過（新增 apply 子集、logs 篩選、plan lines[]、settings v1.1 欄位）、CLI `check`／`apply-selection` 回歸不變；`docs/archive/WEBUI_UX_TASKS.md` §5 的 E2E v1.1 腳本中涉及實際生成與瀏覽器操作的項目待人工執行。Phase 6 成品定案屬選配，目前未實作。
+
+v1.2 平台化進行中（規格：`PLATFORM_TASKS.md`；分支 `platform-v1.2`）：Phase C 清理已完成（v1／v2／五支單指令 bat／script_template 退役，任務書歸檔 `docs/archive/`）；Phase P 進行中。
+
+## 12. 機器層組態（v1.2 P1 起）
+
+所有「跟這台電腦有關」的設定收編到單一事實來源 `src/app_config.py`，pipeline、webui、CLI 共用。
+
+**讀取優先序**：CLI 參數 ＞ 環境變數（前綴 `AVB_`，如 `AVB_COMFY_SERVER`、`AVB_COMFY_PROBE_HOSTS`）＞ `config/app_config.json`（機器層，gitignore）＞ 內建預設。config 檔內以底線開頭的鍵是註解；值為 `null` 或空字串視同未設定往下層 fallback，因此範本 `config/app_config.example.json` 可整份照抄不改變行為。
+
+| 鍵 | 內建預設 | 用途 |
+|---|---|---|
+| `comfy.server` | `auto` | `auto`＝依探測清單自動偵測；或指定 `host:port` |
+| `comfy.probe_hosts` | 本機 8000/8188/8189/8190 | 自動偵測探測清單，可加區網位址（env 層逗號分隔） |
+| `comfy.timeout_seconds` | `30` | ComfyUI HTTP JSON 呼叫逾時 |
+| `comfy.ref_upload_mode` | `copy` | 階段② ref 音檔進 input 的方式；P2 實作 `http` 後改預設 |
+| `comfy.input_dir` | `~\Documents\ComfyUI\input` | `copy` 模式的 ComfyUI input 目錄 |
+| `generation.max_new_tokens` | `64` | 兩階段 workflow 的 max_new_tokens |
+| `generation.max_duration_stage1` | `20` | 階段① 時長上限（秒），超過視為雜音報錯 |
+| `generation.max_duration_stage2` | `30` | 階段② 時長上限（秒） |
+
+`run_pipeline.bat check`（與 webui 完整檢查報告）的「設定」分區會列出每一鍵的生效值與來源層（CLI 參數／環境變數／config 檔／內建預設），供排查「為什麼連到這台」。批次腳本 `--server` 未指定時依 env→config 解析，設定為 `auto` 時沿用舊預設 `127.0.0.1:8188`（批次腳本不做探測）。

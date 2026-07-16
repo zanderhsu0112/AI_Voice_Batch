@@ -1,0 +1,26 @@
+{
+  "_說明1": "機器層設定範本。複製為 config/app_config.json（該檔已被 .gitignore，不會進版控）後修改本機值。",
+  "_說明2": "所有欄位皆可省略或設為 null／空字串，代表使用內建預設；因此直接整份複製本檔不會改變任何行為。",
+  "_說明3": "每個欄位也可用環境變數覆寫（前綴 AVB_，如 AVB_COMFY_SERVER、AVB_COMFY_PROBE_HOSTS）。",
+  "_說明4": "讀取優先序：CLI 參數 ＞ 環境變數 ＞ 本檔 ＞ 內建預設。以底線開頭的鍵是註解，讀取時一律忽略。",
+  "comfy": {
+    "_server": "ComfyUI 位址：\"auto\"＝依 probe_hosts 自動偵測；或直接指定 \"host:port\"（例：\"192.168.1.50:8188\"）。內建預設 auto。",
+    "server": null,
+    "_probe_hosts": "自動偵測時依序探測的主機清單，可加入區網位址；env 層用逗號分隔字串。內建預設為本機 8000/8188/8189/8190 四埠。",
+    "probe_hosts": null,
+    "_timeout_seconds": "ComfyUI HTTP JSON 呼叫的逾時秒數。內建預設 30。",
+    "timeout_seconds": null,
+    "_ref_upload_mode": "階段② reference 音檔送進 ComfyUI input 的方式：\"copy\"＝複製到本機 input 目錄（現行預設）；\"http\"＝走 ComfyUI 上傳 API（P2 支援遠端後改為預設）。",
+    "ref_upload_mode": null,
+    "_input_dir": "copy 模式使用的 ComfyUI input 目錄。內建預設為 家目錄\\Documents\\ComfyUI\\input。",
+    "input_dir": null
+  },
+  "generation": {
+    "_max_new_tokens": "兩階段 workflow 的 max_new_tokens。內建預設 64。",
+    "max_new_tokens": null,
+    "_max_duration_stage1": "階段① 候選音色時長上限（秒），超過視為生成雜音直接報錯。內建預設 20。",
+    "max_duration_stage1": null,
+    "_max_duration_stage2": "階段② 正式台詞時長上限（秒）。內建預設 30。",
+    "max_duration_stage2": null
+  }
+}

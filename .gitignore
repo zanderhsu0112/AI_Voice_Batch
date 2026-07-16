@@ -4,6 +4,7 @@ out/
 data/backups/
 logs/.hash_cache.json
 webui_config.json
+config/app_config.json
 webui_test.log
 omega-control-room/node_modules/
 .venv/

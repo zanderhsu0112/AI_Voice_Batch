@@ -8,6 +8,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
+from app_config import get_app_config
+
 if TYPE_CHECKING:
     # 只供型別註解使用；執行期在 open_websocket 內延遲匯入，缺套件時給中文指引。
     import websocket
@@ -32,7 +34,7 @@ def normalize_server(server: str) -> str:
 
 
 def http_json(server: str, method: str, path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
-    """送出 HTTP JSON 請求並回傳解析後的 JSON。"""
+    """送出 HTTP JSON 請求並回傳解析後的 JSON；逾時秒數由 app_config 的 comfy.timeout_seconds 控制。"""
     normalized_server = normalize_server(server)
     url = f"http://{normalized_server}{path}"
     body = None
@@ -45,7 +47,7 @@ def http_json(server: str, method: str, path: str, payload: dict[str, Any] | Non
     request = Request(url, data=body, headers=headers, method=method)
 
     try:
-        with urlopen(request, timeout=30) as response:
+        with urlopen(request, timeout=get_app_config().get("comfy.timeout_seconds")) as response:
             response_body = response.read().decode("utf-8")
     except HTTPError as error:
         detail = error.read().decode("utf-8", errors="replace")

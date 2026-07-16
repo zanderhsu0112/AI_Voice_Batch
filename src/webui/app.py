@@ -11,6 +11,7 @@ from fastapi import FastAPI, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 
 import run_pipeline
+from app_config import get_app_config
 from pipeline_common import build_production_filename, safe_filename_part
 
 from webui.csv_store import CsvStore, CsvValidationError, csv_store
@@ -532,12 +533,18 @@ def create_app(
             payload: dict[str, Any] = target_config.read()
         except SettingsValidationError as error:
             return JSONResponse(status_code=500, content={'message': str(error)})
+        app_config = get_app_config()
+
+        def _as_display_number(value: float) -> int | float:
+            '''整數值不帶小數點顯示（維持 v1.1 的 20／30 呈現）。'''
+            return int(value) if float(value).is_integer() else value
+
         payload['info'] = {
             'project_root': str(target_store.root_dir),
-            'comfy_input_dir': str(Path.home() / 'Documents' / 'ComfyUI' / 'input'),
-            'max_new_tokens': 64,
-            'voice_design_max_seconds': 20,
-            'production_max_seconds': 30,
+            'comfy_input_dir': app_config.get('comfy.input_dir'),
+            'max_new_tokens': app_config.get('generation.max_new_tokens'),
+            'voice_design_max_seconds': _as_display_number(app_config.get('generation.max_duration_stage1')),
+            'production_max_seconds': _as_display_number(app_config.get('generation.max_duration_stage2')),
         }
         return JSONResponse(payload)
 

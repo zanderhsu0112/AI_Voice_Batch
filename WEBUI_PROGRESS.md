@@ -75,7 +75,7 @@
 | C2 | ✅ 完成 | Claude Code | 2026-07-16 | 甲類：刪 `__pycache__`×3、`logs/.hash_cache.json`（`webui_test.log` 本已不存在；.gitignore 均已涵蓋）；乙類：兩份任務書移入 `docs/archive/`，AGENTS 7/8 條改寫，四處文件引用同步改指 archive 路徑；66 項測試通過（`test_run_webui_bat` 1 失敗＝使用者未 commit 的 run_webui.bat 修改，U2.6 既知） |
 | C3 | ✅ 完成 | Claude Code | 2026-07-16 | 三個 commit 逐項退役：①v1（batch_generate.py＋bat＋characters.csv×2＋jobs/schema/UI/測試連動＋AGENTS 前六條改寫）②v2（batch_generate_comfy.py＋single_line workflow＋舊版抽屜整區）③五支 bat＋script_template.csv＋PROJECT_OVERVIEW 全面同步（世代表、目錄樹、§3–§6、§11）。每項後 66 項測試全綠；review 與 omega-control-room 依裁決保留 |
 | C4 | ✅ 完成 | Claude Code | 2026-07-16 | comfy_client：重複 `DEFAULT_SERVER` 移除、websocket 型別改 `TYPE_CHECKING`（執行期仍延遲匯入保留中文指引）、v2 專用 `extract_output_paths` 移除；run_pipeline 未使用 `defaultdict` 移除；前端死 CSS 兩處（`.page .sub`、`.audition-toolbar`）移除、`voice-group-*`／`.blocked` 確認為動態 class 保留、無孤兒 id 與舊殼層殘片；66 項測試全綠、CLI `check` exit 0 輸出回歸一致。[人工] workflows JSON 中文亂碼重匯出屬選配，待使用者操作 |
-| P1 | ⬜ 未開始 | — | — | 組態集中化（app_config 四層優先序） |
+| P1 | ✅ 完成 | Claude Code | 2026-07-16 | `src/app_config.py`（CLI＞AVB_ env＞config/app_config.json＞內建預設，含來源層追蹤）＋`config/app_config.example.json`（中文註解、null=用預設可整份照抄）＋.gitignore；接線：run_pipeline 偵測與 check「設定」分區、comfy_client timeout、兩支 batch 的 tokens／時長／input_dir／--server 解析、webui 常數顯示改讀 config；新增 8 項 pytest（四層優先序、刪檔回歸、中文錯誤），全套 74 passed；CLI check exit 0、預設值與舊常數逐一相同（零行為變化）；PROJECT_OVERVIEW 新增 §12 |
 | P2 | ⬜ 未開始 | — | — | 遠端 ComfyUI（ref 上傳 http/copy 雙模式） |
 | P3 | ⬜ 未開始 | — | — | 絕對路徑稽核 |
 | P4 | ⬜ 未開始 | — | — | SETUP.md＋doctor 擴充＋連線與路徑 UI（含[人工]新機驗證） |

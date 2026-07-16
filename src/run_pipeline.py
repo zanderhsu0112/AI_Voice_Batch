@@ -15,6 +15,8 @@ from typing import Any
 from urllib.error import URLError
 from urllib.request import urlopen
 
+from app_config import get_app_config
+
 
 # 專案根目錄與常用資料夾。
 ROOT_DIR = Path(__file__).resolve().parents[1]
@@ -38,7 +40,7 @@ VOICE_DESIGN_MANIFEST = LOG_DIR / "voice_design_manifest.csv"
 PRODUCTION_MANIFEST = LOG_DIR / "production_manifest.csv"
 ERRORS_CSV = LOG_DIR / "errors.csv"
 
-SERVER_CANDIDATES = ("127.0.0.1:8000", "127.0.0.1:8188", "127.0.0.1:8189", "127.0.0.1:8190")
+# 探測清單與指定 server 改由 app_config 提供（v1.2 P1），預設值與舊常數完全相同。
 
 
 def read_csv_rows(path: Path) -> list[dict[str, str]]:
@@ -78,9 +80,13 @@ def request_json(server: str, path: str, timeout: int = 5) -> dict[str, Any]:
 
 
 def detect_server(preferred_server: str | None = None) -> str:
-    """自動偵測可用的 ComfyUI server。"""
+    """自動偵測可用的 ComfyUI server；優先序：CLI 指定 ＞ 設定的 comfy.server ＞ 探測清單。"""
+    config = get_app_config()
     servers = [preferred_server] if preferred_server else []
-    servers.extend(server for server in SERVER_CANDIDATES if server not in servers)
+    configured_server = config.get("comfy.server")
+    if configured_server and configured_server != "auto" and configured_server not in servers:
+        servers.append(configured_server)
+    servers.extend(server for server in config.get("comfy.probe_hosts") if server not in servers)
 
     for server in servers:
         if not server:
@@ -268,6 +274,24 @@ def collect_outputs_section() -> dict[str, Any]:
     }
 
 
+def collect_settings_section() -> dict[str, Any]:
+    """蒐集每一項機器層設定的生效值與來源層（讓「為什麼連到這台」一眼可查）。"""
+    source_labels = {"cli": "CLI 參數", "env": "環境變數", "config": "config/app_config.json", "default": "內建預設"}
+    items: list[dict[str, str]] = []
+    for entry in get_app_config().report():
+        value = entry["value"]
+        rendered = ", ".join(value) if isinstance(value, list) else str(value)
+        source = source_labels.get(entry["source"], entry["source"])
+        items.append(
+            _check_item(
+                "pass",
+                f"{entry['key']} = {rendered}（來源：{source}）",
+                f"{entry['key']} = {rendered}（來源：{source}）",
+            )
+        )
+    return {"id": "settings", "title": "設定", "items": items}
+
+
 def collect_check_report(preferred_server: str | None = None) -> dict[str, Any]:
     """蒐集整體流程健康檢查，回傳結構化報告供 CLI 列印與 Web API 使用。"""
     return {
@@ -277,6 +301,7 @@ def collect_check_report(preferred_server: str | None = None) -> dict[str, Any]:
             collect_workflows_section(),
             collect_csv_section(),
             collect_outputs_section(),
+            collect_settings_section(),
         ],
     }
 
