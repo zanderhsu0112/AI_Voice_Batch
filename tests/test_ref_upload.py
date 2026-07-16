@@ -21,9 +21,9 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT_DIR / 'src'))
 
 import app_config  # noqa: E402
-import batch_generate_from_profile as production  # noqa: E402
 from app_config import load_app_config  # noqa: E402
 from comfy_client import ComfyUIError, get_input_file_size, upload_input_file  # noqa: E402
+from engines import qwen3_comfy  # noqa: E402
 
 
 class _FakeComfyHandler(BaseHTTPRequestHandler):
@@ -101,28 +101,31 @@ def _use_defaults(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, **env: str) -
     )
 
 
-def _profile(tmp_path: Path, data: bytes = b'RIFF-fake-wav-bytes') -> dict[str, str]:
-    '''建立指向暫存 wav 的 profile 列。'''
+PROFILE_ID = 'AKI_PROFILE_001'
+
+
+def _ref_source(tmp_path: Path, data: bytes = b'RIFF-fake-wav-bytes') -> Path:
+    '''建立暫存 reference wav 並回傳路徑。'''
     source = tmp_path / 'ref_source.wav'
     source.write_bytes(data)
-    return {'character_id': 'AKI', 'profile_id': 'AKI_PROFILE_001', 'ref_audio_path': str(source)}
+    return source
 
 
 def test_http_upload_round_trip_and_skip(fake_comfy, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     '''http 模式：上傳後從 /view 讀回位元一致；同名同大小重跑不重傳。'''
     server, input_dir, handler = fake_comfy
     _use_defaults(monkeypatch, tmp_path)
-    profile = _profile(tmp_path)
-    source_bytes = Path(profile['ref_audio_path']).read_bytes()
+    source = _ref_source(tmp_path)
+    source_bytes = source.read_bytes()
 
-    name_first = production.upload_ref_audio_via_http(profile, server)
+    name_first = qwen3_comfy.upload_ref_audio_via_http(source, PROFILE_ID, server)
 
     assert (input_dir / name_first).read_bytes() == source_bytes
     assert handler.upload_count == 1
     # /view 讀回比對（round-trip）。
     assert get_input_file_size(server, name_first) == len(source_bytes)
 
-    name_second = production.upload_ref_audio_via_http(profile, server)
+    name_second = qwen3_comfy.upload_ref_audio_via_http(source, PROFILE_ID, server)
 
     assert name_second == name_first
     assert handler.upload_count == 1, '同名同大小必須沿用、不得重傳'
@@ -132,14 +135,13 @@ def test_http_upload_conflict_size_mismatch_raises(fake_comfy, tmp_path: Path, m
     '''http 模式：input 已有同名但大小不同的檔案時報錯、不覆蓋。'''
     server, input_dir, _handler = fake_comfy
     _use_defaults(monkeypatch, tmp_path)
-    profile = _profile(tmp_path)
-    source = Path(profile['ref_audio_path'])
-    expected_name = production.build_ref_input_name(source, profile)
+    source = _ref_source(tmp_path)
+    expected_name = qwen3_comfy.build_ref_input_name(source, PROFILE_ID)
     input_dir.mkdir(parents=True, exist_ok=True)
     (input_dir / expected_name).write_bytes(b'different-length-content!')
 
     with pytest.raises(FileExistsError):
-        production.upload_ref_audio_via_http(profile, server)
+        qwen3_comfy.upload_ref_audio_via_http(source, PROFILE_ID, server)
 
     assert (input_dir / expected_name).read_bytes() == b'different-length-content!', '既有檔案不得被覆蓋'
 
@@ -173,21 +175,20 @@ def test_copy_mode_regression_bit_identical(tmp_path: Path, monkeypatch: pytest.
         AVB_COMFY_REF_UPLOAD_MODE='copy',
         AVB_COMFY_INPUT_DIR=str(input_dir),
     )
-    profile = _profile(tmp_path)
-    source = Path(profile['ref_audio_path'])
+    source = _ref_source(tmp_path)
 
-    name = production.prepare_ref_audio(profile, '127.0.0.1:65500')
+    name = qwen3_comfy.prepare_ref_audio(source, PROFILE_ID, '127.0.0.1:65500')
 
     target = input_dir / name
     assert target.read_bytes() == source.read_bytes()
     first_mtime = target.stat().st_mtime_ns
 
-    assert production.prepare_ref_audio(profile, '127.0.0.1:65500') == name
+    assert qwen3_comfy.prepare_ref_audio(source, PROFILE_ID, '127.0.0.1:65500') == name
     assert target.stat().st_mtime_ns == first_mtime, '重跑必須沿用既有檔、不得重寫'
 
     target.write_bytes(b'tampered')
     with pytest.raises(FileExistsError):
-        production.prepare_ref_audio(profile, '127.0.0.1:65500')
+        qwen3_comfy.prepare_ref_audio(source, PROFILE_ID, '127.0.0.1:65500')
 
 
 def test_prepare_ref_audio_uses_http_mode_by_default(fake_comfy, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -195,9 +196,9 @@ def test_prepare_ref_audio_uses_http_mode_by_default(fake_comfy, tmp_path: Path,
     server, input_dir, handler = fake_comfy
     local_input = tmp_path / 'local_input_should_stay_empty'
     _use_defaults(monkeypatch, tmp_path, AVB_COMFY_INPUT_DIR=str(local_input))
-    profile = _profile(tmp_path)
+    source = _ref_source(tmp_path)
 
-    name = production.prepare_ref_audio(profile, server)
+    name = qwen3_comfy.prepare_ref_audio(source, PROFILE_ID, server)
 
     assert (input_dir / name).exists()
     assert handler.upload_count == 1

@@ -4,23 +4,17 @@ import argparse
 import csv
 import json
 import traceback
-import wave
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from app_config import get_app_config
-from comfy_client import (
-    DEFAULT_SERVER,
-    ComfyUIError,
-    download_output_file,
-    extract_output_files,
-    replace_workflow_fields,
-    run_workflow,
-)
+from comfy_client import DEFAULT_SERVER
+from engines import DesignVoiceRequest, TTSEngine, get_active_engine
 from pipeline_common import (
     build_voice_design_filename as build_filename,
     build_voice_design_seed as build_candidate_seed,
+    finalize_engine_wav,
     safe_filename_part,
 )
 
@@ -28,7 +22,6 @@ from pipeline_common import (
 # 專案根目錄與第一階段 Voice Design 相關路徑。
 ROOT_DIR = Path(__file__).resolve().parents[1]
 VOICE_DESIGN_CSV = ROOT_DIR / "data" / "voice_design.csv"
-WORKFLOW_JSON = ROOT_DIR / "workflows" / "qwen_tts_voice_design_api.json"
 OUT_DIR = ROOT_DIR / "out" / "voice_design_candidates"
 LOG_DIR = ROOT_DIR / "logs"
 MANIFEST_CSV = LOG_DIR / "voice_design_manifest.csv"
@@ -154,19 +147,6 @@ def load_voice_design() -> list[dict[str, Any]]:
     return design
 
 
-def load_workflow() -> dict[str, Any]:
-    """讀取 ComfyUI 匯出的 Voice Design API workflow JSON。"""
-    if not WORKFLOW_JSON.exists():
-        raise FileNotFoundError(f"找不到 workflow：{WORKFLOW_JSON}")
-
-    with WORKFLOW_JSON.open("r", encoding="utf-8") as file:
-        workflow = json.load(file)
-
-    if not isinstance(workflow, dict):
-        raise ValueError(f"workflow 必須是 JSON object：{WORKFLOW_JSON}")
-    return workflow
-
-
 def build_output_path(row: dict[str, Any], candidate_number: int) -> Path:
     """建立候選音色在 out/voice_design_candidates 底下的輸出路徑。"""
     character_id = safe_filename_part(row["character_id"])
@@ -247,86 +227,35 @@ def write_error(row: dict[str, Any], candidate_number: int | str, output_path: P
     )
 
 
-def save_comfy_audio_as_wav(server: str, output_files: list[dict[str, str]], output_path: Path) -> str:
-    """下載 ComfyUI 第一個 audio 輸出，必要時轉成 wav 存到指定路徑。"""
-    audio_files = [item for item in output_files if item.get("kind") == "audio"]
-    if not audio_files:
-        raise ComfyUIError("ComfyUI history 沒有 audio 輸出")
+def generate_candidate(engine: TTSEngine, row: dict[str, Any], candidate_number: int) -> str:
+    """依單列 voice_design 設定產生一個候選音色。
 
-    if output_path.exists():
-        raise FileExistsError(f"目標 wav 已存在，停止覆蓋：{output_path}")
-
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    source = audio_files[0]
-    source_name = source["filename"]
-    source_suffix = Path(source_name).suffix or ".audio"
-    temp_path = output_path.with_name(f"{output_path.stem}.__comfy_tmp{source_suffix}")
-    temp_path.write_bytes(download_output_file(server, source))
-
-    try:
-        if temp_path.suffix.lower() == ".wav":
-            with wave.open(str(temp_path), "rb") as wav_file:
-                duration = wav_file.getnframes() / wav_file.getframerate()
-            if duration > DEFAULT_MAX_DURATION_SECONDS:
-                raise ComfyUIError(f"音訊過長，疑似生成雜音：{duration:.2f}s > {DEFAULT_MAX_DURATION_SECONDS:.2f}s")
-
-            if output_path.exists():
-                raise FileExistsError(f"目標 wav 已存在，停止覆蓋：{output_path}")
-            temp_path.replace(output_path)
-        else:
-            try:
-                import soundfile as sf
-            except ModuleNotFoundError as error:
-                raise ComfyUIError("需要安裝 soundfile 才能把 ComfyUI 非 wav 輸出轉成 wav") from error
-
-            audio_data, sample_rate = sf.read(str(temp_path), always_2d=False)
-            duration = len(audio_data) / sample_rate if sample_rate else 0
-            if duration > DEFAULT_MAX_DURATION_SECONDS:
-                raise ComfyUIError(f"音訊過長，疑似生成雜音：{duration:.2f}s > {DEFAULT_MAX_DURATION_SECONDS:.2f}s")
-
-            if output_path.exists():
-                raise FileExistsError(f"目標 wav 已存在，停止覆蓋：{output_path}")
-            sf.write(str(output_path), audio_data, sample_rate)
-            temp_path.unlink(missing_ok=True)
-    except Exception:
-        temp_path.unlink(missing_ok=True)
-        raise
-
-    subfolder = source.get("subfolder", "")
-    return f"{subfolder}/{source_name}" if subfolder else source_name
-
-
-def generate_candidate(server: str, workflow_template: dict[str, Any], row: dict[str, Any], candidate_number: int) -> str:
-    """依單列 voice_design 設定產生一個候選音色。"""
+    管線層職責：skip-exists、seed 與檔名計算、時長檢查、manifest；引擎只負責生成音訊。
+    """
     output_path = build_output_path(row, candidate_number)
     if output_path.exists():
         print(f"略過已存在音檔：{output_path}")
         write_manifest(row, candidate_number, output_path, "", "skipped_exists")
         return "skipped_exists"
 
-    filename_prefix = output_path.stem
-    workflow = replace_workflow_fields(
-        workflow_template,
-        text=str(row["audition_text"]).strip(),
-        filename_prefix=filename_prefix,
-        extra_inputs={
-            "voice_instruction": str(row["voice_design_prompt"]).strip(),
-            "voice_design_prompt": str(row["voice_design_prompt"]).strip(),
-            "seed": build_candidate_seed(row, candidate_number),
-            "max_new_tokens": DEFAULT_MAX_NEW_TOKENS,
-        },
+    result = engine.design_voice(
+        DesignVoiceRequest(
+            text=str(row["audition_text"]).strip(),
+            voice_prompt=str(row["voice_design_prompt"]).strip(),
+            seed=build_candidate_seed(row, candidate_number),
+            max_new_tokens=DEFAULT_MAX_NEW_TOKENS,
+            filename_prefix=output_path.stem,
+            output_path=output_path,
+        )
     )
-
-    prompt_id, history = run_workflow(server, workflow)
-    source_output = save_comfy_audio_as_wav(server, extract_output_files(history), output_path)
+    finalize_engine_wav(result.temp_wav_path, output_path, DEFAULT_MAX_DURATION_SECONDS)
     print(f"完成候選音色：{output_path}")
-    write_manifest(row, candidate_number, output_path, source_output or prompt_id, "generated_comfy")
+    write_manifest(row, candidate_number, output_path, result.source_output or result.prompt_id, "generated_comfy")
     return "generated"
 
 
 def generate_row(
-    server: str,
-    workflow_template: dict[str, Any],
+    engine: TTSEngine,
     row: dict[str, Any],
     progress: dict[str, Any] | None = None,
 ) -> None:
@@ -334,7 +263,7 @@ def generate_row(
     for candidate_number in range(1, int(row["audition_count"]) + 1):
         output_path = build_output_path(row, candidate_number)
         try:
-            status = generate_candidate(server, workflow_template, row, candidate_number)
+            status = generate_candidate(engine, row, candidate_number)
             if progress is not None:
                 report_candidate_progress(progress, row, output_path, status=status)
         except Exception as error:
@@ -362,13 +291,14 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
-    """批次讀取 voice_design.csv 並透過 ComfyUI 產生候選音色。"""
+    """批次讀取 voice_design.csv 並透過 active 引擎（預設 qwen3_comfy）產生候選音色。"""
     args = parse_args()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     LOG_DIR.mkdir(parents=True, exist_ok=True)
 
     try:
-        workflow_template = load_workflow()
+        engine = get_active_engine(args.server)
+        engine.ensure_ready("voice_design")
         voice_design = load_voice_design()
     except Exception as error:
         print("初始化失敗，已寫入 logs/errors.csv")
@@ -385,7 +315,7 @@ def main() -> None:
     }
     emit_progress(progress["enabled"], "run_start", total=progress["total"])
     for row in voice_design:
-        generate_row(args.server, workflow_template, row, progress)
+        generate_row(engine, row, progress)
     emit_progress(
         progress["enabled"],
         "run_summary",

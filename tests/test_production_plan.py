@@ -96,7 +96,8 @@ def test_plan_skip_count_matches_batch_manifest(tmp_path: Path, monkeypatch) -> 
     monkeypatch.setattr(production, 'MANIFEST_CSV', manifest)
 
     plan = TestClient(create_app(store=store)).get('/api/production/plan').json()
-    status = production.generate_take('unused', {}, line, profile, 1)
+    # skip-exists 屬管線層；引擎在略過路徑完全不被使用，傳 None 即可。
+    status = production.generate_take(None, line, profile, 1)
 
     with manifest.open('r', encoding='utf-8-sig', newline='') as file:
         skipped = sum(row['status'] == 'skipped_exists' for row in csv.DictReader(file))

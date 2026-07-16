@@ -15,6 +15,13 @@ import batch_generate_from_profile as production
 import batch_voice_design as voice_design
 
 
+class _FakeEngine:
+    '''progress 測試用假引擎：不做任何事（生成行為由 fake generate_* 模擬）。'''
+
+    def ensure_ready(self, stage: str) -> None:
+        return None
+
+
 def _split_output(text: str) -> tuple[list[str], list[dict[str, object]]]:
     '''把人類輸出與 @@PROGRESS JSON 行分開。'''
     human: list[str] = []
@@ -35,11 +42,11 @@ def test_voice_design_progress_and_disabled_output_match(tmp_path: Path, monkeyp
     ]
     monkeypatch.setattr(voice_design, 'OUT_DIR', tmp_path / 'voice_out')
     monkeypatch.setattr(voice_design, 'LOG_DIR', tmp_path / 'logs')
-    monkeypatch.setattr(voice_design, 'load_workflow', lambda: {})
+    monkeypatch.setattr(voice_design, 'get_active_engine', lambda server: _FakeEngine())
     monkeypatch.setattr(voice_design, 'load_voice_design', lambda: rows)
     monkeypatch.setattr(voice_design, 'write_error', lambda *args: None)
 
-    def fake_generate(server, workflow, row, candidate_number):
+    def fake_generate(engine, row, candidate_number):
         '''模擬 generated、skipped 與 error，完全不產生音檔。'''
         if row['character_id'] == 'B':
             raise RuntimeError('模擬候選失敗')
@@ -91,12 +98,12 @@ def test_production_progress_counts_missing_profile_per_take(tmp_path: Path, mon
     profiles = [{'character_id': 'A', 'profile_id': 'A_PROFILE'}]
     monkeypatch.setattr(production, 'OUT_DIR', tmp_path / 'production_out')
     monkeypatch.setattr(production, 'LOG_DIR', tmp_path / 'logs')
-    monkeypatch.setattr(production, 'load_workflow', lambda: {})
+    monkeypatch.setattr(production, 'get_active_engine', lambda server: _FakeEngine())
     monkeypatch.setattr(production, 'load_script', lambda: lines)
     monkeypatch.setattr(production, 'load_profiles', lambda: profiles)
     monkeypatch.setattr(production, 'write_error', lambda *args: None)
 
-    def fake_generate(server, workflow, line, profile, take_number):
+    def fake_generate(engine, line, profile, take_number):
         '''模擬一筆生成與一筆略過，不碰 ComfyUI 或 wav。'''
         if take_number == 2:
             print('略過已存在音檔：mock.wav')
