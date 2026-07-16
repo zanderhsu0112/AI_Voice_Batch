@@ -25,14 +25,13 @@ def _python_command(source: str) -> list[str]:
 
 
 def test_default_commands_use_unbuffered_mode_and_progress_flag(tmp_path: Path) -> None:
-    '''六種命令都需使用 python -u，兩階段任務另帶 progress-json。'''
+    '''五種命令都需使用 python -u，兩階段任務另帶 progress-json。'''
     manager = JobManager(tmp_path)
 
     voice = manager._default_command('voice_design', '127.0.0.1:8188')
     production = manager._default_command('production', '')
     review = manager._default_command('review', '')
     smoke = manager._default_command('test_one_line', '')
-    v1 = manager._default_command('v1', '')
     v2 = manager._default_command('v2', '127.0.0.1:8188')
 
     assert voice[:2] == [sys.executable, '-u']
@@ -41,7 +40,6 @@ def test_default_commands_use_unbuffered_mode_and_progress_flag(tmp_path: Path) 
     assert '--progress-json' in production
     assert review[-1] == 'review'
     assert smoke[-1].endswith('test_one_line.py')
-    assert v1[-1].endswith('batch_generate.py')
     assert v2[-3].endswith('batch_generate_comfy.py')
     assert v2[-2:] == ['--server', '127.0.0.1:8188']
 

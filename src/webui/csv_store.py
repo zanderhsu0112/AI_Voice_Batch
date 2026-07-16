@@ -132,15 +132,6 @@ def _validate_script(rows: list[dict[str, str]]) -> list[CsvValidationIssue]:
     return issues
 
 
-def _validate_characters(rows: list[dict[str, str]]) -> list[CsvValidationIssue]:
-    '''驗證舊版角色與內建音色對照表。'''
-    issues: list[CsvValidationIssue] = []
-    for row_number, row in enumerate(rows, start=1):
-        issues.extend(_required(row, row_number, ('character_id', 'speaker', 'language')))
-    issues.extend(_unique(rows, 'character_id'))
-    return issues
-
-
 SCHEMAS: dict[str, CsvSchema] = {
     'voice_design': CsvSchema(
         ('voice_id', 'character_id', 'voice_design_prompt', 'audition_text', 'audition_count'),
@@ -157,10 +148,6 @@ SCHEMAS: dict[str, CsvSchema] = {
     'script': CsvSchema(
         ('line_id', 'character_id', 'text', 'emotion', 'take_count'),
         _validate_script,
-    ),
-    'characters': CsvSchema(
-        ('character_id', 'speaker', 'language', 'base_instruct'),
-        _validate_characters,
     ),
 }
 

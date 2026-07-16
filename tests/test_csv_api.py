@@ -56,7 +56,7 @@ def test_get_csv_returns_schema_and_rows(tmp_path: Path) -> None:
 
 
 def test_unknown_csv_is_rejected(tmp_path: Path) -> None:
-    '''路徑參數不得繞過五張表白名單。'''
+    '''路徑參數不得繞過資料表白名單。'''
     client, _ = _client(tmp_path)
 
     assert client.get('/api/csv/unknown').status_code == 404

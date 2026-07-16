@@ -1,11 +1,11 @@
 # Qwen3-TTS 角色語音批次生成器工作規則
 
 - 不要覆蓋已存在的 wav。
-- 不要刪除 `out/voices` 裡的檔案。
+- 不要刪除 `out/` 裡的音訊檔案（含歷史輸出 `out/voices`）。
 - 所有 Python 程式都要有中文註解。
 - 失敗時要寫入 `logs/errors.csv`。
-- 成功時要寫入 `logs/manifest.csv`。
-- 第一版不要接 ComfyUI API。
+- 成功時要寫入對應 manifest CSV（階段① `logs/voice_design_manifest.csv`、階段② `logs/production_manifest.csv`）。
+- 生成一律經 ComfyUI API 的兩階段管線（voice-design → production）；v1 本機直跑已於 v1.2 退役（歷史見 git）。
 
 ## 使用方式
 
@@ -15,16 +15,18 @@
 pip install -r requirements.txt
 ```
 
+Web 控制台（主要入口）：雙擊 `run_webui.bat`。
+
+CLI 總控：
+
+```powershell
+run_pipeline.bat {check|voice-design|apply-selection|production|review}
+```
+
 測試單句：
 
 ```powershell
 python src/test_one_line.py
-```
-
-批次生成：
-
-```powershell
-python src/batch_generate.py
 ```
 
 ## Web 控制台增補規則（2026-07 起）

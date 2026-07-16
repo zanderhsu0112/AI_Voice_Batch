@@ -1050,15 +1050,8 @@
     </div>
     <div class="tools-section" data-tools-body="legacy">
       <details class="panel legacy-tools">
-        <summary>v1／v2 保留功能</summary>
+        <summary>v2 保留功能</summary>
         <div class="legacy-body">
-          <div class="page-action-bar">
-            <span class="dim">v1 使用本機 Qwen CustomVoice 與 <span class="mono">characters.csv</span>。</span>
-            <span class="spacer"></span>
-            <button type="button" id="btn-v1-job" data-job-type="v1">執行 v1</button>
-          </div>
-          <div id="characters-editor"></div>
-          <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
           <div class="page-action-bar">
             <span class="dim">v2 使用既有 ComfyUI 單句 workflow；設定的 server 覆寫會一併傳入。</span>
             <span class="spacer"></span>
@@ -1236,7 +1229,7 @@ document.addEventListener("play", event => {
 
 /* ===== 全域任務面板 ===== */
 const JOB_LABELS = {
-  voice_design: "音色設計", production: "正式台詞生成", v1: "v1 批次生成",
+  voice_design: "音色設計", production: "正式台詞生成",
   v2: "v2 ComfyUI 生成", test_one_line: "單句冒煙測試", review: "重建靜態試聽頁",
 };
 const ACTIVE_JOB_STATES = new Set(["running", "cancelling"]);
@@ -1558,7 +1551,6 @@ async function refreshSmokePlayer(showToast = false) {
 }
 
 $("#btn-smoke-job").addEventListener("click", () => startWebJob("test_one_line"));
-$("#btn-v1-job").addEventListener("click", () => startWebJob("v1"));
 $("#btn-v2-job").addEventListener("click", () => startWebJob("v2"));
 
 /* ===== CSV 通用表格工具 ===== */
@@ -1603,12 +1595,6 @@ function parseClipboard(text) {
 }
 
 function activeCsvEditor() {
-  // 工具抽屜開啟時，Ctrl+S 優先給抽屜內的編輯器（v1 characters）。
-  if ($("#tools-drawer")?.classList.contains("open")) {
-    const drawerEditor = Array.from(CSV_EDITORS.values())
-      .find(editor => editor.host.closest("#tools-drawer") && editor.columns.length);
-    if (drawerEditor) return drawerEditor;
-  }
   const activePage = document.querySelector(".page.active");
   if (!activePage) return null;
   const candidates = Array.from(CSV_EDITORS.values())
@@ -2006,21 +1992,6 @@ Object.assign(CsvEditor.prototype, {
   },
 });
 
-/* ===== 舊版 characters.csv 編輯器 ===== */
-const charactersEditor = new CsvEditor({
-  name: "characters",
-  tab: "drawer",
-  host: "#characters-editor",
-  labels: {
-    character_id: "character_id",
-    speaker: "speaker",
-    language: "language",
-    base_instruct: "base instruct",
-  },
-  multiline: ["base_instruct"],
-  mono: ["character_id", "speaker", "language"],
-});
-
 /* ===== 工作區切換（v1.1：總覽／音色／台詞＋工具抽屜）===== */
 const TAB_TITLES = {overview: "總覽", voices: "音色", lines: "台詞"};
 
@@ -2100,7 +2071,6 @@ function switchToolsSection(section) {
     body.classList.toggle("active", body.dataset.toolsBody === section)
   );
   if (section === "logs") loadLogs();
-  if (section === "legacy" && !charactersEditor.columns.length) charactersEditor.load();
 }
 
 $("#btn-tools-drawer").addEventListener("click", () => openToolsDrawer());
