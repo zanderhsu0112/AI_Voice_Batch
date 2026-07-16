@@ -233,10 +233,9 @@ replace_workflow_fields(workflow, text, filename_prefix, extra_inputs=None) -> d
 extract_output_files(history) -> [{"filename","subfolder","type","kind"}]
     # 掃 history["outputs"]，收 audio/images/videos/gifs
 download_output_file(server, output_file) -> bytes   # GET /view?filename=...
-extract_output_paths(history) -> [str]               # 原 v2 使用的舊介面（v2 已退役，C4 死碼清掃處理）
 ```
 
-已知小瑕疵：檔案頂部 `DEFAULT_SERVER` 重複定義兩次（無害）；`open_websocket` 的型別註解 `websocket.WebSocket` 寫在函式簽名上，但 `import websocket` 在函式內部（因 `from __future__ import annotations` 而不會爆，屬技術債）。
+（v1.2 C4 已清掃：`DEFAULT_SERVER` 重複定義移除；`websocket` 型別改走 `TYPE_CHECKING`，執行期仍延遲匯入以保留缺套件時的中文指引；原 v2 專用的 `extract_output_paths` 已隨 v2 退役移除。）
 
 ### 5.5 / 5.6 v1・v2（已退役）
 

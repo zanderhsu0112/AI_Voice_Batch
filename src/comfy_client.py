@@ -3,18 +3,17 @@ from __future__ import annotations
 import copy
 import json
 import uuid
-from pathlib import PurePosixPath
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
+if TYPE_CHECKING:
+    # 只供型別註解使用；執行期在 open_websocket 內延遲匯入，缺套件時給中文指引。
+    import websocket
+
 
 # ComfyUI API 預設位置；可由 batch 腳本的參數覆寫。
-DEFAULT_SERVER = "127.0.0.1:8188"
-
-
-# ComfyUI API 預設埠號，使用者可在 batch 程式用參數覆蓋。
 DEFAULT_SERVER = "127.0.0.1:8188"
 
 
@@ -197,17 +196,6 @@ def extract_output_files(history: dict[str, Any]) -> list[dict[str, str]]:
                 )
 
     return output_files
-
-
-def extract_output_paths(history: dict[str, Any]) -> list[str]:
-    """從 ComfyUI history 取出輸出檔案路徑字串，供既有批次流程沿用。"""
-    output_paths: list[str] = []
-    for output_file in extract_output_files(history):
-        subfolder = output_file["subfolder"]
-        filename = output_file["filename"]
-        output_paths.append(str(PurePosixPath(subfolder) / filename) if subfolder else filename)
-
-    return output_paths
 
 
 def download_output_file(server: str, output_file: dict[str, str]) -> bytes:
