@@ -46,7 +46,9 @@ D:\AI_Voice_Batch\
 ├── PROJECT_OVERVIEW.md            # 本文件
 ├── PLATFORM_TASKS.md              # v1.2 平台化任務書（清理／可攜性／多引擎）
 ├── WEBUI_PROGRESS.md              # 進度與交接紀錄（活文件）
-├── requirements.txt               # qwen-tts, soundfile, torch, pandas, websocket-client
+├── SETUP.md                       # 新電腦從零到聽見第一個 wav 的逐步指南
+├── environment.yml                # conda 環境鎖版（Python 3.12＋直接依賴鎖版；torch CUDA 例外見 SETUP）
+├── requirements.txt               # 不鎖版後備：qwen-tts, soundfile, torch, websocket-client, fastapi, uvicorn
 │
 ├── run_pipeline.bat               # CLI 總控入口：check / voice-design / apply-selection / production / review
 ├── run_webui.bat                  # Web 控制台入口（見 §11）
@@ -349,7 +351,7 @@ v1.1 依 `docs/archive/WEBUI_UX_TASKS.md` 完成 UX 簡化：角色為中心、�
 1. **總覽**：阻斷橫幅（僅在 ComfyUI 離線、profile 缺檔等 A 級問題時出現，附修復動作與「查看完整檢查」）；流程訊號條（每段可點、選音段直達該角色）；**角色卡片牆**（階段徽章 `未設計→已有候選→已定音→成品 N take`、每卡下一步按鈕、定音後 ref 快速播放、任務中就地進度環、需人工行動排前）；「＋ 新增角色」開精靈；全空狀態只有一顆大按鈕。
 2. **音色工作區**：左欄角色清單（徽章＋候選數）；右側三段式——①設計區（角色為單位的音色描述＋試音句清單，落盤仍為 `voice_design.csv` 留空沿用格式，主按鈕「生成候選」）、②候選區（波形、全鍵盤、A/B、重複標記；**「設為正式音色」＝一步定音**：單一確認框（ref_text 預填可改、profile_id/language 收進「進階」）自動完成 selection 寫入＋單角色 apply）、③定音狀態列（正式音色播放＋「重新選音」確認）。**專家模式**開關（記憶）切出 v1.0 完整表格層：voice_design 全欄表（沿用視覺化、檔名預覽、重排警告、貼上）、voice_profiles 直編（缺檔徽章、路徑檢查）、voice_selection 檢視＋手動「套用選音」。
 3. **台詞工作區**：引導層欄位只有 台詞｜角色（下拉）｜情緒（chips）｜狀態；新列自動帶入上一列角色與情緒；line_id 於儲存／生成時依前綴自動補齊（專家層可手改）；take 數用表頭全域預設（記憶）。**狀態欄＝行內成品**：`草稿→待生成→✓N takes（點擊行內展開試聽）→⚠（點擊展開最近一筆錯誤）`；主按鈕「生成」旁常駐預估（未定音角色可點直達選音）；「重試失敗」按鈕（skip-exists 補洞）；**畫廊檢視**切換保留 v1.0 成品試聽完整功能。
-4. **工具抽屜**（齒輪／`Alt+0`）：連線（server 覆寫、重新偵測）／完整檢查報告（v1.0 check 卡片）／紀錄（四頁籤、伺服器端分頁、traceback 展開複製、最近錯誤）／維護（開資料夾、重建靜態頁、冒煙測試）／常數唯讀。（v1.2 Phase C：舊版區已隨 v1/v2 退役移除。）
+4. **工具抽屜**（齒輪／`Alt+0`）：**連線與路徑**（session server 覆寫＋重新偵測；機器設定表單：server／探測清單／上傳模式／input 目錄，直寫 `config/app_config.json`；「測試連線與上傳」跑 round-trip）／完整檢查報告（v1.0 check 卡片＋環境依賴＋設定來源層）／紀錄（四頁籤、伺服器端分頁、traceback 展開複製、最近錯誤）／維護（開資料夾、重建靜態頁、冒煙測試）／常數唯讀。（v1.2 Phase C：舊版區已隨 v1/v2 退役移除；未建機器設定檔時總覽顯示引導橫幅直達連線與路徑。）
 
 **新增角色精靈**：四步 stepper（命名→描述＋試音句〔模板句一鍵套用〕→生成並內嵌試聽→定音完成 CTA「去寫台詞」），任一步可切換到完整工作區；落盤與工作區路徑完全一致。
 

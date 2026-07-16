@@ -4,9 +4,12 @@ import argparse
 import csv
 import hashlib
 import html
+import importlib.util
 import json
+import os
 import subprocess
 import sys
+import uuid
 import wave
 from collections import Counter
 from datetime import datetime
@@ -167,8 +170,77 @@ def _check_item(status: str, cli_line: str, message: str = "", fix: str = "") ->
     }
 
 
+def collect_ref_upload_items(server: str) -> list[dict[str, str]]:
+    """檢查 ref 上傳模式就緒度：http 走一次探測檔 round-trip，copy 檢查 input 目錄可寫。"""
+    import comfy_client
+
+    config = get_app_config()
+    mode = config.get("comfy.ref_upload_mode")
+    items: list[dict[str, str]] = []
+    if mode == "http":
+        probe_name = "avb_doctor_probe.bin"
+        probe_data = b"AVB-doctor-probe"
+        try:
+            existing_size = comfy_client.get_input_file_size(server, probe_name)
+            if existing_size is None:
+                comfy_client.upload_input_file(server, probe_name, probe_data)
+                verified_size = comfy_client.get_input_file_size(server, probe_name)
+                if verified_size != len(probe_data):
+                    raise comfy_client.ComfyUIError(
+                        f"探測檔上傳後大小不符：預期 {len(probe_data)}，實際 {verified_size}"
+                    )
+                items.append(_check_item("pass", f"[OK] ref 上傳（http）round-trip 正常（已上傳探測檔 {probe_name}）"))
+            elif existing_size == len(probe_data):
+                items.append(_check_item("pass", "[OK] ref 上傳（http）就緒（探測檔已存在且大小一致）"))
+            else:
+                items.append(
+                    _check_item(
+                        "fail",
+                        f"[失敗] input 已有同名探測檔但大小不符：{probe_name}",
+                        f"input 已有同名探測檔但大小不符：{probe_name}",
+                        "請到 ComfyUI input 目錄移除該探測檔後重新檢查。",
+                    )
+                )
+        except Exception as error:
+            items.append(
+                _check_item(
+                    "fail",
+                    f"[失敗] ref 上傳（http）round-trip 失敗：{error}",
+                    str(error),
+                    "請確認 ComfyUI 版本支援 /upload/image 端點，或改用 copy 模式（comfy.ref_upload_mode）。",
+                )
+            )
+    else:
+        input_dir = Path(config.get("comfy.input_dir"))
+        if not input_dir.exists():
+            items.append(
+                _check_item(
+                    "fail",
+                    f"[失敗] copy 模式的 input 目錄不存在：{input_dir}",
+                    f"copy 模式的 input 目錄不存在：{input_dir}",
+                    "請確認 ComfyUI 安裝位置並在設定的 comfy.input_dir 填入正確路徑。",
+                )
+            )
+        else:
+            probe_path = input_dir / f".avb_doctor_probe_{uuid.uuid4().hex}.tmp"
+            try:
+                probe_path.write_bytes(b"probe")
+                probe_path.unlink()
+                items.append(_check_item("pass", f"[OK] ref 上傳（copy）input 目錄可寫：{input_dir}"))
+            except OSError as error:
+                items.append(
+                    _check_item(
+                        "fail",
+                        f"[失敗] copy 模式的 input 目錄不可寫：{error}",
+                        str(error),
+                        "請檢查目錄權限，或改用 http 模式（comfy.ref_upload_mode）。",
+                    )
+                )
+    return items
+
+
 def collect_comfyui_section(preferred_server: str | None) -> dict[str, Any]:
-    """蒐集 ComfyUI 連線與 queue 狀態。"""
+    """蒐集 ComfyUI 連線與 queue 狀態，連線成功時一併檢查 ref 上傳就緒度。"""
     items: list[dict[str, str]] = []
     server = ""
     try:
@@ -184,6 +256,7 @@ def collect_comfyui_section(preferred_server: str | None) -> dict[str, Any]:
                 f"佇列狀態：執行中 {running}、等待中 {pending}",
             )
         )
+        items.extend(collect_ref_upload_items(server))
     except Exception as error:
         items.append(
             _check_item(
@@ -274,6 +347,73 @@ def collect_outputs_section() -> dict[str, Any]:
     }
 
 
+def collect_environment_section() -> dict[str, Any]:
+    """蒐集執行環境：Python／conda、必要與選用依賴、config 檔存在性（P4 doctor）。"""
+    items: list[dict[str, str]] = []
+    items.append(_check_item("pass", f"[OK] Python {sys.version.split()[0]}：{sys.executable}"))
+
+    conda_env = os.environ.get("CONDA_DEFAULT_ENV", "")
+    if conda_env:
+        items.append(_check_item("pass", f"[OK] conda 環境：{conda_env}"))
+    else:
+        items.append(
+            _check_item(
+                "warn",
+                "[未偵測] 未在 conda 環境內執行",
+                "未在 conda 環境內執行",
+                "建議依 SETUP.md 建立並啟用 qwen3-tts 環境後再執行。",
+            )
+        )
+
+    # 必要依賴：缺少即無法跑 webui 或兩階段管線。
+    required_packages = {
+        "fastapi": "Web 控制台",
+        "uvicorn": "Web 控制台",
+        "soundfile": "兩階段音訊轉檔",
+        "websocket": "ComfyUI WebSocket（websocket-client）",
+    }
+    for module_name, purpose in required_packages.items():
+        if importlib.util.find_spec(module_name) is not None:
+            items.append(_check_item("pass", f"[OK] 依賴 {module_name}（{purpose}）"))
+        else:
+            items.append(
+                _check_item(
+                    "fail",
+                    f"[缺依賴] {module_name}（{purpose}）",
+                    f"缺少依賴 {module_name}（{purpose}）",
+                    "請在 qwen3-tts 環境執行 pip install -r requirements.txt。",
+                )
+            )
+
+    # 選用依賴：只影響單句冒煙測試（本機直跑 Qwen3-TTS）。
+    for module_name in ("torch", "qwen_tts"):
+        if importlib.util.find_spec(module_name) is not None:
+            items.append(_check_item("pass", f"[OK] 依賴 {module_name}（單句冒煙測試）"))
+        else:
+            items.append(
+                _check_item(
+                    "warn",
+                    f"[缺依賴] {module_name}（僅影響單句冒煙測試）",
+                    f"缺少依賴 {module_name}（僅影響單句冒煙測試，兩階段管線不受影響）",
+                    "需要冒煙測試時再安裝：pip install -r requirements.txt。",
+                )
+            )
+
+    config_path = get_app_config().config_path
+    if config_path.exists():
+        items.append(_check_item("pass", f"[OK] 機器設定檔：{config_path.relative_to(ROOT_DIR) if config_path.is_relative_to(ROOT_DIR) else config_path}"))
+    else:
+        items.append(
+            _check_item(
+                "pass",
+                "[未建立] config/app_config.json（使用內建預設）",
+                "尚未建立機器設定檔，目前全部使用內建預設",
+                "如需指定 ComfyUI 位址或路徑，可複製 config/app_config.example.json 或在工具抽屜「連線與路徑」設定。",
+            )
+        )
+    return {"id": "environment", "title": "環境與依賴", "items": items}
+
+
 def collect_settings_section() -> dict[str, Any]:
     """蒐集每一項機器層設定的生效值與來源層（讓「為什麼連到這台」一眼可查）。"""
     source_labels = {"cli": "CLI 參數", "env": "環境變數", "config": "config/app_config.json", "default": "內建預設"}
@@ -301,6 +441,7 @@ def collect_check_report(preferred_server: str | None = None) -> dict[str, Any]:
             collect_workflows_section(),
             collect_csv_section(),
             collect_outputs_section(),
+            collect_environment_section(),
             collect_settings_section(),
         ],
     }

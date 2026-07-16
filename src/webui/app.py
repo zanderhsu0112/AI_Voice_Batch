@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import csv
+import json
 import mimetypes
 import os
 from pathlib import Path
@@ -11,7 +12,7 @@ from fastapi import FastAPI, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 
 import run_pipeline
-from app_config import get_app_config
+from app_config import ConfigError, get_app_config, save_machine_config
 from pipeline_common import build_production_filename, safe_filename_part
 
 from webui.csv_store import CsvStore, CsvValidationError, csv_store
@@ -339,6 +340,7 @@ def create_app(
     manager: JobManager | None = None,
     config_store: SettingsStore | None = None,
     folder_opener: Callable[[Path], None] | None = None,
+    machine_config_path: Path | None = None,
 ) -> FastAPI:
     """組裝 FastAPI 應用：靜態頁與 API 路由。"""
     app = FastAPI(title="AI_Voice_Batch Web 控制台", docs_url=None, redoc_url=None)
@@ -547,6 +549,50 @@ def create_app(
             'production_max_seconds': _as_display_number(app_config.get('generation.max_duration_stage2')),
         }
         return JSONResponse(payload)
+
+    @app.get('/api/app-config')
+    def api_get_app_config() -> JSONResponse:
+        '''機器層設定：每鍵生效值與來源層、config 檔原始內容與存在狀態。'''
+        app_config = get_app_config()
+        config_path = machine_config_path or app_config.config_path
+        file_payload: dict[str, Any] = {}
+        if config_path.exists():
+            try:
+                file_payload = json.loads(config_path.read_text(encoding='utf-8'))
+            except (OSError, json.JSONDecodeError):
+                file_payload = {}
+        return JSONResponse({
+            'entries': app_config.report(),
+            'file': file_payload,
+            'config_path': str(config_path),
+            'config_exists': config_path.exists(),
+        })
+
+    @app.put('/api/app-config')
+    def api_put_app_config(payload: dict[str, Any]) -> JSONResponse:
+        '''驗證並原子寫入 config/app_config.json，成功後重新載入全域設定。'''
+        try:
+            save_machine_config(payload, machine_config_path)
+        except ConfigError as error:
+            return JSONResponse(status_code=422, content={'message': str(error)})
+        except OSError as error:
+            return JSONResponse(status_code=500, content={'message': f'寫入設定檔失敗：{error}'})
+        return api_get_app_config()
+
+    @app.post('/api/app-config/test')
+    def api_test_app_config(payload: dict[str, Any] | None = None) -> JSONResponse:
+        '''測試連線與上傳：偵測 ComfyUI ＋ 依目前上傳模式跑 round-trip。'''
+        preferred = str((payload or {}).get('server') or '').strip() or None
+        items: list[dict[str, str]] = []
+        try:
+            server = run_pipeline.detect_server(preferred)
+            items.append({'status': 'pass', 'message': f'已連線 ComfyUI：{server}'})
+            for item in run_pipeline.collect_ref_upload_items(server):
+                items.append({'status': item['status'], 'message': item['message']})
+        except Exception as error:
+            items.append({'status': 'fail', 'message': str(error)})
+        ok = all(item['status'] != 'fail' for item in items)
+        return JSONResponse({'ok': ok, 'items': items})
 
     @app.put('/api/settings')
     def api_put_settings(payload: dict[str, Any]) -> JSONResponse:

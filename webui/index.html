@@ -781,6 +781,12 @@
     <!-- 總覽 -->
     <section class="page active" id="page-overview">
       <div id="blocking-banner" hidden></div>
+      <div id="config-hint" class="panel" hidden>
+        <b>尚未建立機器設定檔</b>
+        <span class="dim">目前使用內建預設（本機 ComfyUI、自動偵測埠）。換電腦或連遠端 ComfyUI 時，到「連線與路徑」設定一次即可。</span>
+        <button type="button" id="btn-config-hint-open">前往連線與路徑</button>
+        <button type="button" id="btn-config-hint-dismiss">不再提醒</button>
+      </div>
       <div class="toolbar">
         <span class="dim" id="check-time"></span>
         <span class="spacer"></span>
@@ -963,7 +969,7 @@
     <button type="button" id="btn-close-tools-drawer" aria-label="關閉工具抽屜">✕</button>
   </div>
   <div class="tools-drawer-tabs" id="tools-drawer-tabs">
-    <button type="button" data-tools-section="connection" class="active">連線</button>
+    <button type="button" data-tools-section="connection" class="active">連線與路徑</button>
     <button type="button" data-tools-section="check">完整檢查報告</button>
     <button type="button" data-tools-section="logs">紀錄</button>
     <button type="button" data-tools-section="maintenance">維護</button>
@@ -979,6 +985,31 @@
           <button type="button" id="btn-settings-redetect">重新偵測</button>
         </div>
         <p class="dim" id="settings-save-state">載入設定中…</p>
+      </div>
+      <div class="panel" style="margin-top:16px">
+        <h3>機器設定（config/app_config.json）</h3>
+        <p class="dim">跟這台電腦有關的設定；留空的欄位使用內建預設。優先序：CLI ＞ AVB_ 環境變數 ＞ 本檔 ＞ 內建預設。</p>
+        <div class="setting-field">
+          <label>ComfyUI 位址（留空＝auto 自動偵測）<input id="appcfg-server" placeholder="auto 或 192.168.1.50:8188" autocomplete="off"></label>
+        </div>
+        <div class="setting-field">
+          <label>探測清單（逗號分隔，可加區網位址）<input id="appcfg-probe-hosts" placeholder="127.0.0.1:8000, 127.0.0.1:8188, 127.0.0.1:8189, 127.0.0.1:8190" autocomplete="off"></label>
+        </div>
+        <div class="setting-field">
+          <label>ref 上傳模式<select id="appcfg-upload-mode">
+            <option value="">預設（http）</option>
+            <option value="http">http（走上傳 API，支援遠端）</option>
+            <option value="copy">copy（複製進本機 input 目錄）</option>
+          </select></label>
+          <label>ComfyUI input 目錄（copy 模式用）<input id="appcfg-input-dir" placeholder="留空＝家目錄\Documents\ComfyUI\input" autocomplete="off"></label>
+        </div>
+        <div class="page-action-bar">
+          <button type="button" id="btn-appcfg-save">儲存機器設定</button>
+          <button type="button" id="btn-appcfg-test">測試連線與上傳</button>
+          <span class="spacer"></span>
+          <span class="dim" id="appcfg-state">載入機器設定中…</span>
+        </div>
+        <div id="appcfg-test-result"></div>
       </div>
     </div>
     <div class="tools-section" data-tools-body="check">
@@ -1495,6 +1526,109 @@ $("#btn-save-settings").addEventListener("click", async () => {
 });
 
 $("#btn-settings-redetect").addEventListener("click", () => refreshCheck(true));
+
+/* ===== 機器設定（config/app_config.json，v1.2 P4）===== */
+let appConfigFile = {};
+
+function appConfigEntryMap(entries) {
+  const map = {};
+  for (const entry of entries || []) map[entry.key] = entry;
+  return map;
+}
+
+async function loadAppConfig() {
+  try {
+    const response = await fetch("/api/app-config");
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+    appConfigFile = payload.file || {};
+    const comfy = appConfigFile.comfy || {};
+    $("#appcfg-server").value = comfy.server || "";
+    $("#appcfg-probe-hosts").value = Array.isArray(comfy.probe_hosts) ? comfy.probe_hosts.join(", ") : "";
+    $("#appcfg-upload-mode").value = comfy.ref_upload_mode || "";
+    $("#appcfg-input-dir").value = comfy.input_dir || "";
+    const entries = appConfigEntryMap(payload.entries);
+    const serverEntry = entries["comfy.server"] || {};
+    const modeEntry = entries["comfy.ref_upload_mode"] || {};
+    const sourceLabels = {cli: "CLI", env: "環境變數", config: "設定檔", default: "內建預設"};
+    $("#appcfg-state").textContent = payload.config_exists
+      ? `設定檔已建立；生效 server：${serverEntry.value}（${sourceLabels[serverEntry.source] || serverEntry.source}）、上傳模式：${modeEntry.value}`
+      : "尚未建立設定檔（全部使用內建預設）。";
+    renderConfigHint(!payload.config_exists);
+  } catch (error) {
+    $("#appcfg-state").textContent = `機器設定載入失敗：${error.message}`;
+  }
+}
+
+$("#btn-appcfg-save").addEventListener("click", async () => {
+  const button = $("#btn-appcfg-save");
+  button.disabled = true;
+  try {
+    const probeText = $("#appcfg-probe-hosts").value.trim();
+    const body = {
+      ...appConfigFile,
+      comfy: {
+        server: $("#appcfg-server").value.trim() || null,
+        probe_hosts: probeText ? probeText.split(",").map(item => item.trim()).filter(Boolean) : null,
+        ref_upload_mode: $("#appcfg-upload-mode").value || null,
+        input_dir: $("#appcfg-input-dir").value.trim() || null,
+      },
+    };
+    const response = await fetch("/api/app-config", {
+      method: "PUT",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(body),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+    toast("已儲存機器設定。", "ok");
+    await loadAppConfig();
+    await refreshCheck(true);
+  } catch (error) {
+    toast(`儲存機器設定失敗：${error.message}`, "err", 6000);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$("#btn-appcfg-test").addEventListener("click", async () => {
+  const button = $("#btn-appcfg-test");
+  const host = $("#appcfg-test-result");
+  button.disabled = true;
+  host.innerHTML = `<p class="dim">測試連線與上傳中…</p>`;
+  try {
+    const response = await fetch("/api/app-config/test", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({server: $("#settings-server").value.trim()}),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+    host.innerHTML = (payload.items || []).map(item =>
+      `<p class="mono" style="margin:4px 0">${item.status === "fail" ? "✗" : "✓"} ${escapeHtml(item.message)}</p>`
+    ).join("");
+    toast(payload.ok ? "連線與上傳測試通過。" : "測試發現問題，請查看結果。", payload.ok ? "ok" : "err");
+  } catch (error) {
+    host.innerHTML = `<p class="mono" style="margin:4px 0">✗ ${escapeHtml(error.message)}</p>`;
+    toast(`測試失敗：${error.message}`, "err", 6000);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+function renderConfigHint(missing) {
+  const hint = $("#config-hint");
+  if (!hint) return;
+  const dismissed = localStorage.getItem("avbConfigHintDismissed") === "1";
+  hint.hidden = !missing || dismissed;
+}
+
+$("#btn-config-hint-open").addEventListener("click", () => openToolsDrawer("connection"));
+$("#btn-config-hint-dismiss").addEventListener("click", () => {
+  localStorage.setItem("avbConfigHintDismissed", "1");
+  $("#config-hint").hidden = true;
+});
+
 document.querySelectorAll("[data-open-folder]").forEach(button => {
   button.addEventListener("click", async () => {
     try {
@@ -4671,6 +4805,7 @@ $("#btn-add-character-side").addEventListener("click", openWizard);
 
 switchTab(location.hash.replace("#", ""));
 loadSettings().then(() => refreshCheck());
+loadAppConfig();
 refreshSmokePlayer();
 syncCurrentJob();
 connectJobWebSocket();

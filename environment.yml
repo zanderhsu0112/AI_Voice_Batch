@@ -1,0 +1,22 @@
+# conda 環境鎖版（v1.2 P4）：新機器依 SETUP.md 用本檔重建 qwen3-tts 環境。
+#
+# 鎖版策略說明（擇 environment.yml 而非完整 pip freeze 的理由）：
+# - Python 版本與「直接依賴」鎖定實測可用的版本，重現性足夠；
+#   不鎖數百個轉依賴，避免跨平台／跨 CUDA 機器時反而裝不起來。
+# - torch 例外：GPU 機器的 CUDA 版本因機而異，pip 直裝 torch==2.12.0 會拿到 CPU 版。
+#   有 NVIDIA GPU 時請依 SETUP.md 第 3 步改用 pytorch.org 的對應 CUDA 安裝指令。
+name: qwen3-tts
+channels:
+  - defaults
+dependencies:
+  - python=3.12
+  - pip
+  - pip:
+      - qwen-tts==0.1.1
+      - soundfile==0.14.0
+      - torch==2.12.0
+      - websocket-client==1.9.0
+      - fastapi==0.136.3
+      - uvicorn[standard]==0.49.0
+      - pytest==9.1.1
+      - httpx==0.28.1

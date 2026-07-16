@@ -236,6 +236,32 @@ def load_app_config(
     return AppConfig(values, sources, path)
 
 
+def save_machine_config(payload: Any, config_path: Path | None = None) -> AppConfig:
+    '''驗證並原子寫入 config/app_config.json，成功後重新載入全域設定。
+
+    payload 為巢狀結構（同設定檔格式）；null／空字串代表該鍵回到內建預設。
+    驗證失敗時拋 ConfigError（中文訊息），檔案不會被動到。
+    '''
+    path = config_path or DEFAULT_CONFIG_PATH
+    flat = _flatten_config(payload, path)
+    for key, value in flat.items():
+        if not _is_unset(value):
+            _PARSERS[key](value, key)
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f'.{path.name}.{os.getpid()}.tmp')
+    try:
+        temporary.write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2) + '\n',
+            encoding='utf-8',
+        )
+        temporary.replace(path)
+    finally:
+        if temporary.exists():
+            temporary.unlink()
+    return reload_app_config(config_path)
+
+
 # 全域單例：pipeline、webui、CLI 共用；測試可用 reload_app_config 重新載入。
 _app_config: AppConfig | None = None
 

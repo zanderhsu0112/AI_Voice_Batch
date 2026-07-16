@@ -1,7 +1,6 @@
 qwen-tts
 soundfile
 torch
-pandas
 websocket-client
 fastapi
 uvicorn[standard]
