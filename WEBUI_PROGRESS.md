@@ -71,9 +71,9 @@
 | Task | 狀態 | 執行者 | 日期 | 備註 |
 |---|---|---|---|---|
 | C0 | ✅ 完成 | Claude Code | 2026-07-16 | 分支 platform-v1.2 建立；PLATFORM_TASKS.md 落盤；保護清單全程未動 |
-| C1 | 🔶 報告已出 | Claude Code | 2026-07-16 | 裁決報告（含引用證據與連動清單）已交使用者勾選；註：`CODEX_HANDOFF.md` 全案不存在，乙類實際僅兩份任務書 |
+| C1 | ✅ 完成 | Claude Code / 使用者 | 2026-07-16 | 裁決結果：**退役** v1、v2、五支單指令 bat、script_template.csv；**保留** review 靜態頁、omega-control-room/。註：`CODEX_HANDOFF.md` 全案不存在，乙類實際僅兩份任務書 |
 | C2 | ✅ 完成 | Claude Code | 2026-07-16 | 甲類：刪 `__pycache__`×3、`logs/.hash_cache.json`（`webui_test.log` 本已不存在；.gitignore 均已涵蓋）；乙類：兩份任務書移入 `docs/archive/`，AGENTS 7/8 條改寫，四處文件引用同步改指 archive 路徑；66 項測試通過（`test_run_webui_bat` 1 失敗＝使用者未 commit 的 run_webui.bat 修改，U2.6 既知） |
-| C3 | ⬜ 未開始 | — | — | 丙類退役（僅限已勾選項） |
+| C3 | ✅ 完成 | Claude Code | 2026-07-16 | 三個 commit 逐項退役：①v1（batch_generate.py＋bat＋characters.csv×2＋jobs/schema/UI/測試連動＋AGENTS 前六條改寫）②v2（batch_generate_comfy.py＋single_line workflow＋舊版抽屜整區）③五支 bat＋script_template.csv＋PROJECT_OVERVIEW 全面同步（世代表、目錄樹、§3–§6、§11）。每項後 66 項測試全綠；review 與 omega-control-room 依裁決保留 |
 | C4 | ⬜ 未開始 | — | — | 死碼與技術債清掃（行為零變化） |
 | P1 | ⬜ 未開始 | — | — | 組態集中化（app_config 四層優先序） |
 | P2 | ⬜ 未開始 | — | — | 遠端 ComfyUI（ref 上傳 http/copy 雙模式） |
