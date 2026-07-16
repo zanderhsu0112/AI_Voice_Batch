@@ -381,7 +381,9 @@
     color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 4px;
     font: 12px var(--font-body); line-height: 1.5;
   }
-  .wizard-candidates { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin-top: 10px; max-height: 300px; overflow-y: auto; }
+  .wizard-candidates { display: grid; grid-template-columns: repeat(auto-fill, minmax(430px, 1fr)); gap: 8px; margin-top: 10px; max-height: 320px; overflow-y: auto; }
+  .take-card .pick { flex: none; padding: 5px 9px; font-size: 11px; white-space: nowrap; }
+  #btn-continuous-play.active { color: var(--bg); background: var(--accent); border-color: var(--accent); }
   .wizard-candidate {
     padding: 9px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg);
   }
@@ -621,19 +623,15 @@
   .production-character + .production-character { margin-top: 14px; }
   .production-character-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
   .production-character-head h3 { margin: 0; font: 14px var(--font-mono); }
-  .production-line { padding: 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
-  .production-line + .production-line { margin-top: 8px; }
-  .production-line-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
-  .production-line-id { color: var(--accent); font: 12px var(--font-mono); }
-  .production-emotion { padding: 1px 7px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink-dim); font-size: 10px; }
-  .production-text { min-width: 0; flex: 1; }
-  .production-takes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
-  .production-take { min-width: 0; padding: 9px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
-  .production-take.duplicate { border-color: rgba(217,160,54,.55); }
-  .production-take-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
-  .production-take-head b { font: 12px var(--font-mono); }
-  .production-take audio { width: 100%; height: 32px; display: block; margin-top: 7px; }
-  .production-path { margin-top: 6px; color: var(--ink-dim); font: 10px/1.4 var(--font-mono); word-break: break-all; }
+  /* v1.1.1 G2：畫廊列＝列首（line_id＋台詞單行截斷＋情緒＋角色）＋橫排緊湊 take 卡（共用 .candidate-card）。 */
+  .production-line { padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
+  .production-line + .production-line { margin-top: 6px; }
+  .production-line-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+  .production-line-id { flex: none; color: var(--accent); font: 12px var(--font-mono); }
+  .production-emotion { flex: none; padding: 1px 7px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink-dim); font-size: 10px; }
+  .production-text { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .production-takes { display: flex; flex-wrap: wrap; gap: 6px; }
+  .production-takes .take-card { flex: 1 1 380px; min-width: 320px; max-width: 560px; }
 
   /* ===== 試聽選音 ===== */
   .audition-layout {
@@ -657,16 +655,18 @@
     min-height: 42px; margin-bottom: 10px; padding: 8px 10px;
     border-left: 3px solid var(--accent); background: rgba(240,166,60,.05);
   }
-  .candidate-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(245px, 1fr)); gap: 10px; }
+  /* v1.1.1 G1：緊湊卡片——固定高、一行排開、波形即進度條；中繼資料改按需展開浮層。 */
+  .candidate-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(430px, 1fr)); gap: 8px; }
   .candidate-window-bar {
     grid-column: 1 / -1; display: flex; align-items: center; justify-content: center;
     gap: 8px; padding: 6px; color: var(--ink-dim); font: 11px var(--font-mono);
     border: 1px dashed var(--line); border-radius: var(--radius);
   }
   .candidate-card {
-    min-width: 0; padding: 10px; border: 1px solid var(--line);
-    border-radius: var(--radius); background: var(--bg); cursor: pointer;
-    transition: border-color 120ms, background 120ms;
+    position: relative; min-width: 0; height: 72px; padding: 0 10px;
+    display: flex; align-items: center; gap: 8px;
+    border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg);
+    cursor: pointer; transition: border-color 120ms, background 120ms;
   }
   .candidate-card:hover { border-color: rgba(240,166,60,.55); }
   .candidate-card.focused { border-color: var(--accent); background: rgba(240,166,60,.045); }
@@ -676,16 +676,20 @@
     content: "●"; margin-left: 6px; vertical-align: middle;
     color: var(--accent); opacity: .55; font-size: 8px;
   }
-  .candidate-card-head { display: flex; align-items: center; gap: 7px; margin-bottom: 7px; }
-  .candidate-card-head .name { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .play-button { width: 32px; height: 30px; padding: 0; color: var(--accent); font-size: 15px; }
+  .candidate-card .name { flex: none; max-width: 118px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+  .candidate-card .waveform-shell { flex: 1; min-width: 90px; }
+  .candidate-duration { flex: none; min-width: 44px; text-align: right; color: var(--ink-dim); font: 10px var(--font-mono); }
+  .play-button { flex: none; width: 32px; height: 30px; padding: 0; color: var(--accent); font-size: 15px; }
+  .meta-toggle { flex: none; width: 26px; height: 26px; padding: 0; font: italic 12px var(--font-mono); }
+  .meta-toggle.open { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+  .candidate-card .finalize-button { flex: none; padding: 5px 9px; font-size: 11px; white-space: nowrap; }
   .duplicate-badge, .pin-badge {
-    display: inline-block; padding: 1px 6px; border: 1px solid rgba(217,160,54,.5);
-    border-radius: 999px; color: var(--warn); font-size: 10px;
+    display: inline-block; flex: none; padding: 1px 6px; border: 1px solid rgba(217,160,54,.5);
+    border-radius: 999px; color: var(--warn); font-size: 10px; white-space: nowrap;
   }
   .pin-badge { color: var(--accent); border-color: rgba(240,166,60,.55); }
   .waveform-shell {
-    position: relative; height: 54px; overflow: hidden; border: 1px solid var(--line);
+    position: relative; height: 36px; overflow: hidden; border: 1px solid var(--line);
     border-radius: 4px; background: #11151A; cursor: ew-resize; touch-action: none;
   }
   .waveform-shell:hover, .waveform-shell.dragging { border-color: var(--accent); }
@@ -700,11 +704,17 @@
     color: var(--ink-dim); background: rgba(17,21,26,.78); pointer-events: none;
     font: 9px var(--font-mono);
   }
+  /* 中繼資料浮層：絕對定位、不擠壓相鄰卡（§1.2）。 */
+  .card-meta-pop {
+    position: absolute; z-index: 6; left: 0; right: 0; top: calc(100% + 4px);
+    padding: 8px 10px; border: 1px solid var(--accent); border-radius: var(--radius);
+    background: var(--bg); box-shadow: 0 8px 22px rgba(0,0,0,.45); cursor: default;
+  }
   .candidate-meta {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 8px;
-    margin-top: 7px; color: var(--ink-dim); font: 10px var(--font-mono);
+    color: var(--ink-dim); font: 10px var(--font-mono);
   }
-  .candidate-meta .hash { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; }
+  .candidate-meta .hash { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ab-panel { display: flex; gap: 6px; margin: 9px 0 0; }
   .ab-slot { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); }
   .ab-slot.filled { color: var(--accent); border-color: rgba(240,166,60,.55); }
@@ -971,8 +981,11 @@
         <label>角色<select id="production-character-filter"><option value="">全部角色</option></select></label>
         <label>關鍵字<input id="production-query-filter" placeholder="line_id、台詞、emotion、檔名"></label>
         <label style="align-self:center"><input type="checkbox" id="production-duplicate-filter" style="display:inline;min-width:0;width:auto;margin-right:5px">只看含重複 hash 的 line</label>
+        <label style="align-self:center"><input type="checkbox" id="production-unheard-filter" style="display:inline;min-width:0;width:auto;margin-right:5px">只看未聽過</label>
+        <button type="button" id="btn-continuous-play" title="連續播放（C）：目前 take 播畢自動接下一個">連續播放：關</button>
         <button type="button" id="btn-production-refresh">重新整理</button>
         <span class="dim" id="production-summary">尚未掃描</span>
+        <span class="dim mono" id="continuous-status"></span>
       </div>
       <div id="production-groups"><div class="empty"><b>正在準備成品清單</b>首次進入時才會掃描音檔。</div></div>
       </div>
@@ -1143,15 +1156,19 @@
 </aside>
 
 <dialog id="audition-shortcuts-dialog">
-  <h2>試聽選音快捷鍵</h2>
+  <h2>試聽快捷鍵（候選區與畫廊通用）</h2>
   <div class="shortcut-grid">
-    <kbd>Space</kbd><span>播放或暫停目前候選</span>
-    <kbd>← / →</kbd><span>切換候選</span>
-    <kbd>↑ / ↓</kbd><span>切換 sample 群</span>
-    <kbd>Enter</kbd><span>開啟「設為正式音色」確認框（確認即定音）</span>
-    <kbd>A / B</kbd><span>釘選目前候選；再次按下可播放比較</span>
+    <kbd>Space</kbd><span>播放或暫停目前焦點 take</span>
+    <kbd>← / →</kbd><span>上一個／下一個 take（列尾自動接下一列）</span>
+    <kbd>↑ / ↓</kbd><span>上一列／下一列（sample 群／台詞列）</span>
+    <kbd>Shift+← / →</kbd><span>目前音檔內快退／快進 3 秒</span>
+    <kbd>0–9</kbd><span>跳至目前音檔 0%–90% 處</span>
+    <kbd>Enter</kbd><span>候選區＝開「設為正式音色」確認框；畫廊＝展開中繼資料</span>
+    <kbd>i</kbd><span>展開／收合中繼資料（路徑、取樣率、聲道、hash）</span>
+    <kbd>A / B</kbd><span>釘選比對；再次按下播放釘選的那個</span>
+    <kbd>C</kbd><span>連續播放開關（播畢自動接下一個）</span>
+    <kbd>Esc</kbd><span>停止播放、清除釘選（開著說明時先關說明）</span>
     <kbd>?</kbd><span>開啟本說明</span>
-    <kbd>Esc</kbd><span>關閉說明</span>
   </div>
   <div style="text-align:right;margin-top:16px"><button type="button" id="btn-close-audition-shortcuts">關閉</button></div>
 </dialog>
@@ -2447,7 +2464,7 @@ document.addEventListener("keydown", event => {
 });
 
 /* ===== 健康檢查 ===== */
-const SECTION_TITLES = { comfyui: "ComfyUI 連線", workflows: "Workflows", csv: "CSV 資料表", outputs: "輸出統計" };
+const SECTION_TITLES = { comfyui: "ComfyUI 連線", workflows: "Workflows", csv: "CSV 資料表", outputs: "輸出統計", environment: "環境與依賴", settings: "設定（生效值與來源層）" };
 
 function renderCheck(report) {
   $("#check-time").textContent = `檢查時間：${report.generated_at}`;
@@ -3194,19 +3211,10 @@ async function toggleInlineTakes(button, lineId) {
     cell.textContent = "掃描不到這一句的成品；可到畫廊檢視重新整理。";
     return;
   }
+  // G5：行內展開＝共用 take 卡的窄版變體（無列首、單列橫排），播放／seek／中繼資料行為與畫廊一致。
+  registerAudioItems(takes);
   cell.innerHTML = `<div class="mono dim">${escapeHtml(lineId)}・${takes.length} takes</div>
-    <div class="production-takes">${takes.map(take => `<div class="production-take${take.duplicate ? " duplicate" : ""}">
-      <div class="production-take-head">
-        <b>take ${String(take.take_number).padStart(2, "0")}</b>
-        ${take.duplicate ? `<span class="duplicate-badge">重複 × ${take.duplicate_count}</span>` : ""}
-      </div>
-      <canvas class="waveform" data-wave-path="${escapeAttr(take.path)}" aria-label="${escapeAttr(take.name)} 波形"></canvas>
-      <audio controls preload="none" src="/api/audio?path=${encodeURIComponent(take.path)}"></audio>
-      <div class="candidate-meta">
-        <span>${Number(take.duration || 0).toFixed(2)}s</span><span>${Number(take.sample_rate || 0)} Hz</span>
-        <span>${Number(take.channels || 0)} ch</span><span class="hash" title="${escapeAttr(take.sha256)}">sha256 ${escapeHtml(take.hash12 || "尚無 hash")}</span>
-      </div>
-    </div>`).join("")}</div>`;
+    <div class="production-takes">${takes.map(take => buildTakeCardHtml(take)).join("")}</div>`;
   observeAuditionWaveforms();
 }
 
@@ -3454,59 +3462,246 @@ $("#btn-refresh-production-plan").addEventListener("click", async () => {
   await loadProductionPlan();
 });
 
-/* ===== 成品試聽分頁 ===== */
+/* ===== 成品試聽（畫廊；v1.1.1 G2–G4 統一為共用試聽元件）===== */
 const productionAuditionState = {loaded: false, loading: false, payload: {count: 0, duplicates: 0, groups: []}};
+// 畫廊 roving focus 與 A/B 釘選（與候選區同互動模型）；列窗門檻 60 列防大量列拖慢。
+const galleryState = {rows: [], order: [], focusPath: "", pins: {A: null, B: null}, windowStart: 0};
+const GALLERY_ROW_WINDOW = 60;
 
-function renderProductionAudition() {
+function buildTakeCardHtml(take, options = {}) {
+  // 共用 take 卡（G1/§1.2）：畫廊／行內展開／精靈都用同一張緊湊卡。
+  const pins = options.pins || {};
+  const pinNames = Object.entries(pins).filter(([, path]) => path === take.path).map(([name]) => name);
+  const focused = options.focusPath === take.path;
+  const label = options.label || `take ${String(take.take_number).padStart(2, "0")}`;
+  return `<article class="candidate-card take-card${focused ? " focused" : ""}${take.path === auditionState.playingPath ? " playing" : ""}${auditionHeard.has(take.path) ? " heard" : ""}${options.extraClass ? ` ${options.extraClass}` : ""}"
+      data-take-path="${escapeAttr(take.path)}" tabindex="${focused ? 0 : -1}" aria-label="${escapeAttr(label)}">
+    <button type="button" class="play-button" data-play-path="${escapeAttr(take.path)}" aria-label="播放 ${escapeAttr(label)}">▶</button>
+    <span class="name mono">${escapeHtml(label)}</span>
+    ${pinNames.map(name => `<span class="pin-badge">${name}</span>`).join("")}
+    ${take.duplicate ? `<span class="duplicate-badge">重複 ×${take.duplicate_count}</span>` : ""}
+    <div class="waveform-shell" data-seek-path="${escapeAttr(take.path)}" title="點擊或拖曳以調整播放位置" role="slider" tabindex="-1" aria-label="播放進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <canvas class="waveform" data-wave-path="${escapeAttr(take.path)}" aria-label="${escapeAttr(label)} 波形"></canvas>
+      <span class="waveform-playhead"></span><span class="waveform-time">0:00 / ${formatAuditionTime(take.duration)}</span>
+    </div>
+    <span class="candidate-duration">${Number(take.duration || 0).toFixed(2)}s</span>
+    <button type="button" class="meta-toggle" data-meta-toggle title="展開中繼資料（Enter）" aria-label="展開中繼資料">i</button>
+    ${options.trailingHtml || ""}
+    <div class="card-meta-pop" hidden>
+      <div class="candidate-meta">
+        <span>${Number(take.duration || 0).toFixed(2)} sec</span>
+        <span>${Number(take.sample_rate || 0)} Hz</span>
+        <span>${Number(take.channels || 0)} ch</span>
+        <span>${Number(take.frames || 0)} frames</span>
+        <span class="hash" title="${escapeAttr(take.sha256)}">sha256 ${escapeHtml(take.hash12 || "尚無 hash")}</span>
+        <span class="hash" title="${escapeAttr(take.path)}">${escapeHtml(take.path)}</span>
+      </div>
+    </div>
+  </article>`;
+}
+
+function filteredGalleryRows() {
   const payload = productionAuditionState.payload;
   const selectedCharacter = $("#production-character-filter").value;
   const query = $("#production-query-filter").value.trim().toLocaleLowerCase();
   const duplicatesOnly = $("#production-duplicate-filter").checked;
-  const groups = (payload.groups || []).map(group => ({
-    ...group,
-    lines: (group.lines || []).filter(line => {
-      if (duplicatesOnly && !(line.takes || []).some(take => take.duplicate)) return false;
-      if (!query) return true;
-      return [line.line_id, line.text, line.emotion, ...(line.takes || []).map(take => take.name)]
-        .some(value => String(value || "").toLocaleLowerCase().includes(query));
-    }),
-  })).filter(group => (!selectedCharacter || group.character_id === selectedCharacter) && group.lines.length);
+  const unheardOnly = $("#production-unheard-filter").checked;
+  const rows = [];
+  for (const group of payload.groups || []) {
+    if (selectedCharacter && group.character_id !== selectedCharacter) continue;
+    for (const line of group.lines || []) {
+      if (duplicatesOnly && !(line.takes || []).some(take => take.duplicate)) continue;
+      if (query && ![line.line_id, line.text, line.emotion, ...(line.takes || []).map(take => take.name)]
+        .some(value => String(value || "").toLocaleLowerCase().includes(query))) continue;
+      // 「只看未聽過」（§1.4）：聽過的 take 隱藏，整列聽完自動消失——聽到清單見底。
+      const takes = unheardOnly ? (line.takes || []).filter(take => !auditionHeard.has(take.path)) : (line.takes || []);
+      if (!takes.length) continue;
+      rows.push({character_id: group.character_id, line, takes});
+    }
+  }
+  return rows;
+}
 
+function renderProductionAudition() {
+  const payload = productionAuditionState.payload;
   $("#production-summary").textContent = `${payload.count || 0} take／${payload.duplicates || 0} 個重複 hash`;
   const host = $("#production-groups");
   if (!payload.count) {
     host.innerHTML = '<div class="empty"><b>尚無正式成品</b>請先到「台詞生成」確認預估，再開始生成。</div>';
+    galleryState.rows = [];
+    galleryState.order = [];
     return;
   }
-  if (!groups.length) {
-    host.innerHTML = '<div class="empty"><b>沒有符合條件的成品</b>請清除角色、關鍵字或重複篩選。</div>';
+  const rows = filteredGalleryRows();
+  galleryState.rows = rows;
+  galleryState.order = rows.flatMap(row => row.takes.map(take => take.path));
+  rows.forEach(row => registerAudioItems(row.takes));
+  if (!rows.length) {
+    host.innerHTML = '<div class="empty"><b>沒有符合條件的成品</b>請清除角色、關鍵字、重複或未聽過篩選。</div>';
     return;
   }
-  host.innerHTML = groups.map(group => `<section class="production-character">
-    <div class="production-character-head"><h3>${escapeHtml(group.character_id)}</h3><span class="dim">${group.take_count} take</span></div>
-    ${(group.lines || []).map(line => `<article class="production-line">
+  if (!galleryState.order.includes(galleryState.focusPath)) galleryState.focusPath = galleryState.order[0];
+
+  // 列級視窗（§1.5，門檻 60 列）：固定卡高讓計算穩定；焦點所在列自動落在視窗內。
+  const virtual = rows.length > GALLERY_ROW_WINDOW;
+  if (virtual) {
+    const focusRow = rows.findIndex(row => row.takes.some(take => take.path === galleryState.focusPath));
+    if (focusRow >= 0 && (focusRow < galleryState.windowStart || focusRow >= galleryState.windowStart + GALLERY_ROW_WINDOW)) {
+      galleryState.windowStart = Math.max(0, Math.min(focusRow, rows.length - GALLERY_ROW_WINDOW));
+    }
+    galleryState.windowStart = Math.max(0, Math.min(galleryState.windowStart, rows.length - GALLERY_ROW_WINDOW));
+  } else {
+    galleryState.windowStart = 0;
+  }
+  const windowEnd = virtual ? Math.min(rows.length, galleryState.windowStart + GALLERY_ROW_WINDOW) : rows.length;
+  const windowBar = virtual ? `<div class="candidate-window-bar">
+    <button type="button" data-gallery-window="prev" ${galleryState.windowStart === 0 ? "disabled" : ""}>上一窗</button>
+    <span>列視窗：${galleryState.windowStart + 1}–${windowEnd} / ${rows.length} 列</span>
+    <button type="button" data-gallery-window="next" ${windowEnd >= rows.length ? "disabled" : ""}>下一窗</button>
+  </div>` : "";
+
+  let lastCharacter = "";
+  host.innerHTML = windowBar + rows.slice(galleryState.windowStart, windowEnd).map(row => {
+    const heading = row.character_id !== lastCharacter
+      ? `<div class="production-character-head"><h3>${escapeHtml(row.character_id)}</h3></div>`
+      : "";
+    lastCharacter = row.character_id;
+    return `${heading}<article class="production-line">
       <div class="production-line-head">
-        <span class="production-line-id">${escapeHtml(line.line_id || "未辨識 line_id")}</span>
-        <span class="production-emotion">${escapeHtml(line.emotion || "未填 emotion")}</span>
-        <span class="production-text">${escapeHtml(line.text || "找不到對應台詞；請檢查 script.csv。")}</span>
+        <span class="production-line-id">${escapeHtml(row.line.line_id || "未辨識 line_id")}</span>
+        <span class="production-emotion">${escapeHtml(row.line.emotion || "未填 emotion")}</span>
+        <span class="production-text" title="${escapeAttr(row.line.text || "")}">${escapeHtml(row.line.text || "找不到對應台詞；請檢查 script.csv。")}</span>
+        <span class="dim mono">${escapeHtml(row.character_id)}</span>
       </div>
-      <div class="production-takes">${(line.takes || []).map(take => `<div class="production-take${take.duplicate ? " duplicate" : ""}">
-        <div class="production-take-head">
-          <b>take ${String(take.take_number).padStart(2, "0")}</b>
-          ${take.duplicate ? `<span class="duplicate-badge">重複 × ${take.duplicate_count}</span>` : ""}
-        </div>
-        <canvas class="waveform" data-wave-path="${escapeAttr(take.path)}" aria-label="${escapeAttr(take.name)} 波形"></canvas>
-        <audio controls preload="none" src="/api/audio?path=${encodeURIComponent(take.path)}"></audio>
-        <div class="candidate-meta">
-          <span>${Number(take.duration || 0).toFixed(2)}s</span><span>${Number(take.sample_rate || 0)} Hz</span>
-          <span>${Number(take.channels || 0)} ch</span><span class="hash" title="${escapeAttr(take.sha256)}">sha256 ${escapeHtml(take.hash12 || "尚無 hash")}</span>
-        </div>
-        <div class="production-path">${escapeHtml(take.path)}</div>
-      </div>`).join("")}</div>
-    </article>`).join("")}
-  </section>`).join("");
+      <div class="production-takes">${row.takes.map(take =>
+        buildTakeCardHtml(take, {pins: galleryState.pins, focusPath: galleryState.focusPath})
+      ).join("")}</div>
+    </article>`;
+  }).join("") + windowBar;
   observeAuditionWaveforms();
+  updateAuditionPlayheads();
+  updateContinuousStatus();
 }
+
+function focusGalleryPath(path, scroll = true) {
+  if (!path) return;
+  galleryState.focusPath = path;
+  const inWindow = !!document.querySelector(`#production-groups [data-take-path="${CSS.escape(path)}"]`);
+  if (!inWindow) {
+    renderProductionAudition();
+  } else {
+    document.querySelectorAll("#production-groups .take-card").forEach(card => {
+      const focused = card.dataset.takePath === path;
+      card.classList.toggle("focused", focused);
+      card.tabIndex = focused ? 0 : -1;
+    });
+  }
+  const card = document.querySelector(`#production-groups [data-take-path="${CSS.escape(path)}"]`);
+  if (card && scroll) card.scrollIntoView({block: "nearest"});
+  card?.focus({preventScroll: true});
+}
+
+function moveGalleryFocus(delta) {
+  const order = galleryState.order;
+  if (!order.length) return;
+  const index = Math.max(0, order.indexOf(galleryState.focusPath));
+  const next = Math.min(order.length - 1, Math.max(0, index + delta));
+  focusGalleryPath(order[next]);
+}
+
+function moveGalleryRow(delta) {
+  const rows = galleryState.rows;
+  if (!rows.length) return;
+  let rowIndex = rows.findIndex(row => row.takes.some(take => take.path === galleryState.focusPath));
+  if (rowIndex < 0) rowIndex = 0;
+  const next = Math.min(rows.length - 1, Math.max(0, rowIndex + delta));
+  focusGalleryPath(rows[next].takes[0].path);
+}
+
+function galleryPin(slot, replace = false) {
+  // A/B 釘選（§1.3）：比較同一句不同 take 正是 A/B 的用途；語意與候選區一致。
+  const path = galleryState.focusPath;
+  if (!path) return;
+  const pinned = galleryState.pins[slot];
+  if (!pinned || replace) {
+    galleryState.pins[slot] = path;
+    renderProductionAudition();
+    toast(`已將目前 take 釘選為 ${slot}。`, "ok");
+    return;
+  }
+  focusGalleryPath(pinned);
+  playSharedPath(pinned);
+}
+
+$("#production-groups").addEventListener("click", event => {
+  const windowButton = event.target.closest("[data-gallery-window]");
+  if (windowButton) {
+    const direction = windowButton.dataset.galleryWindow === "next" ? 1 : -1;
+    galleryState.windowStart = Math.max(0, galleryState.windowStart + direction * GALLERY_ROW_WINDOW);
+    renderProductionAudition();
+    $("#production-groups").scrollIntoView({block: "start"});
+    return;
+  }
+  const card = event.target.closest("[data-take-path]");
+  if (!card) return;
+  if (event.target.closest(".card-meta-pop")) return;
+  galleryState.focusPath = card.dataset.takePath;
+  if (event.target.closest("[data-meta-toggle]")) {
+    toggleCardMeta(card);
+    focusGalleryPath(card.dataset.takePath, false);
+    return;
+  }
+  if (event.target.closest(".waveform-shell")) return;
+  focusGalleryPath(card.dataset.takePath, false);
+  if (event.target.closest("[data-play-path]")) playSharedPath(card.dataset.takePath);
+});
+
+// 畫廊鍵盤（G3／§1.3）：與候選區同鍵位；Enter＝展開中繼資料。
+document.addEventListener("keydown", event => {
+  if (activeAuditionScene() !== "gallery" || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName) || event.target.isContentEditable) return;
+  const key = event.key.toLowerCase();
+  if (event.shiftKey && (key === "arrowleft" || key === "arrowright")) {
+    event.preventDefault();
+    nudgeSharedPlayback(key === "arrowright" ? 3 : -3);
+    return;
+  }
+  if (event.key === " " || ["arrowleft", "arrowright", "arrowup", "arrowdown", "enter", "a", "b", "i", "c", "escape"].includes(key) || /^[0-9]$/.test(key)) {
+    event.preventDefault();
+  } else {
+    return;
+  }
+  if (event.key === " ") playSharedPath(galleryState.focusPath);
+  else if (key === "arrowleft") moveGalleryFocus(-1);
+  else if (key === "arrowright") moveGalleryFocus(1);
+  else if (key === "arrowup") moveGalleryRow(-1);
+  else if (key === "arrowdown") moveGalleryRow(1);
+  else if (key === "enter" || key === "i") {
+    toggleCardMeta(document.querySelector(`#production-groups [data-take-path="${CSS.escape(galleryState.focusPath)}"]`));
+  }
+  else if (key === "a" || key === "b") galleryPin(key.toUpperCase(), event.shiftKey);
+  else if (key === "c") toggleContinuousPlayback();
+  else if (key === "escape") stopSharedPlaybackAndClear("gallery");
+  else if (/^[0-9]$/.test(key)) seekSharedPlaybackRatio(Number(key) / 10);
+});
+
+$("#production-groups").addEventListener("focusin", event => {
+  const card = event.target.closest("[data-take-path]");
+  if (card && galleryState.focusPath !== card.dataset.takePath) focusGalleryPath(card.dataset.takePath, false);
+});
+
+// G5：畫廊以外的 take 卡（台詞行內展開、精靈第三步）共用播放與中繼資料行為。
+document.addEventListener("click", event => {
+  const card = event.target.closest("[data-take-path]");
+  if (!card || card.closest("#production-groups")) return;
+  if (event.target.closest(".card-meta-pop")) return;
+  if (event.target.closest("[data-meta-toggle]")) {
+    toggleCardMeta(card);
+    return;
+  }
+  if (event.target.closest(".waveform-shell")) return;
+  if (event.target.closest("[data-play-path]")) playSharedPath(card.dataset.takePath);
+});
 
 async function loadProductionAudition(force = false) {
   if (productionAuditionState.loading || (productionAuditionState.loaded && !force)) return;
@@ -3555,6 +3750,8 @@ $("#take-default").addEventListener("change", event => {
 $("#production-character-filter").addEventListener("change", renderProductionAudition);
 $("#production-query-filter").addEventListener("input", renderProductionAudition);
 $("#production-duplicate-filter").addEventListener("change", renderProductionAudition);
+$("#production-unheard-filter").addEventListener("change", renderProductionAudition);
+$("#btn-continuous-play").addEventListener("click", () => toggleContinuousPlayback());
 $("#btn-production-refresh").addEventListener("click", () => loadProductionAudition(true));
 
 /* ===== 試聽選音分頁 ===== */
@@ -3574,9 +3771,10 @@ const auditionHeard = new Set();
 function markCandidateHeard(path) {
   if (!path || auditionHeard.has(path)) return;
   auditionHeard.add(path);
-  document.querySelectorAll(`[data-candidate-path="${CSS.escape(path)}"]`).forEach(card => {
+  document.querySelectorAll(`[data-candidate-path="${CSS.escape(path)}"], [data-take-path="${CSS.escape(path)}"]`).forEach(card => {
     card.classList.add("heard");
   });
+  updateContinuousStatus();
 }
 
 function currentAuditionCharacter() {
@@ -3600,6 +3798,16 @@ function selectionFor(characterId) {
   return auditionState.selectionRows.find(row => row.character_id === characterId) || null;
 }
 
+// 共用試聽元件（G1）：所有場景把可播放項目登錄進 audioCatalog，
+// 播放核心與播放頭更新據此取得 duration／name，與場景解耦。
+const audioCatalog = new Map();
+
+function registerAudioItems(items) {
+  for (const item of items) {
+    if (item?.path) audioCatalog.set(item.path, item);
+  }
+}
+
 function itemForPath(path) {
   for (const group of auditionState.groups) {
     for (const sample of auditionSamples(group)) {
@@ -3607,7 +3815,7 @@ function itemForPath(path) {
       if (match) return match;
     }
   }
-  return null;
+  return audioCatalog.get(path) || null;
 }
 
 async function fetchSelectionRows() {
@@ -4029,26 +4237,29 @@ function renderAudition() {
     const pinNames = Object.entries(auditionState.pins).filter(([, path]) => path === candidate.path).map(([name]) => name);
     return `<article class="candidate-card${index === auditionState.candidateIndex ? " focused" : ""}${candidate.path === selectedPath ? " selected" : ""}${candidate.path === auditionState.playingPath ? " playing" : ""}${auditionHeard.has(candidate.path) ? " heard" : ""}"
         data-candidate-index="${index}" data-candidate-path="${escapeAttr(candidate.path)}" tabindex="0" aria-label="候選 ${candidate.candidate_number}">
-      <div class="candidate-card-head">
-        <button type="button" class="play-button" data-play-path="${escapeAttr(candidate.path)}" aria-label="播放候選">▶</button>
-        <span class="name mono">candidate${String(candidate.candidate_number).padStart(2, "0")}</span>
-        ${pinNames.map(name => `<span class="pin-badge">${name}</span>`).join("")}
-        ${candidate.duplicate ? `<span class="duplicate-badge">重複 ×${candidate.duplicate_count}</span>` : ""}
-      </div>
+      <button type="button" class="play-button" data-play-path="${escapeAttr(candidate.path)}" aria-label="播放候選">▶</button>
+      <span class="name mono">candidate${String(candidate.candidate_number).padStart(2, "0")}</span>
+      ${pinNames.map(name => `<span class="pin-badge">${name}</span>`).join("")}
+      ${candidate.duplicate ? `<span class="duplicate-badge">重複 ×${candidate.duplicate_count}</span>` : ""}
       <div class="waveform-shell" data-seek-path="${escapeAttr(candidate.path)}" title="點擊或拖曳以調整播放位置" role="slider" tabindex="0" aria-label="播放進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <canvas class="waveform" data-wave-path="${escapeAttr(candidate.path)}" aria-label="音訊波形"></canvas>
         <span class="waveform-playhead"></span><span class="waveform-time">0:00 / ${formatAuditionTime(candidate.duration)}</span>
       </div>
-      <div class="candidate-meta">
-        <span>${Number(candidate.duration).toFixed(2)} sec</span>
-        <span>${candidate.sample_rate} Hz</span>
-        <span>${candidate.channels} ch</span>
-        <span>${candidate.frames} frames</span>
-        <span class="hash" title="${escapeAttr(candidate.sha256)}">sha256 ${escapeHtml(candidate.hash12 || "尚無 hash")}</span>
-      </div>
+      <span class="candidate-duration">${Number(candidate.duration).toFixed(2)}s</span>
+      <button type="button" class="meta-toggle" data-meta-toggle title="展開中繼資料（i）" aria-label="展開中繼資料">i</button>
       <button type="button" class="finalize-button${candidate.path === selectedPath ? " current" : ""}" data-finalize-path="${escapeAttr(candidate.path)}">
         ${candidate.path === selectedPath ? "✓ 目前正式音色" : "設為正式音色"}
       </button>
+      <div class="card-meta-pop" hidden>
+        <div class="candidate-meta">
+          <span>${Number(candidate.duration).toFixed(2)} sec</span>
+          <span>${candidate.sample_rate} Hz</span>
+          <span>${candidate.channels} ch</span>
+          <span>${candidate.frames} frames</span>
+          <span class="hash" title="${escapeAttr(candidate.sha256)}">sha256 ${escapeHtml(candidate.hash12 || "尚無 hash")}</span>
+          <span class="hash" title="${escapeAttr(candidate.path)}">${escapeHtml(candidate.path)}</span>
+        </div>
+      </div>
     </article>`;
   }).join("");
   renderAuditionFinal(group.character_id);
@@ -4229,18 +4440,19 @@ function focusAuditionPath(path) {
   });
 }
 
-async function playAuditionCandidate(candidate = currentAuditionCandidate()) {
-  if (!candidate) return;
-  const source = `/api/audio?path=${encodeURIComponent(candidate.path)}`;
-  if (auditionState.playingPath === candidate.path && !auditionPlayer.paused) {
+async function playSharedPath(path) {
+  // 共用播放核心：全站唯一 Audio；同 path 再按一次＝暫停（四個試聽場景共用）。
+  if (!path) return;
+  const source = `/api/audio?path=${encodeURIComponent(path)}`;
+  if (auditionState.playingPath === path && !auditionPlayer.paused) {
     auditionPlayer.pause();
     auditionState.playingPath = "";
     updateAuditionPlaybackClasses();
     return;
   }
   if (auditionPlayer.src !== new URL(source, location.href).href) auditionPlayer.src = source;
-  auditionState.audioPath = candidate.path;
-  auditionState.playingPath = candidate.path;
+  auditionState.audioPath = path;
+  auditionState.playingPath = path;
   updateAuditionPlaybackClasses();
   try {
     await auditionPlayer.play();
@@ -4251,10 +4463,16 @@ async function playAuditionCandidate(candidate = currentAuditionCandidate()) {
   }
 }
 
+async function playAuditionCandidate(candidate = currentAuditionCandidate()) {
+  if (!candidate) return;
+  await playSharedPath(candidate.path);
+}
+
 function updateAuditionPlaybackClasses() {
-  document.querySelectorAll(".candidate-card").forEach(card => {
-    const item = currentAuditionSample()?.candidates[Number(card.dataset.candidateIndex)];
-    const playing = !!item && item.path === auditionState.playingPath && !auditionPlayer.paused;
+  // 通用於候選卡與畫廊／行內／精靈 take 卡（data-candidate-path 或 data-take-path）。
+  document.querySelectorAll("[data-candidate-path], [data-take-path]").forEach(card => {
+    const path = card.dataset.candidatePath || card.dataset.takePath;
+    const playing = path === auditionState.playingPath && !auditionPlayer.paused;
     card.classList.toggle("playing", playing);
     const button = card.querySelector(".play-button");
     if (button) button.textContent = playing ? "❚❚" : "▶";
@@ -4262,17 +4480,147 @@ function updateAuditionPlaybackClasses() {
   updateAuditionPlayheads();
 }
 
+/* ===== 共用播放操作（G3／G4）===== */
+function nudgeSharedPlayback(deltaSeconds) {
+  // Shift+←/→：目前音檔內快退／快進。
+  if (!auditionState.audioPath || !Number.isFinite(auditionPlayer.duration)) return;
+  auditionPlayer.currentTime = Math.min(
+    Math.max(0, auditionPlayer.currentTime + deltaSeconds),
+    Math.max(0, auditionPlayer.duration - 0.01),
+  );
+  updateAuditionPlayheads();
+}
+
+function seekSharedPlaybackRatio(ratio) {
+  // 0–9：跳至目前音檔 0%–90% 處。
+  if (!auditionState.audioPath) return;
+  if (Number.isFinite(auditionPlayer.duration) && auditionPlayer.duration > 0) {
+    auditionPlayer.currentTime = Math.min(ratio * auditionPlayer.duration, auditionPlayer.duration - 0.01);
+    updateAuditionPlayheads();
+  } else {
+    auditionState.pendingSeek = {path: auditionState.audioPath, ratio, autoplay: !auditionPlayer.paused};
+  }
+}
+
+function stopSharedPlaybackAndClear(scene) {
+  // Esc：停止播放、清除釘選、收合中繼資料浮層。
+  auditionPlayer.pause();
+  auditionState.playingPath = "";
+  closeAllCardMeta();
+  if (scene === "candidates") {
+    auditionState.pins = {A: null, B: null};
+    renderAudition();
+  } else if (scene === "gallery") {
+    galleryState.pins = {A: null, B: null};
+    renderProductionAudition();
+  }
+  updateAuditionPlaybackClasses();
+}
+
+/* ===== 連續播放（G3／§1.4）===== */
+const continuousState = {enabled: false, preloader: null};
+
+function activeAuditionScene() {
+  if (currentTab === "voices") return "candidates";
+  if (currentTab === "lines" && !$("#lines-gallery-zone").hidden) return "gallery";
+  return "";
+}
+
+function scenePathOrder(scene = activeAuditionScene()) {
+  // 回傳該場景目前顯示順序的 path 清單（跨列接續靠它）。
+  if (scene === "candidates") {
+    return auditionSamples().flatMap(sample => sample.candidates.map(candidate => candidate.path));
+  }
+  if (scene === "gallery") return galleryState.order.slice();
+  return [];
+}
+
+function toggleContinuousPlayback(force = null) {
+  continuousState.enabled = force === null ? !continuousState.enabled : force;
+  const button = $("#btn-continuous-play");
+  if (button) {
+    button.textContent = `連續播放：${continuousState.enabled ? "開" : "關"}`;
+    button.classList.toggle("active", continuousState.enabled);
+  }
+  updateContinuousStatus();
+  toast(`連續播放已${continuousState.enabled ? "開啟：目前 take 播畢會自動接下一個" : "關閉"}。`, "ok");
+}
+
+function updateContinuousStatus() {
+  const status = $("#continuous-status");
+  if (!status) return;
+  if (!continuousState.enabled || activeAuditionScene() !== "gallery" || !auditionState.audioPath) {
+    status.textContent = "";
+    return;
+  }
+  const order = scenePathOrder("gallery");
+  const index = order.indexOf(auditionState.audioPath);
+  status.textContent = index >= 0 ? `第 ${index + 1}／${order.length} 個 take` : "";
+}
+
+function preloadNextInQueue() {
+  // 播放中就預載下一個音檔，消除連續播放的間隙。
+  if (!continuousState.enabled) return;
+  const order = scenePathOrder();
+  const index = order.indexOf(auditionState.audioPath);
+  const nextPath = index >= 0 ? order[index + 1] : null;
+  if (!nextPath) return;
+  if (!continuousState.preloader) {
+    continuousState.preloader = new Audio();
+    continuousState.preloader.preload = "auto";
+  }
+  const source = new URL(`/api/audio?path=${encodeURIComponent(nextPath)}`, location.href).href;
+  if (continuousState.preloader.src !== source) continuousState.preloader.src = source;
+}
+
+function advanceContinuousPlayback() {
+  const scene = activeAuditionScene();
+  const order = scenePathOrder(scene);
+  const index = order.indexOf(auditionState.audioPath);
+  const nextPath = index >= 0 ? order[index + 1] : null;
+  if (!nextPath) {
+    toast("已聽完目前清單。", "ok");
+    updateContinuousStatus();
+    return;
+  }
+  if (scene === "candidates") {
+    focusAuditionPath(nextPath);
+    renderAudition();
+  } else if (scene === "gallery") {
+    focusGalleryPath(nextPath);
+  }
+  document.querySelector(`[data-candidate-path="${CSS.escape(nextPath)}"], [data-take-path="${CSS.escape(nextPath)}"]`)
+    ?.scrollIntoView({block: "nearest"});
+  playSharedPath(nextPath);
+}
+
 auditionPlayer.addEventListener("pause", updateAuditionPlaybackClasses);
-auditionPlayer.addEventListener("timeupdate", updateAuditionPlayheads);
 auditionPlayer.addEventListener("seeked", updateAuditionPlayheads);
 auditionPlayer.addEventListener("loadedmetadata", applyPendingAuditionSeek);
 let auditionAnimationFrame = 0;
+// 聽過判定（G4）：seek 亂跳不算——本次播放「累計」超過 2 秒或播畢才標記，避免誤標。
+const heardAccumulator = {path: "", seconds: 0, lastTime: 0};
+auditionPlayer.addEventListener("timeupdate", () => {
+  updateAuditionPlayheads();
+  if (!auditionState.audioPath) return;
+  if (heardAccumulator.path !== auditionState.audioPath) {
+    heardAccumulator.path = auditionState.audioPath;
+    heardAccumulator.seconds = 0;
+    heardAccumulator.lastTime = auditionPlayer.currentTime;
+    return;
+  }
+  const delta = auditionPlayer.currentTime - heardAccumulator.lastTime;
+  heardAccumulator.lastTime = auditionPlayer.currentTime;
+  if (delta > 0 && delta < 1.5) heardAccumulator.seconds += delta;  // seek 造成的大跳不累計
+  if (heardAccumulator.seconds >= 2) markCandidateHeard(heardAccumulator.path);
+});
 auditionPlayer.addEventListener("play", () => {
   // 全站單一播放：共用播放器啟動時停掉頁面內所有 <audio>。
   document.querySelectorAll("audio").forEach(audio => {
     if (!audio.paused) audio.pause();
   });
-  if (auditionState.audioPath) markCandidateHeard(auditionState.audioPath);
+  preloadNextInQueue();
+  updateContinuousStatus();
   cancelAnimationFrame(auditionAnimationFrame);
   const animate = () => {
     updateAuditionPlayheads();
@@ -4281,8 +4629,12 @@ auditionPlayer.addEventListener("play", () => {
   animate();
 });
 auditionPlayer.addEventListener("ended", () => {
+  if (auditionState.audioPath) markCandidateHeard(auditionState.audioPath);
   auditionState.playingPath = "";
   updateAuditionPlaybackClasses();
+  if (continuousState.enabled && activeAuditionScene()) {
+    advanceContinuousPlayback();
+  }
 });
 
 function updateAuditionPlayheads() {
@@ -4321,10 +4673,22 @@ function seekAuditionFromPointer(shell, event) {
   const bounds = shell.getBoundingClientRect();
   const ratio = Math.min(1, Math.max(0, (event.clientX - bounds.left) / Math.max(1, bounds.width)));
   const autoplay = !auditionPlayer.paused;
-  focusAuditionPath(path);
-  document.querySelectorAll(".candidate-card").forEach(card => {
-    card.classList.toggle("focused", card.dataset.candidatePath === path);
-  });
+  // 場景各自同步焦點：候選區走 auditionState，畫廊等其他場景走 roving focus。
+  if (shell.closest("#audition-candidates")) {
+    focusAuditionPath(path);
+    document.querySelectorAll(".candidate-card").forEach(card => {
+      card.classList.toggle("focused", card.dataset.candidatePath === path);
+    });
+  } else if (shell.closest("#production-groups")) {
+    focusGalleryPath(path, false);
+  }
+  // 拖曳中即時回饋（G4）：播放頭與時間 tooltip 同步跟著指標走，放開即從該處續播。
+  const duration = Number.isFinite(auditionPlayer.duration) && path === auditionState.audioPath
+    ? auditionPlayer.duration
+    : Number(item.duration || 0);
+  shell.querySelector(".waveform-playhead").style.left = `${ratio * 100}%`;
+  shell.querySelector(".waveform-time").textContent =
+    `${formatAuditionTime(ratio * duration)} / ${formatAuditionTime(duration)}`;
   auditionState.pendingSeek = {path, ratio, autoplay};
   auditionState.audioPath = path;
   const source = new URL(`/api/audio?path=${encodeURIComponent(path)}`, location.href).href;
@@ -4362,41 +4726,75 @@ function observeAuditionWaveforms() {
   document.querySelectorAll("canvas.waveform:not([data-loaded])").forEach(canvas => waveformObserver.observe(canvas));
 }
 
+/* 波形 peaks 快取（G1）：wav 一律不覆蓋（紅線），同路徑內容恆定 → 以路徑為 key 終身快取；
+   切檢視、重進頁重繪時不再重新下載與解碼。快取的是 promise，同檔並發只解碼一次。 */
+const waveformPeaksCache = new Map();
+const WAVEFORM_BUCKETS = 480;
+
+function getWaveformPeaks(path) {
+  if (waveformPeaksCache.has(path)) return waveformPeaksCache.get(path);
+  const promise = (async () => {
+    const response = await fetch(`/api/audio?path=${encodeURIComponent(path)}`);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    const context = new AudioContextClass();
+    try {
+      const buffer = await context.decodeAudioData(await response.arrayBuffer());
+      const data = buffer.getChannelData(0);
+      const lows = new Float32Array(WAVEFORM_BUCKETS);
+      const highs = new Float32Array(WAVEFORM_BUCKETS);
+      const step = Math.max(1, Math.floor(data.length / WAVEFORM_BUCKETS));
+      for (let bucket = 0; bucket < WAVEFORM_BUCKETS; bucket += 1) {
+        let low = 1;
+        let high = -1;
+        const start = bucket * step;
+        for (let index = start; index < Math.min(start + step, data.length); index += 1) {
+          low = Math.min(low, data[index]);
+          high = Math.max(high, data[index]);
+        }
+        lows[bucket] = low > high ? 0 : low;
+        highs[bucket] = low > high ? 0 : high;
+      }
+      return {lows, highs};
+    } finally {
+      await context.close();
+    }
+  })();
+  waveformPeaksCache.set(path, promise);
+  promise.catch(() => waveformPeaksCache.delete(path));
+  return promise;
+}
+
+function paintWaveform(canvas, peaks) {
+  const ratio = window.devicePixelRatio || 1;
+  const width = Math.max(1, Math.round(canvas.clientWidth * ratio));
+  const height = Math.max(1, Math.round(canvas.clientHeight * ratio));
+  canvas.width = width;
+  canvas.height = height;
+  const drawing = canvas.getContext("2d");
+  drawing.clearRect(0, 0, width, height);
+  drawing.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+  drawing.lineWidth = ratio;
+  drawing.beginPath();
+  for (let x = 0; x < width; x += 1) {
+    const bucket = Math.min(WAVEFORM_BUCKETS - 1, Math.floor(x / width * WAVEFORM_BUCKETS));
+    drawing.moveTo(x, (1 + peaks.lows[bucket]) * height / 2);
+    drawing.lineTo(x, (1 + peaks.highs[bucket]) * height / 2);
+  }
+  drawing.stroke();
+}
+
 async function drawAuditionWaveform(canvas) {
   if (!canvas.isConnected || canvas.dataset.loaded) return;
   canvas.dataset.loaded = "loading";
   try {
-    const response = await fetch(`/api/audio?path=${encodeURIComponent(canvas.dataset.wavePath)}`);
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    const context = new AudioContextClass();
-    const buffer = await context.decodeAudioData(await response.arrayBuffer());
-    const data = buffer.getChannelData(0);
-    const ratio = window.devicePixelRatio || 1;
-    const width = Math.max(1, Math.round(canvas.clientWidth * ratio));
-    const height = Math.max(1, Math.round(canvas.clientHeight * ratio));
-    canvas.width = width;
-    canvas.height = height;
-    const drawing = canvas.getContext("2d");
-    drawing.clearRect(0, 0, width, height);
-    drawing.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
-    drawing.lineWidth = ratio;
-    drawing.beginPath();
-    const step = Math.max(1, Math.floor(data.length / width));
-    for (let x = 0; x < width; x += 1) {
-      let low = 1;
-      let high = -1;
-      const start = x * step;
-      for (let index = start; index < Math.min(start + step, data.length); index += 1) {
-        low = Math.min(low, data[index]);
-        high = Math.max(high, data[index]);
-      }
-      drawing.moveTo(x, (1 + low) * height / 2);
-      drawing.lineTo(x, (1 + high) * height / 2);
+    const peaks = await getWaveformPeaks(canvas.dataset.wavePath);
+    if (!canvas.isConnected) {
+      delete canvas.dataset.loaded;
+      return;
     }
-    drawing.stroke();
+    paintWaveform(canvas, peaks);
     canvas.dataset.loaded = "done";
-    await context.close();
   } catch (error) {
     canvas.dataset.loaded = "error";
     canvas.title = `波形載入失敗：${error.message}`;
@@ -4432,6 +4830,11 @@ $("#audition-candidates").addEventListener("click", event => {
   const card = event.target.closest("[data-candidate-index]");
   if (!card) return;
   auditionState.candidateIndex = Number(card.dataset.candidateIndex);
+  if (event.target.closest(".card-meta-pop")) return;
+  if (event.target.closest("[data-meta-toggle]")) {
+    toggleCardMeta(card);
+    return;
+  }
   if (event.target.closest(".waveform-shell")) return;
   if (event.target.closest("[data-finalize-path]")) {
     renderAudition();
@@ -4442,7 +4845,28 @@ $("#audition-candidates").addEventListener("click", event => {
   else renderAudition();
 });
 
-$("#audition-candidates").addEventListener("pointerdown", event => {
+/* 中繼資料浮層開合（G1）：一次只開一張，避免互相疊壓。 */
+function toggleCardMeta(card, force = null) {
+  const pop = card?.querySelector(".card-meta-pop");
+  if (!pop) return;
+  const willOpen = force === null ? pop.hidden : force;
+  document.querySelectorAll(".card-meta-pop:not([hidden])").forEach(openPop => {
+    openPop.hidden = true;
+    openPop.closest("article")?.querySelector(".meta-toggle")?.classList.remove("open");
+  });
+  pop.hidden = !willOpen;
+  card.querySelector(".meta-toggle")?.classList.toggle("open", willOpen);
+}
+
+function closeAllCardMeta() {
+  document.querySelectorAll(".card-meta-pop:not([hidden])").forEach(pop => {
+    pop.hidden = true;
+    pop.closest("article")?.querySelector(".meta-toggle")?.classList.remove("open");
+  });
+}
+
+// G1：波形刷動改綁 document——四個試聽場景的 .waveform-shell 共用同一套 seek 行為。
+document.addEventListener("pointerdown", event => {
   const shell = event.target.closest(".waveform-shell");
   if (!shell) return;
   event.preventDefault();
@@ -4452,7 +4876,7 @@ $("#audition-candidates").addEventListener("pointerdown", event => {
   seekAuditionFromPointer(shell, event);
 });
 
-$("#audition-candidates").addEventListener("pointermove", event => {
+document.addEventListener("pointermove", event => {
   const shell = event.target.closest(".waveform-shell");
   if (shell?.dataset.seeking === "true") seekAuditionFromPointer(shell, event);
 });
@@ -4465,8 +4889,8 @@ function finishAuditionPointerSeek(event) {
   if (shell.hasPointerCapture(event.pointerId)) shell.releasePointerCapture(event.pointerId);
 }
 
-$("#audition-candidates").addEventListener("pointerup", finishAuditionPointerSeek);
-$("#audition-candidates").addEventListener("pointercancel", finishAuditionPointerSeek);
+document.addEventListener("pointerup", finishAuditionPointerSeek);
+document.addEventListener("pointercancel", finishAuditionPointerSeek);
 
 $("#audition-candidates").addEventListener("focusin", event => {
   const card = event.target.closest("[data-candidate-index]");
@@ -4543,7 +4967,13 @@ document.addEventListener("keydown", event => {
   if (["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName) || event.target.isContentEditable) return;
   if ($("#audition-shortcuts-dialog").open || $("#finalize-dialog").open) return;
   const key = event.key.toLowerCase();
-  if (event.key === " " || ["arrowleft", "arrowright", "arrowup", "arrowdown", "enter", "a", "b"].includes(key)) {
+  // G4：Shift+←/→ 在目前音檔內快退／快進 3 秒（優先於候選導航）。
+  if (event.shiftKey && (key === "arrowleft" || key === "arrowright")) {
+    event.preventDefault();
+    nudgeSharedPlayback(key === "arrowright" ? 3 : -3);
+    return;
+  }
+  if (event.key === " " || ["arrowleft", "arrowright", "arrowup", "arrowdown", "enter", "a", "b", "i", "c", "escape"].includes(key) || /^[0-9]$/.test(key)) {
     event.preventDefault();
   }
   if (event.key === " ") playAuditionCandidate();
@@ -4553,6 +4983,10 @@ document.addEventListener("keydown", event => {
   else if (key === "arrowdown") moveAuditionSample(1);
   else if (key === "enter") openFinalizeDialog();
   else if (key === "a" || key === "b") auditionPin(key.toUpperCase(), event.shiftKey);
+  else if (key === "i") toggleCardMeta(document.querySelector(".candidate-card.focused"));
+  else if (key === "c") toggleContinuousPlayback();
+  else if (key === "escape") stopSharedPlaybackAndClear("candidates");
+  else if (/^[0-9]$/.test(key)) seekSharedPlaybackRatio(Number(key) / 10);
 });
 
 /* ===== 角色檔案分頁 ===== */
@@ -4780,22 +5214,25 @@ function wizardCandidateEntries() {
       path: candidate.path,
       label: `sample${String(sample.sample_number).padStart(2, "0")}／candidate${String(candidate.candidate_number).padStart(2, "0")}`,
       text: sample.audition_text || "",
+      candidate,
     }))
   ));
 }
 
 function wizardRenderCandidates() {
+  // G5：精靈第三步同樣改接共用 take 卡（播放核心、波形 seek、中繼資料一致），僅多一顆「選這個」。
   const host = $("#wizard-candidates");
   if (!host) return;
   const entries = wizardCandidateEntries();
-  host.innerHTML = entries.length ? entries.map(entry => `
-    <div class="wizard-candidate${wizardState.chosen?.path === entry.path ? " chosen" : ""}">
-      <div class="wizard-candidate-head"><span class="name" title="${escapeAttr(entry.path)}">${escapeHtml(entry.label)}</span></div>
-      <audio controls preload="none" src="/api/audio?path=${encodeURIComponent(entry.path)}"></audio>
-      <button type="button" class="pick" data-wizard-pick="${escapeAttr(entry.path)}">
-        ${wizardState.chosen?.path === entry.path ? "✓ 已選這個" : "選這個當正式音色"}
-      </button>
-    </div>`).join("") : '<div class="dim">還掃不到這個角色的候選；可按「重新整理」或稍後再試。</div>';
+  registerAudioItems(entries.map(entry => entry.candidate));
+  host.innerHTML = entries.length ? entries.map(entry => buildTakeCardHtml(entry.candidate, {
+    label: entry.label,
+    extraClass: wizardState.chosen?.path === entry.path ? "selected" : "",
+    trailingHtml: `<button type="button" class="pick" data-wizard-pick="${escapeAttr(entry.path)}">
+        ${wizardState.chosen?.path === entry.path ? "✓ 已選這個" : "選這個"}
+      </button>`,
+  })).join("") : '<div class="dim">還掃不到這個角色的候選；可按「重新整理」或稍後再試。</div>';
+  observeAuditionWaveforms();
 }
 
 async function wizardShowCandidates() {

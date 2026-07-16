@@ -85,6 +85,15 @@
 | E4 | ✅ 完成 | Claude Code | 2026-07-16 | engine 欄 additive 三處：voice_profiles（csv_store 新增 `optional_columns` 機制——修掉舊檔缺欄被 422 擋下的 bug、apply 定音戳記 active 引擎）、兩份 manifest（新檔含欄、舊檔沿用原表頭追加防錯位）；工具抽屜「引擎」區（清單＋能力 chips＋逐引擎 doctor＋active 切換寫回 engines.json 保留註解）；能力感知：無 voice_design 時設計區降級、「從既有音檔建立正式音色」（選檔限 out/data 白名單經 `/api/audio-files`、對所有引擎常駐）；plan 增 `active_engine`／`engine_mismatches`＋預估區 ⚠ 警告；新增 API `GET/POST /api/engines*`；6 項 pytest＋12 靜態標記，全套 102 passed、node --check OK、實機 `/api/engines` 與 plan 驗證通過 |
 | E5 | ✅ 完成（選配） | Claude Code | 2026-07-16 | `engines/stub_api_engine.py` TODO 範本（錯誤處理／逾時／doctor 樣板、紅線提醒）；ADDING_ENGINES.md「路徑 B：API 型引擎」章節（E3 時一併交付） |
 
+## v1.1.1 畫廊試聽 UX 統一（規格：AUDITION_UX_TASKS.md；分支 audition-ux，基底 platform-v1.2）
+| Task | 狀態 | 執行者 | 日期 | 備註 |
+|---|---|---|---|---|
+| G1 | ✅ 自動部分完成 | Claude Code | 2026-07-16 | 共用試聽元件三層落地：播放核心（全站唯一 Audio＝原 auditionPlayer 泛化為 `playSharedPath`、`audioCatalog` 場景登錄、波形 peaks 以路徑為 key 終身快取〔wav 不覆蓋紅線 ⇒ 內容恆定〕、`paintWaveform` 共用繪製）；候選卡改緊湊規格（72px 固定高一行排開、中繼資料收進 `card-meta-pop` 浮層 `i` 開合、原資訊一項不少含新增路徑）；候選區鍵盤與定音行為不變（Enter 仍定音、Space/方向鍵/A-B 原樣）；波形 pointer seek 改綁 document 供四場景共用；102 項測試全綠。[人工] 候選區全鍵盤走查比對 v1.1 |
+| G2 | ✅ 自動部分完成 | Claude Code | 2026-07-16 | 畫廊重寫：列首兩層（line_id＋台詞單行截斷 hover 全文＋情緒＋角色）＋橫排共用緊湊卡（`buildTakeCardHtml`）；DOM `<audio>` 全數移除改共用播放核心；列視窗分頁（門檻 60 列、焦點自動落窗）；篩選新增「只看未聽過」（聽過的 take 隱藏、整列聽完消失）。[人工] 同螢幕可見 take ≥3 倍與捲動不跳動走查 |
+| G3 | ✅ 自動部分完成 | Claude Code | 2026-07-16 | §1.3 鍵位表全接（畫廊 roving focus＋tabindex、←→ 跨列接續、↑↓ 換列、Enter＝中繼資料、A/B 畫廊釘選、輸入框不攔截）；連續播放（`C`／工具列開關、播畢自動接下一個、預載下一個音檔、「第 n／N 個 take」進度、篩選變更後接續順序跟新清單）；`?` 總表更新為統一鍵位（標注兩檢視的 Enter 語意差異）。[人工] 不碰滑鼠聽完一角色與間隙感走查 |
+| G4 | ✅ 自動部分完成 | Claude Code | 2026-07-16 | 波形拖曳中播放頭與時間同步跟指標（放開即從該處續播，Range 由 /api/audio 既有支援）；`Shift+←/→` 快退快進 3 秒、`0–9` 跳點（未載入時走 pendingSeek）；聽過標記改「累計播放逾 2 秒或播畢」（seek 大跳不累計，防誤標）。[人工] 三項流暢度標準走查 |
+| G5 | ✅ 自動部分完成 | Claude Code | 2026-07-16 | 台詞行內展開與精靈第三步改接共用卡（行內＝窄版無列首；精靈多「選這個」按鈕、`selected` 沿用綠框）；全站單一播放跨場景成立（共用核心播放時停掉所有 DOM audio）；PROJECT_OVERVIEW §11.2 畫廊描述與鍵位表已改為 v1.1.1 規格；14 個新 static 標記，102 項測試全綠、node --check OK。[人工] §3 E2E 八項走查 |
+
 ## v1.1 修正紀錄
 | 編號 | 位置 | 描述 | 處置 |
 |---|---|---|---|
