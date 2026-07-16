@@ -21,7 +21,7 @@ from urllib.request import Request, urlopen
 
 PROGRESS_PREFIX = '@@PROGRESS '
 ACTIVE_STATES = {'running', 'cancelling'}
-JOB_TYPES = {'voice_design', 'production', 'v2', 'test_one_line', 'review'}
+JOB_TYPES = {'voice_design', 'production', 'test_one_line', 'review'}
 
 
 class JobConflictError(RuntimeError):
@@ -87,7 +87,6 @@ class JobManager:
         scripts = {
             'voice_design': 'batch_voice_design.py',
             'production': 'batch_generate_from_profile.py',
-            'v2': 'batch_generate_comfy.py',
             'test_one_line': 'test_one_line.py',
         }
         if job_type == 'review':
@@ -99,7 +98,7 @@ class JobManager:
         command = [sys.executable, '-u', str(self.root_dir / 'src' / script)]
         if job_type in {'voice_design', 'production'}:
             command.append('--progress-json')
-        if server and job_type in {'voice_design', 'production', 'v2'}:
+        if server and job_type in {'voice_design', 'production'}:
             command.extend(['--server', server])
         return command
 

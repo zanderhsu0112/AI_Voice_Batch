@@ -610,9 +610,6 @@
   .readonly-grid dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font-family: var(--font-mono); }
   .smoke-player { margin-top: 10px; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
   .smoke-player audio { width: min(100%, 520px); height: 34px; display: block; margin-top: 6px; }
-  details.legacy-tools > summary { cursor: pointer; color: var(--ink); font-weight: 600; }
-  details.legacy-tools > summary::marker { color: var(--accent); }
-  .legacy-body { margin-top: 12px; }
 
   /* ===== 成品試聽 ===== */
   .production-filters { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
@@ -973,7 +970,6 @@
     <button type="button" data-tools-section="check">完整檢查報告</button>
     <button type="button" data-tools-section="logs">紀錄</button>
     <button type="button" data-tools-section="maintenance">維護</button>
-    <button type="button" data-tools-section="legacy">舊版</button>
     <button type="button" data-tools-section="constants">常數</button>
   </div>
   <div class="tools-drawer-body">
@@ -1000,7 +996,7 @@
         <div class="log-tabs" id="log-tabs">
           <button type="button" class="log-tab active" data-log-name="voice_design_manifest">voice_design_manifest</button>
           <button type="button" class="log-tab" data-log-name="production_manifest">production_manifest</button>
-          <button type="button" class="log-tab" data-log-name="manifest">manifest（v1/v2）</button>
+          <button type="button" class="log-tab" data-log-name="manifest">manifest（v1/v2 歷史）</button>
           <button type="button" class="log-tab" data-log-name="errors">errors</button>
         </div>
         <div class="log-filters">
@@ -1047,18 +1043,6 @@
           <audio id="smoke-audio" controls preload="metadata"></audio>
         </div>
       </div>
-    </div>
-    <div class="tools-section" data-tools-body="legacy">
-      <details class="panel legacy-tools">
-        <summary>v2 保留功能</summary>
-        <div class="legacy-body">
-          <div class="page-action-bar">
-            <span class="dim">v2 使用既有 ComfyUI 單句 workflow；設定的 server 覆寫會一併傳入。</span>
-            <span class="spacer"></span>
-            <button type="button" id="btn-v2-job" data-job-type="v2">執行 v2</button>
-          </div>
-        </div>
-      </details>
     </div>
     <div class="tools-section" data-tools-body="constants">
       <div class="panel">
@@ -1230,7 +1214,7 @@ document.addEventListener("play", event => {
 /* ===== 全域任務面板 ===== */
 const JOB_LABELS = {
   voice_design: "音色設計", production: "正式台詞生成",
-  v2: "v2 ComfyUI 生成", test_one_line: "單句冒煙測試", review: "重建靜態試聽頁",
+  test_one_line: "單句冒煙測試", review: "重建靜態試聽頁",
 };
 const ACTIVE_JOB_STATES = new Set(["running", "cancelling"]);
 let jobSnapshot = {
@@ -1551,7 +1535,6 @@ async function refreshSmokePlayer(showToast = false) {
 }
 
 $("#btn-smoke-job").addEventListener("click", () => startWebJob("test_one_line"));
-$("#btn-v2-job").addEventListener("click", () => startWebJob("v2"));
 
 /* ===== CSV 通用表格工具 ===== */
 const CSV_EDITORS = new Map();
