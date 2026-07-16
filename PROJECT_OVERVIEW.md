@@ -350,7 +350,7 @@ run_webui.bat --no-browser
 
 ### 11.2 三個工作區＋工具抽屜（v1.1 UX 改版）
 
-v1.1 依 `WEBUI_UX_TASKS.md` 完成 UX 簡化：角色為中心、一頁一主動作、引導層＋專家層、膠水自動化、就地呈現。一級導覽為頂部三分頁＋右上齒輪抽屜：
+v1.1 依 `docs/archive/WEBUI_UX_TASKS.md` 完成 UX 簡化：角色為中心、一頁一主動作、引導層＋專家層、膠水自動化、就地呈現。一級導覽為頂部三分頁＋右上齒輪抽屜：
 
 1. **總覽**：阻斷橫幅（僅在 ComfyUI 離線、profile 缺檔等 A 級問題時出現，附修復動作與「查看完整檢查」）；流程訊號條（每段可點、選音段直達該角色）；**角色卡片牆**（階段徽章 `未設計→已有候選→已定音→成品 N take`、每卡下一步按鈕、定音後 ref 快速播放、任務中就地進度環、需人工行動排前）；「＋ 新增角色」開精靈；全空狀態只有一顆大按鈕。
 2. **音色工作區**：左欄角色清單（徽章＋候選數）；右側三段式——①設計區（角色為單位的音色描述＋試音句清單，落盤仍為 `voice_design.csv` 留空沿用格式，主按鈕「生成候選」）、②候選區（波形、全鍵盤、A/B、重複標記；**「設為正式音色」＝一步定音**：單一確認框（ref_text 預填可改、profile_id/language 收進「進階」）自動完成 selection 寫入＋單角色 apply）、③定音狀態列（正式音色播放＋「重新選音」確認）。**專家模式**開關（記憶）切出 v1.0 完整表格層：voice_design 全欄表（沿用視覺化、檔名預覽、重排警告、貼上）、voice_profiles 直編（缺檔徽章、路徑檢查）、voice_selection 檢視＋手動「套用選音」。
@@ -388,4 +388,4 @@ v1.1 新增式後端擴充（CSV 格式與 CLI 相容性零改動）：`/api/sel
 
 ### 11.5 驗收狀態（2026-07-16）
 
-v1.0 Phase 0～5 已完成並通過 §8 E2E（62 項自動測試）。v1.1 UX 改版（`WEBUI_UX_TASKS.md` U1.1～U2.5）已完成：自動測試 66 項通過（新增 apply 子集、logs 篩選、plan lines[]、settings v1.1 欄位）、CLI `check`／`apply-selection` 回歸不變；`WEBUI_UX_TASKS.md` §5 的 E2E v1.1 腳本中涉及實際生成與瀏覽器操作的項目待人工執行。Phase 6 成品定案屬選配，目前未實作。
+v1.0 Phase 0～5 已完成並通過 §8 E2E（62 項自動測試）。v1.1 UX 改版（`docs/archive/WEBUI_UX_TASKS.md` U1.1～U2.5）已完成：自動測試 66 項通過（新增 apply 子集、logs 篩選、plan lines[]、settings v1.1 欄位）、CLI `check`／`apply-selection` 回歸不變；`docs/archive/WEBUI_UX_TASKS.md` §5 的 E2E v1.1 腳本中涉及實際生成與瀏覽器操作的項目待人工執行。Phase 6 成品定案屬選配，目前未實作。

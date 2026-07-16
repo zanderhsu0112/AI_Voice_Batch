@@ -52,7 +52,7 @@
 | T5.4 | ✅ 完成 | Codex / 使用者 | 2026-07-15 | §8 十二項 E2E 全部通過；候選新增/鍵盤選音/profile 套用、3 lines×2 takes、重跑 15 skipped 且六檔 bytes/mtime/SHA256 不變、取消無 tmp 且 review 可立即重啟、錯誤篩選/複製、冒煙生成/Range、斷網與 batch CLI 通過；新增 PROJECT_OVERVIEW §11 |
 | Phase 5 | ✅ 完成 | Codex / 使用者 | 2026-07-15 | T5.1～T5.4 自動與人工驗收全部完成；Phase 0～5 Web 控制台交付完成，Phase 6 選配未啟用 |
 
-## v1.1 UX 改版任務（規格：WEBUI_UX_TASKS.md；分支 ux-v1.1）
+## v1.1 UX 改版任務（規格：docs/archive/WEBUI_UX_TASKS.md；分支 ux-v1.1）
 | Task | 狀態 | 執行者 | 日期 | 備註 |
 |---|---|---|---|---|
 | U1.1 | ✅ 完成 | Claude Code | 2026-07-15 | 候選卡「設為正式音色」確認框（ref_text 預填、進階摺疊 profile_id/language）；Enter 改開確認框；`apply_selection` 支援 character_ids 子集、`/api/selection/apply` 接受可選 character_id；新增 2 項 pytest（子集只動目標角色、缺檔他角色不阻擋），全套 63 passed；CLI 全表行為回歸不變 |
@@ -70,9 +70,9 @@
 ## v1.2 平台化任務（規格：PLATFORM_TASKS.md；分支 platform-v1.2）
 | Task | 狀態 | 執行者 | 日期 | 備註 |
 |---|---|---|---|---|
-| C0 | ⬜ 未開始 | — | — | 清理安全框架（分支、保護清單、三分類制） |
-| C1 | ⬜ 未開始 | — | — | 盤點與裁決報告（gate：使用者勾選丙類） |
-| C2 | ⬜ 未開始 | — | — | 甲類清理＋乙類歸檔＋AGENTS 7/8 條改寫 |
+| C0 | ✅ 完成 | Claude Code | 2026-07-16 | 分支 platform-v1.2 建立；PLATFORM_TASKS.md 落盤；保護清單全程未動 |
+| C1 | 🔶 報告已出 | Claude Code | 2026-07-16 | 裁決報告（含引用證據與連動清單）已交使用者勾選；註：`CODEX_HANDOFF.md` 全案不存在，乙類實際僅兩份任務書 |
+| C2 | ✅ 完成 | Claude Code | 2026-07-16 | 甲類：刪 `__pycache__`×3、`logs/.hash_cache.json`（`webui_test.log` 本已不存在；.gitignore 均已涵蓋）；乙類：兩份任務書移入 `docs/archive/`，AGENTS 7/8 條改寫，四處文件引用同步改指 archive 路徑；66 項測試通過（`test_run_webui_bat` 1 失敗＝使用者未 commit 的 run_webui.bat 修改，U2.6 既知） |
 | C3 | ⬜ 未開始 | — | — | 丙類退役（僅限已勾選項） |
 | C4 | ⬜ 未開始 | — | — | 死碼與技術債清掃（行為零變化） |
 | P1 | ⬜ 未開始 | — | — | 組態集中化（app_config 四層優先序） |
