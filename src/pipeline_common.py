@@ -1,10 +1,36 @@
-'''集中兩階段批次生成共用的檔名清理、組字與穩定 seed 規則。'''
+'''集中兩階段批次生成共用的檔名清理、組字、穩定 seed 規則與成品落地檢查。'''
 
 from __future__ import annotations
 
 import hashlib
 import re
+import wave
+from pathlib import Path
 from typing import Any
+
+
+class AudioTooLongError(RuntimeError):
+    '''生成音訊超過階段時長上限（疑似生成雜音）時使用的管線層例外。'''
+
+
+def finalize_engine_wav(temp_wav_path: Path, output_path: Path, max_duration_seconds: float) -> None:
+    '''把引擎回傳的暫存 wav 檢查後原子搬到最終位置（管線層職責：時長檢查＋不覆蓋）。
+
+    - 時長超過上限 → 清掉暫存並拋 AudioTooLongError（訊息與舊版逐字相同）。
+    - 最終檔已存在 → 清掉暫存並拋 FileExistsError（不覆蓋紅線）。
+    '''
+    try:
+        with wave.open(str(temp_wav_path), 'rb') as wav_file:
+            duration = wav_file.getnframes() / wav_file.getframerate()
+        if duration > max_duration_seconds:
+            raise AudioTooLongError(f'音訊過長，疑似生成雜音：{duration:.2f}s > {max_duration_seconds:.2f}s')
+
+        if output_path.exists():
+            raise FileExistsError(f'目標 wav 已存在，停止覆蓋：{output_path}')
+        temp_wav_path.replace(output_path)
+    except Exception:
+        temp_wav_path.unlink(missing_ok=True)
+        raise
 
 
 def safe_filename_part(value: str) -> str:
