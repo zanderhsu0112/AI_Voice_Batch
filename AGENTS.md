@@ -32,3 +32,4 @@ python src/batch_generate.py
 7. Web UI 的規格與任務以 `WEBUI_TASKS.md` 為唯一權威；其 §6 全域規則與本檔前六條同等效力。
 8. 對既有檔案的修改僅限 `WEBUI_TASKS.md` §5 的允許清單。
 9. 進度、偏差與交接紀錄一律更新 `WEBUI_PROGRESS.md`；每個 Task 完成即 commit（訊息格式 `[T1.4] 摘要`）。
+10. 平台化（清理／可攜性／多引擎）任務以 `PLATFORM_TASKS.md` 為準。
