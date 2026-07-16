@@ -95,6 +95,41 @@ def prepare_ref_audio(source_path: Path, profile_id: str, server: str) -> str:
     return copy_ref_audio_to_comfy_input(source_path, profile_id)
 
 
+def download_comfy_audio_as_temp_wav(server: str, history: dict[str, Any], output_path: Path, prompt_id: str) -> AudioResult:
+    '''下載 ComfyUI 第一個 audio 輸出，必要時轉成 wav，落地為 `__comfy_tmp` 暫存檔（comfy 系引擎共用）。'''
+    audio_files = [item for item in extract_output_files(history) if item.get('kind') == 'audio']
+    if not audio_files:
+        raise ComfyUIError('ComfyUI history 沒有 audio 輸出')
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    source = audio_files[0]
+    source_name = source['filename']
+    source_suffix = Path(source_name).suffix or '.audio'
+    temp_path = output_path.with_name(f'{output_path.stem}.__comfy_tmp{source_suffix}')
+    temp_path.write_bytes(download_output_file(server, source))
+
+    try:
+        if temp_path.suffix.lower() == '.wav':
+            temp_wav_path = temp_path
+        else:
+            try:
+                import soundfile as sf
+            except ModuleNotFoundError as error:
+                raise ComfyUIError('需要安裝 soundfile 才能把 ComfyUI 非 wav 輸出轉成 wav') from error
+
+            audio_data, sample_rate = sf.read(str(temp_path), always_2d=False)
+            temp_wav_path = output_path.with_name(f'{output_path.stem}.__comfy_tmp.wav')
+            sf.write(str(temp_wav_path), audio_data, sample_rate)
+            temp_path.unlink(missing_ok=True)
+    except Exception:
+        temp_path.unlink(missing_ok=True)
+        raise
+
+    subfolder = source.get('subfolder', '')
+    source_output = f'{subfolder}/{source_name}' if subfolder else source_name
+    return AudioResult(temp_wav_path, source_output, prompt_id)
+
+
 def replace_load_audio_filename(workflow: dict[str, Any], audio_filename: str) -> None:
     '''只替換 LoadAudio 節點的 audio 檔名，避免破壞 ref_audio 節點連線。'''
     for node in workflow.values():
@@ -147,38 +182,8 @@ class Qwen3ComfyEngine(TTSEngine):
         self._load_workflow(stage)
 
     def _download_as_temp_wav(self, history: dict[str, Any], output_path: Path, prompt_id: str) -> AudioResult:
-        '''下載 ComfyUI 第一個 audio 輸出，必要時轉成 wav，落地為 __comfy_tmp 暫存檔。'''
-        audio_files = [item for item in extract_output_files(history) if item.get('kind') == 'audio']
-        if not audio_files:
-            raise ComfyUIError('ComfyUI history 沒有 audio 輸出')
-
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        source = audio_files[0]
-        source_name = source['filename']
-        source_suffix = Path(source_name).suffix or '.audio'
-        temp_path = output_path.with_name(f'{output_path.stem}.__comfy_tmp{source_suffix}')
-        temp_path.write_bytes(download_output_file(self.server, source))
-
-        try:
-            if temp_path.suffix.lower() == '.wav':
-                temp_wav_path = temp_path
-            else:
-                try:
-                    import soundfile as sf
-                except ModuleNotFoundError as error:
-                    raise ComfyUIError('需要安裝 soundfile 才能把 ComfyUI 非 wav 輸出轉成 wav') from error
-
-                audio_data, sample_rate = sf.read(str(temp_path), always_2d=False)
-                temp_wav_path = output_path.with_name(f'{output_path.stem}.__comfy_tmp.wav')
-                sf.write(str(temp_wav_path), audio_data, sample_rate)
-                temp_path.unlink(missing_ok=True)
-        except Exception:
-            temp_path.unlink(missing_ok=True)
-            raise
-
-        subfolder = source.get('subfolder', '')
-        source_output = f'{subfolder}/{source_name}' if subfolder else source_name
-        return AudioResult(temp_wav_path, source_output, prompt_id)
+        '''下載並落地為暫存 wav（實作抽在模組級 download_comfy_audio_as_temp_wav 供 comfy 系引擎共用）。'''
+        return download_comfy_audio_as_temp_wav(self.server, history, output_path, prompt_id)
 
     def design_voice(self, request: DesignVoiceRequest) -> AudioResult:
         '''階段①：欄位替換與送出行為與 v1.1 的 generate_candidate 逐項相同。'''

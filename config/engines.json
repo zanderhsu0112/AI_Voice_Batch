@@ -1,0 +1,24 @@
+{
+  "_說明1": "TTS 引擎註冊表（版控）。active_engine 指定全專案使用的引擎（單一 active，不做逐角色混用）。",
+  "_說明2": "換模型＝在 engines 加一段 comfy_workflow 設定＋放一份 workflow JSON，不需要改程式；步驟見 docs/ADDING_ENGINES.md。",
+  "_說明3": "底線開頭的鍵是註解。_example_new_tts 是完整範例（底線開頭所以不會被載入），啟用時把它改名成自己的引擎名。",
+  "active_engine": "qwen3_comfy",
+  "engines": {
+    "qwen3_comfy": { "type": "builtin" },
+    "_example_new_tts": {
+      "type": "comfy_workflow",
+      "capabilities": { "voice_design": false, "ref_clone": true, "emotion_instruct": false },
+      "stages": {
+        "production": {
+          "workflow": "workflows/my_new_tts_api.json",
+          "map": {
+            "by_key":  { "text": "target_text", "seed": "seed", "filename_prefix": "filename_prefix" },
+            "by_node": { "12.inputs.prompt_wav": "@ref_audio_filename" }
+          },
+          "load_audio_node": "12",
+          "output_format": "wav"
+        }
+      }
+    }
+  }
+}
