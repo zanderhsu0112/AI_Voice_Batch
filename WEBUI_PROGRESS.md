@@ -102,7 +102,7 @@
 | D1 | ✅ 完成 | Codex | 2026-07-17 | `GET /api/character/{name}/impact`：候選／成品與 take_selection／final 保護標記、active ref 來源、四 CSV 列數、append-only 歷史列數、Comfy input 疑似副本唯讀清單；jobs 依 active／queued 任務與角色 CSV 守門 409。D1＋scan/jobs/audio 19 passed；實料 AKI/LUNA/BOSS 皆與直接計數一致（0/3、0/3、0/3）；完整回歸 110 passed＋同一既有 dirty bat 失敗 |
 | D2 | ✅ 自動部分完成 | Codex | 2026-07-17 | `POST /api/character/{name}/delete` 五範圍預設全選；候選／成品／final／upload ref 入 trash，四核心 CSV 刪列快照，失敗自動回插，manifest/errors 歷史 sha 不動；`POST /api/trash/{batch}/restore` 不覆寫還原與逐項檔案／CSV 衝突。角色卡 ⋯→影響預覽→確認→undo 已接，dirty 表格先阻擋。D2/API/UI 25 passed、node check OK；完整回歸 114 passed＋同一既有 dirty bat 失敗。[人工] 卡片／各工作區即時消失與復原走查留待 Phase D 驗收 |
 | D3 | ✅ 自動部分完成 | Codex | 2026-07-17 | `POST /api/audio/trash`：profile ref 一律 409 阻擋、take_selection 先回警告再由 toast 明確續行；同日單檔彙整同一 files batch，指定路徑 undo 不會連帶還原同 batch 其他檔。候選／畫廊／行內／精靈共用 ⋯ 選單與 Del（輸入欄位不攔截），刪除與復原後重掃並保留聽過標記。針對測試 24 passed、node check OK；完整回歸 118 passed＋同一既有 dirty bat 失敗。[人工] 全鍵盤與波形即時回復留待 Phase D 驗收 |
-| D4 | ⏳ 待辦 |  |  | 回收站面板與自動清理設定 |
+| D4 | ✅ 自動部分完成 | Codex | 2026-07-17 | 工具抽屜「回收站」顯示總容量、batch 時間／動作／角色／筆數／大小與檔案明細；整批還原沿用逐項衝突報告，單 batch 永久刪除採 0.7 秒防連點後再按一次並由 API 驗證「永久刪除」，清空需輸入「清空」。`webui_config.json` 新增預設關閉的 `trash_auto_cleanup`（1～3650 天），FastAPI lifespan 啟動時尊重設定。D4 針對測試 27 passed、node check OK；完整回歸 122 passed＋同一既有 dirty bat 失敗。[人工] 實際磁碟空間與面板操作留待 Phase D 驗收 |
 | D5 | ⏳ 待辦 |  |  | 紀錄與畫廊「已移除」相容 |
 | R1 | ⏳ 待辦 |  |  | 參考音檔上傳與驗證 API |
 | R2 | ⏳ 待辦 |  |  | 從參考音檔建立／更新 profile |

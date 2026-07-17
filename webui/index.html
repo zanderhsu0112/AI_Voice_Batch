@@ -614,6 +614,16 @@
 
   /* ===== 設定與工具 ===== */
   .tool-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; }
+  .trash-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .trash-toolbar .spacer { flex: 1; }
+  .trash-batch { border: 1px solid var(--line); border-radius: var(--radius); margin-top: 8px; background: var(--bg); }
+  .trash-batch summary { display: flex; align-items: center; gap: 8px; padding: 9px 10px; cursor: pointer; }
+  .trash-batch summary .summary-main { flex: 1; min-width: 0; }
+  .trash-batch-body { padding: 0 10px 10px; }
+  .trash-file-list { max-height: 180px; overflow: auto; margin: 8px 0; font: 10px/1.5 var(--font-mono); color: var(--ink-dim); }
+  .trash-file-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,.04); }
+  .trash-actions { display: flex; justify-content: flex-end; gap: 7px; }
+  #trash-clear-dialog { width: min(520px, 94vw); }
   .tool-grid .panel { margin-bottom: 0; }
   .setting-field { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; }
   .setting-field label { flex: 1; min-width: 210px; color: var(--ink-dim); font-size: 11px; }
@@ -1107,6 +1117,21 @@
       </div>
     </div>
     <div class="tools-section" data-tools-body="maintenance">
+      <div class="panel" id="trash-panel">
+        <div class="trash-toolbar">
+          <h3 style="margin:0">回收站</h3>
+          <span class="mono dim" id="trash-total-size">載入中…</span>
+          <span class="spacer"></span>
+          <button type="button" id="btn-trash-refresh">重新整理</button>
+          <button type="button" class="danger" id="btn-trash-clear">清空全部</button>
+        </div>
+        <div class="setting-field">
+          <label><input type="checkbox" id="trash-auto-cleanup-enabled"> 自動清理超過</label>
+          <label><input type="number" id="trash-auto-cleanup-days" min="1" max="3650" value="30" style="width:90px"> 天的回收站項目</label>
+          <button type="button" id="btn-trash-settings-save">儲存清理設定</button>
+        </div>
+        <div id="trash-list"><div class="dim">回收站載入中…</div></div>
+      </div>
       <div class="tool-grid">
         <div class="panel">
           <h3>開啟資料夾</h3>
@@ -1154,6 +1179,16 @@
     </div>
   </div>
 </aside>
+
+<dialog id="trash-clear-dialog">
+  <h2>清空回收站</h2>
+  <p>這會永久刪除回收站內的所有內容，無法復原。</p>
+  <label>請輸入「清空」以啟用按鈕<input id="trash-clear-confirmation" autocomplete="off"></label>
+  <div class="dialog-actions">
+    <button type="button" id="btn-trash-clear-cancel">取消</button>
+    <button type="button" class="danger" id="btn-trash-clear-confirm" disabled>永久清空</button>
+  </div>
+</dialog>
 
 <div id="job-backdrop"></div>
 <aside id="job-drawer" aria-hidden="true" aria-label="全域任務面板">
@@ -1535,6 +1570,7 @@ $("#btn-review-job").addEventListener("click", () => startWebJob("review"));
 // 預設值記憶（U1.3）：候選數、take 數與常用情緒存在 webui_config.json。
 const uiDefaults = {audition_count: 10, take_count: 3, emotions: []};
 let expertModeEnabled = false;
+const trashCleanupSettings = {enabled: false, days: 30};
 
 function acceptUiDefaults(payload) {
   expertModeEnabled = !!payload.expert_mode;
@@ -1542,8 +1578,15 @@ function acceptUiDefaults(payload) {
   if (Number.isInteger(defaults.audition_count)) uiDefaults.audition_count = defaults.audition_count;
   if (Number.isInteger(defaults.take_count)) uiDefaults.take_count = defaults.take_count;
   if (Array.isArray(defaults.emotions)) uiDefaults.emotions = defaults.emotions;
+  const cleanup = payload.trash_auto_cleanup || {};
+  trashCleanupSettings.enabled = !!cleanup.enabled;
+  if (Number.isInteger(cleanup.days)) trashCleanupSettings.days = cleanup.days;
   const takeInput = $("#take-default");
   if (takeInput) takeInput.value = String(uiDefaults.take_count);
+  const cleanupEnabled = $("#trash-auto-cleanup-enabled");
+  const cleanupDays = $("#trash-auto-cleanup-days");
+  if (cleanupEnabled) cleanupEnabled.checked = trashCleanupSettings.enabled;
+  if (cleanupDays) cleanupDays.value = String(trashCleanupSettings.days);
 }
 
 async function saveUiDefaults(partial) {
@@ -1556,6 +1599,7 @@ async function saveUiDefaults(partial) {
         server: configuredComfyServer,
         expert_mode: expertModeEnabled,
         last_defaults: {...uiDefaults},
+        trash_auto_cleanup: {...trashCleanupSettings},
       }),
     });
     if (response.ok) acceptUiDefaults(await response.json());
@@ -1599,6 +1643,7 @@ $("#btn-save-settings").addEventListener("click", async () => {
         server: $("#settings-server").value.trim(),
         expert_mode: expertModeEnabled,
         last_defaults: {...uiDefaults},
+        trash_auto_cleanup: {...trashCleanupSettings},
       }),
     });
     const payload = await response.json().catch(() => ({}));
@@ -1619,6 +1664,172 @@ $("#btn-save-settings").addEventListener("click", async () => {
 });
 
 $("#btn-settings-redetect").addEventListener("click", () => refreshCheck(true));
+
+/* ===== 回收站（D4：列表、還原、永久刪除、清空與保留設定）===== */
+const trashPurgeArmed = new Set();
+
+function formatTrashBytes(bytes) {
+  const value = Number(bytes || 0);
+  if (value < 1024) return `${value} B`;
+  if (value < 1024 ** 2) return `${(value / 1024).toFixed(1)} KB`;
+  if (value < 1024 ** 3) return `${(value / 1024 ** 2).toFixed(1)} MB`;
+  return `${(value / 1024 ** 3).toFixed(2)} GB`;
+}
+
+function renderTrashList(payload) {
+  $("#trash-total-size").textContent = `${payload.batch_count || 0} batch・${formatTrashBytes(payload.total_size)}`;
+  const host = $("#trash-list");
+  const batches = payload.batches || [];
+  if (!batches.length) {
+    host.innerHTML = `<div class="empty"><b>回收站是空的</b>這裡會保存你刪除的內容。</div>`;
+    return;
+  }
+  host.innerHTML = batches.map(batch => {
+    const created = batch.created_at ? new Date(batch.created_at).toLocaleString() : "時間未知";
+    const label = batch.action_type === "character" ? "角色" : batch.action_type === "files" ? "單檔" : "未知";
+    const name = batch.character_id || batch.safe_name || batch.batch_id;
+    const files = (batch.files || []).map(file => `<div class="trash-file-row">
+      <span title="${escapeAttr(file.source_path)}">${escapeHtml(file.source_path)}</span>
+      <span>${formatTrashBytes(file.size)}・${escapeHtml(file.status)}</span>
+    </div>`).join("");
+    return `<details class="trash-batch" data-trash-batch="${escapeAttr(batch.batch_id)}">
+      <summary>
+        <span class="summary-main"><b>${escapeHtml(label)}・${escapeHtml(name)}</b><br><span class="dim">${escapeHtml(created)}・${batch.item_count} 筆・${formatTrashBytes(batch.size)}</span></span>
+        <span class="mono dim">${escapeHtml(batch.state)}</span>
+      </summary>
+      <div class="trash-batch-body">
+        ${batch.corrupt ? `<p class="impact-protected">${escapeHtml(batch.message || "manifest 無法讀取")}</p>` : ""}
+        <div class="trash-file-list">${files || `<div>沒有音檔；CSV 快照 ${batch.csv_row_count || 0} 列</div>`}</div>
+        <div class="trash-actions">
+          <button type="button" data-trash-restore="${escapeAttr(batch.batch_id)}" ${batch.corrupt ? "disabled" : ""}>還原</button>
+          <button type="button" class="danger" data-trash-purge="${escapeAttr(batch.batch_id)}">永久刪除</button>
+        </div>
+      </div>
+    </details>`;
+  }).join("");
+}
+
+async function loadTrash() {
+  $("#trash-total-size").textContent = "載入中…";
+  try {
+    const response = await fetch("/api/trash");
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+    renderTrashList(payload);
+  } catch (error) {
+    $("#trash-list").innerHTML = `<div class="empty"><b>回收站載入失敗</b>${escapeHtml(error.message)}</div>`;
+    $("#trash-total-size").textContent = "載入失敗";
+  }
+}
+
+async function restoreTrashBatch(batchId) {
+  try {
+    const response = await fetch(`/api/trash/${encodeURIComponent(batchId)}/restore`, {method: "POST"});
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+    const conflicts = (payload.file_conflicts?.length || 0) + (payload.csv_skipped?.length || 0) + (payload.missing_files?.length || 0);
+    toast(conflicts ? `已還原可復原項目；${conflicts} 項因衝突仍留在回收站` : "已還原回收站項目", conflicts ? "warn" : "ok", 6500);
+    await Promise.allSettled([refreshAfterCharacterMutation(), loadTrash()]);
+  } catch (error) {
+    toast(`還原失敗：${error.message}`, "err", 6500);
+  }
+}
+
+async function purgeTrashBatch(button, batchId) {
+  if (!trashPurgeArmed.has(batchId)) {
+    trashPurgeArmed.add(batchId);
+    button.textContent = "請再按一次永久刪除";
+    button.disabled = true;
+    setTimeout(() => { button.disabled = false; }, 700);
+    setTimeout(() => {
+      if (!trashPurgeArmed.delete(batchId)) return;
+      if (button.isConnected) button.textContent = "永久刪除";
+    }, 8000);
+    return;
+  }
+  button.disabled = true;
+  try {
+    const response = await fetch(`/api/trash/${encodeURIComponent(batchId)}/purge`, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({confirmation: "永久刪除"}),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+    trashPurgeArmed.delete(batchId);
+    toast(`已永久刪除，釋放 ${formatTrashBytes(payload.released_size)}`, "ok");
+    await loadTrash();
+  } catch (error) {
+    button.disabled = false;
+    toast(`永久刪除失敗：${error.message}`, "err", 6500);
+  }
+}
+
+async function saveTrashCleanupSettings() {
+  const days = Number.parseInt($("#trash-auto-cleanup-days").value, 10);
+  if (!Number.isInteger(days) || days < 1 || days > 3650) {
+    throw new Error("保留天數必須是 1～3650 的整數");
+  }
+  trashCleanupSettings.enabled = $("#trash-auto-cleanup-enabled").checked;
+  trashCleanupSettings.days = days;
+  const response = await fetch("/api/settings", {
+    method: "PUT",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      server: configuredComfyServer,
+      expert_mode: expertModeEnabled,
+      last_defaults: {...uiDefaults},
+      trash_auto_cleanup: {...trashCleanupSettings},
+    }),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+  acceptUiDefaults(payload);
+}
+
+$("#btn-trash-refresh").addEventListener("click", loadTrash);
+$("#btn-trash-settings-save").addEventListener("click", async () => {
+  try {
+    await saveTrashCleanupSettings();
+    toast("已儲存回收站清理設定", "ok");
+  } catch (error) {
+    toast(`儲存清理設定失敗：${error.message}`, "err", 6500);
+  }
+});
+$("#trash-list").addEventListener("click", event => {
+  const restore = event.target.closest("[data-trash-restore]");
+  if (restore) { restoreTrashBatch(restore.dataset.trashRestore); return; }
+  const purge = event.target.closest("[data-trash-purge]");
+  if (purge) purgeTrashBatch(purge, purge.dataset.trashPurge);
+});
+$("#btn-trash-clear").addEventListener("click", () => {
+  $("#trash-clear-confirmation").value = "";
+  $("#btn-trash-clear-confirm").disabled = true;
+  $("#trash-clear-dialog").showModal();
+  $("#trash-clear-confirmation").focus();
+});
+$("#btn-trash-clear-cancel").addEventListener("click", () => $("#trash-clear-dialog").close());
+$("#trash-clear-confirmation").addEventListener("input", event => {
+  $("#btn-trash-clear-confirm").disabled = event.target.value !== "清空";
+});
+$("#btn-trash-clear-confirm").addEventListener("click", async event => {
+  event.target.disabled = true;
+  try {
+    const response = await fetch("/api/trash/clear", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({confirmation: $("#trash-clear-confirmation").value}),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+    $("#trash-clear-dialog").close();
+    toast(`已清空回收站，釋放 ${formatTrashBytes(payload.released_size)}`, "ok");
+    await loadTrash();
+  } catch (error) {
+    event.target.disabled = false;
+    toast(`清空回收站失敗：${error.message}`, "err", 6500);
+  }
+});
 
 /* ===== 機器設定（config/app_config.json，v1.2 P4）===== */
 let appConfigFile = {};
@@ -2418,6 +2629,7 @@ function openToolsDrawer(section = "") {
   $("#tools-drawer").setAttribute("aria-hidden", "false");
   if (section) switchToolsSection(section);
   if (currentToolsSection() === "logs") loadLogs();
+  if (currentToolsSection() === "maintenance") loadTrash();
 }
 
 function closeToolsDrawer() {
@@ -2438,6 +2650,7 @@ function switchToolsSection(section) {
     body.classList.toggle("active", body.dataset.toolsBody === section)
   );
   if (section === "logs") loadLogs();
+  if (section === "maintenance") loadTrash();
 }
 
 $("#btn-tools-drawer").addEventListener("click", () => openToolsDrawer());

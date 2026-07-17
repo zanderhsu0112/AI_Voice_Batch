@@ -5,6 +5,7 @@ import csv
 import json
 import mimetypes
 import os
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
@@ -481,7 +482,33 @@ def create_app(
     trash_store: TrashManager | None = None,
 ) -> FastAPI:
     """組裝 FastAPI 應用：靜態頁與 API 路由。"""
-    app = FastAPI(title="AI_Voice_Batch Web 控制台", docs_url=None, redoc_url=None)
+    def active_trash_manager() -> TrashManager:
+        '''依測試注入或正式根目錄取得同一個回收站管理器。'''
+        target_store = store or csv_store
+        return trash_store or (
+            trash_manager
+            if target_store.root_dir == ROOT_DIR
+            else TrashManager(target_store.root_dir)
+        )
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        '''啟動時依持久化設定清除過期 batch；預設關閉且失敗只記錄錯誤。'''
+        target_config = config_store or settings_store
+        try:
+            cleanup = target_config.read().get('trash_auto_cleanup', {})
+            if cleanup.get('enabled'):
+                active_trash_manager().cleanup_older_than(int(cleanup.get('days') or 30))
+        except Exception as error:
+            (manager or job_manager).write_webui_error(f'回收站自動清理失敗：{error}')
+        yield
+
+    app = FastAPI(
+        title="AI_Voice_Batch Web 控制台",
+        docs_url=None,
+        redoc_url=None,
+        lifespan=lifespan,
+    )
 
     @app.get("/")
     def index() -> FileResponse:
@@ -792,6 +819,38 @@ def create_app(
             message = f'還原回收站項目失敗：{error}'
             target_manager.write_webui_error(message)
             return JSONResponse(status_code=400, content={'message': message})
+
+    @app.get('/api/trash')
+    def api_trash_list() -> JSONResponse:
+        '''回傳回收站容量、batch 摘要與檔案明細。'''
+        try:
+            return JSONResponse(active_trash_manager().list_batches())
+        except (TrashError, UnsafePathError, OSError) as error:
+            return JSONResponse(status_code=500, content={'message': f'讀取回收站失敗：{error}'})
+
+    @app.post('/api/trash/{batch_id}/purge')
+    def api_trash_purge(batch_id: str, payload: dict[str, Any]) -> JSONResponse:
+        '''永久刪除單一 batch；API 也要求明確確認字串。'''
+        if payload.get('confirmation') != '永久刪除':
+            return JSONResponse(status_code=422, content={'message': '請先完成永久刪除的雙重確認'})
+        try:
+            return JSONResponse(active_trash_manager().purge_batch(batch_id))
+        except (TrashError, UnsafePathError, OSError) as error:
+            message = f'永久刪除回收站項目失敗：{error}'
+            (manager or job_manager).write_webui_error(message)
+            return JSONResponse(status_code=400, content={'message': message})
+
+    @app.post('/api/trash/clear')
+    def api_trash_clear(payload: dict[str, Any]) -> JSONResponse:
+        '''永久清空全部 batch；只有確認字串完全等於「清空」才執行。'''
+        if payload.get('confirmation') != '清空':
+            return JSONResponse(status_code=422, content={'message': '請輸入「清空」後再執行'})
+        try:
+            return JSONResponse(active_trash_manager().clear_all())
+        except (TrashError, UnsafePathError, OSError) as error:
+            message = f'清空回收站失敗：{error}'
+            (manager or job_manager).write_webui_error(message)
+            return JSONResponse(status_code=500, content={'message': message})
 
     @app.post('/api/audio/trash')
     def api_audio_trash(payload: dict[str, Any]) -> JSONResponse:

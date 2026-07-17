@@ -297,3 +297,26 @@ def test_d3_single_audio_trash_actions_are_shared_and_keyboard_safe() -> None:
         'trashAudioPath(currentAuditionCandidate()?.path || "")',
     ):
         assert marker in html
+
+
+def test_d4_trash_panel_has_safe_restore_purge_clear_and_cleanup_controls() -> None:
+    '''D4 面板需完整呈現容量、明細、還原、雙確認永久刪除與自動清理設定。'''
+    html = INDEX_HTML.read_text(encoding='utf-8')
+
+    for marker in (
+        'id="trash-panel"',
+        'id="trash-total-size"',
+        'id="trash-list"',
+        'data-trash-restore=',
+        'data-trash-purge=',
+        '請再按一次永久刪除',
+        'id="trash-clear-dialog"',
+        'id="trash-clear-confirmation"',
+        'event.target.value !== "清空"',
+        'fetch("/api/trash/clear"',
+        'id="trash-auto-cleanup-enabled"',
+        'id="trash-auto-cleanup-days"',
+        'trash_auto_cleanup: {...trashCleanupSettings}',
+        'if (section === "maintenance") loadTrash()',
+    ):
+        assert marker in html

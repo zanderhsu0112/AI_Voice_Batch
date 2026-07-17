@@ -10,7 +10,13 @@ from typing import Any
 
 # v1.1 新增 expert_mode 與 last_defaults（候選數、take 數、常用情緒），舊設定檔缺鍵時自動補預設值。
 DEFAULT_LAST_DEFAULTS = {'audition_count': 10, 'take_count': 3, 'emotions': []}
-DEFAULT_SETTINGS = {'server': '', 'expert_mode': False, 'last_defaults': DEFAULT_LAST_DEFAULTS}
+DEFAULT_TRASH_AUTO_CLEANUP = {'enabled': False, 'days': 30}
+DEFAULT_SETTINGS = {
+    'server': '',
+    'expert_mode': False,
+    'last_defaults': DEFAULT_LAST_DEFAULTS,
+    'trash_auto_cleanup': DEFAULT_TRASH_AUTO_CLEANUP,
+}
 
 # 常用情緒清單的保護上限，避免設定檔被塞爆。
 MAX_EMOTIONS = 30
@@ -78,10 +84,27 @@ class SettingsStore:
         expert_mode = payload.get('expert_mode', False)
         if not isinstance(expert_mode, bool):
             raise SettingsValidationError('expert_mode 必須是布林值')
+        cleanup = payload.get('trash_auto_cleanup', DEFAULT_TRASH_AUTO_CLEANUP)
+        if not isinstance(cleanup, dict):
+            raise SettingsValidationError('trash_auto_cleanup 必須是物件')
+        cleanup_enabled = cleanup.get('enabled', False)
+        cleanup_days = cleanup.get('days', 30)
+        if not isinstance(cleanup_enabled, bool):
+            raise SettingsValidationError('trash_auto_cleanup.enabled 必須是布林值')
+        if (
+            isinstance(cleanup_days, bool)
+            or not isinstance(cleanup_days, int)
+            or not 1 <= cleanup_days <= 3650
+        ):
+            raise SettingsValidationError('trash_auto_cleanup.days 必須是 1～3650 的整數')
         return {
             'server': self._validate_server(payload),
             'expert_mode': expert_mode,
             'last_defaults': self._validate_last_defaults(payload),
+            'trash_auto_cleanup': {
+                'enabled': cleanup_enabled,
+                'days': cleanup_days,
+            },
         }
 
     def write(self, payload: Any) -> dict[str, Any]:

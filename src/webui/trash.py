@@ -7,7 +7,7 @@ import json
 import os
 import shutil
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Mapping, Sequence
 
@@ -261,6 +261,125 @@ class TrashManager:
             batch_id=batch_id or None,
             metadata={'aggregation_date': day},
         )
+
+    @staticmethod
+    def _directory_size(directory: Path) -> int:
+        '''計算 batch 目前實際占用位元組；讀不到的項目略過並由列表續行。'''
+        total = 0
+        for path in directory.rglob('*'):
+            try:
+                if path.is_file():
+                    total += path.stat().st_size
+            except OSError:
+                continue
+        return total
+
+    def list_batches(self) -> dict[str, Any]:
+        '''列出回收 batch 摘要與檔案明細，不提供 trash 內音訊播放路徑。'''
+        self.ensure_directory()
+        batches: list[dict[str, Any]] = []
+        for directory in sorted(self.trash_root.iterdir(), reverse=True):
+            if not directory.is_dir():
+                continue
+            size = self._directory_size(directory)
+            try:
+                payload = self._read_manifest(directory)
+                files = [
+                    {
+                        'source_path': str(entry.get('source_relative_path') or ''),
+                        'size': int(entry.get('size') or 0),
+                        'sha256': str(entry.get('sha256') or ''),
+                        'status': str(entry.get('status') or 'trashed'),
+                    }
+                    for entry in payload.get('files', [])
+                ]
+                csv_rows = payload.get('csv_rows', [])
+                batches.append(
+                    {
+                        'batch_id': directory.name,
+                        'created_at': str(payload.get('created_at') or ''),
+                        'action_type': str(payload.get('action_type') or ''),
+                        'safe_name': str(payload.get('safe_name') or ''),
+                        'character_id': str((payload.get('metadata') or {}).get('character_id') or ''),
+                        'state': str(payload.get('state') or 'active'),
+                        'file_count': len(files),
+                        'csv_row_count': len(csv_rows),
+                        'item_count': len(files) + len(csv_rows),
+                        'size': size,
+                        'files': files,
+                        'corrupt': False,
+                    }
+                )
+            except TrashError as error:
+                batches.append(
+                    {
+                        'batch_id': directory.name,
+                        'created_at': datetime.fromtimestamp(
+                            directory.stat().st_mtime,
+                            tz=timezone.utc,
+                        ).isoformat(),
+                        'action_type': 'unknown',
+                        'safe_name': directory.name,
+                        'character_id': '',
+                        'state': 'corrupt',
+                        'file_count': 0,
+                        'csv_row_count': 0,
+                        'item_count': 0,
+                        'size': size,
+                        'files': [],
+                        'corrupt': True,
+                        'message': str(error),
+                    }
+                )
+        return {
+            'batches': batches,
+            'batch_count': len(batches),
+            'total_size': sum(int(item['size']) for item in batches),
+        }
+
+    def purge_batch(self, batch_id: str) -> dict[str, Any]:
+        '''永久刪除單一 batch；呼叫端必須先完成 UI 雙重確認。'''
+        batch_dir = self._batch_directory(batch_id)
+        released = self._directory_size(batch_dir)
+        shutil.rmtree(batch_dir)
+        return {'batch_id': batch_id, 'released_size': released}
+
+    def clear_all(self) -> dict[str, Any]:
+        '''永久清空回收站內的所有 batch 與零散項目。'''
+        self.ensure_directory()
+        released = 0
+        removed = 0
+        for child in list(self.trash_root.iterdir()):
+            target = self.path_guard.resolve_trash_destination(str(child), must_exist=True)
+            if target.is_dir():
+                released += self._directory_size(target)
+                shutil.rmtree(target)
+            else:
+                released += target.stat().st_size
+                target.unlink()
+            removed += 1
+        return {'removed_count': removed, 'released_size': released}
+
+    def cleanup_older_than(self, days: int) -> dict[str, Any]:
+        '''永久清除建立時間超過指定天數的 batch，供啟動清理設定使用。'''
+        if isinstance(days, bool) or not isinstance(days, int) or days < 1:
+            raise TrashError('回收站保留天數必須是大於 0 的整數')
+        threshold = datetime.now(timezone.utc) - timedelta(days=days)
+        removed: list[str] = []
+        released = 0
+        for item in self.list_batches()['batches']:
+            try:
+                created_at = datetime.fromisoformat(str(item['created_at']).replace('Z', '+00:00'))
+                if created_at.tzinfo is None:
+                    created_at = created_at.replace(tzinfo=timezone.utc)
+            except (TypeError, ValueError):
+                continue
+            if created_at >= threshold:
+                continue
+            result = self.purge_batch(str(item['batch_id']))
+            removed.append(str(item['batch_id']))
+            released += int(result['released_size'])
+        return {'removed_batches': removed, 'released_size': released}
 
     @staticmethod
     def _snapshot_key(snapshot: Mapping[str, Any]) -> tuple[str, int, str, str]:
