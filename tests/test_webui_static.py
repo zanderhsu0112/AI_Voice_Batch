@@ -69,8 +69,8 @@ def test_csv_editor_features_are_embedded() -> None:
         'candidate.hash12',
         '"/api/selection/apply"',
         'function renderSelectionResults',
-        # U1.3 名詞減負：引導層文案不再出現 CSV 檔名，手動套用改為專家動作文案。
-        '手動套用選音會一次更新所有已選角色的正式音色',
+        # S2：手動套用保留專家能力，並在寫入前建立可復原快照。
+        'function restoreProfilesSnapshot',
         'payload.failed',
         'id="job-drawer"',
         'id="job-meter"',
@@ -219,6 +219,18 @@ def test_csv_editor_features_are_embedded() -> None:
     )
     for marker in expected_markers:
         assert marker in html
+
+
+def test_destructive_actions_do_not_use_browser_confirm() -> None:
+    '''S2：破壞性動作不得再使用零復原路徑的瀏覽器 confirm。'''
+    html = INDEX_HTML.read_text(encoding='utf-8')
+
+    assert 'confirm(' not in html
+    assert 'function restoreProfilesSnapshot' in html
+    assert '剛才未儲存的變更可復原' in html
+    assert 'data-trash-purge' in html
+    assert 'id="trash-clear-dialog"' in html
+    assert 'id="character-delete-dialog"' in html
 
 
 def test_webui_keeps_offline_resource_rule() -> None:

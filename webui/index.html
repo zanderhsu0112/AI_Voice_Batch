@@ -1592,12 +1592,13 @@ $("#btn-close-job-drawer").addEventListener("click", closeJobDrawer);
 $("#job-backdrop").addEventListener("click", closeJobDrawer);
 $("#pill-job").addEventListener("click", openJobDrawer);
 $("#btn-cancel-job").addEventListener("click", async () => {
-  if (!confirm("確定取消目前任務？會先中斷 ComfyUI，再停止子行程。")) return;
   $("#btn-cancel-job").disabled = true;
+  toast("正在取消任務：會先中斷 ComfyUI，再停止子行程。", "warn");
   try {
     const response = await fetch("/api/jobs/current/cancel", {method: "POST"});
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     acceptJobState(await response.json());
+    toast("已取消目前任務。", "ok");
   } catch (error) {
     toast(`取消任務失敗：${error.message}`, "err", 6000);
   }
@@ -2655,8 +2656,18 @@ Object.assign(CsvEditor.prototype, {
           },
         });
       } else if (action === "reload") {
-        if (this.dirty && !confirm("重新載入會放棄尚未儲存的變更，確定繼續？")) return;
+        const discardedRows = this.dirty ? this.rows.map(row => ({...row})) : null;
         await this.load();
+        if (discardedRows) {
+          toast("已重新載入磁碟內容；剛才未儲存的變更可復原。", "warn", 8000, {
+            label: "復原",
+            run: () => {
+              this.rows = discardedRows;
+              this.renderRows();
+              this.setDirty(true);
+            },
+          });
+        }
       }
     });
 
@@ -2694,11 +2705,20 @@ Object.assign(CsvEditor.prototype, {
         item.classList.remove("dragging", "drag-over")
       );
       if (from === to) return;
-      if (!confirm("重排會改變 sample 編號；已生成的 wav 不會重新命名，可能造成檔案錯位。確定重排？")) return;
       const [moved] = this.rows.splice(from, 1);
       this.rows.splice(to, 0, moved);
       this.renderRows();
       this.setDirty(true);
+      toast("已重排；重排會改變 sample 編號；已生成的 wav 不會重新命名。", "warn", 8000, {
+        label: "復原",
+        run: () => {
+          const current = this.rows.indexOf(moved);
+          if (current >= 0) this.rows.splice(current, 1);
+          this.rows.splice(Math.min(from, this.rows.length), 0, moved);
+          this.renderRows();
+          this.setDirty(true);
+        },
+      });
     });
     this.host.addEventListener("dragend", () => {
       this.dragRow = undefined;
@@ -2768,10 +2788,8 @@ function switchTab(tab, force = false) {
   }
   tab = TAB_TITLES[mapped] ? mapped : "overview";
   const dirtyEditor = editorsOfTab(currentTab).find(editor => editor.dirty);
-  if (!force && tab !== currentTab && dirtyEditor &&
-      !confirm("目前表格有未儲存變更。確定離開並保留未儲存狀態？")) {
-    history.replaceState(null, "", `#${currentTab}`);
-    return false;
+  if (!force && tab !== currentTab && dirtyEditor) {
+    toast(`已保留${dirtyEditor.displayName}的未儲存變更；回到原工作區可繼續編輯。`, "warn");
   }
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("active", a.dataset.tab === tab));
   document.querySelectorAll(".page").forEach(p => p.classList.toggle("active", p.id === `page-${tab}`));
@@ -4875,8 +4893,8 @@ function renderFinalizedBar() {
     </div>
     ${refPath ? `<audio controls preload="none" src="/api/audio?path=${encodeURIComponent(refPath)}"></audio>` : ""}`;
   bar.querySelector("[data-refinalize]").addEventListener("click", () => {
-    if (!confirm(`重新選音會在下次定音時取代「${name}」現有的正式音色。繼續？`)) return;
     $("#voices-audition-zone")?.scrollIntoView({block: "start"});
+    toast(`請為「${name}」選擇新候選；完成定音前，現有正式音色不會改變。`, "warn", 6000);
   });
   bar.querySelector("[data-replace-ref]").addEventListener("click", () => openCloneWorkspaceForCharacter(name));
 }
@@ -5676,12 +5694,36 @@ function renderSelectionResults(payload) {
     </div>`;
 }
 
+async function restoreProfilesSnapshot(rows) {
+  try {
+    const response = await fetch("/api/csv/voice_profiles", {
+      method: "PUT",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({rows}),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.errors?.[0]?.message || payload.message || `HTTP ${response.status}`);
+    await loadProfileCharacters().catch(() => {});
+    renderVoicesWorkspace();
+    if (profilesEditor.columns.length && !profilesEditor.dirty) await profilesEditor.load();
+    refreshCheck();
+    toast("已復原套用前的正式音色。", "ok");
+  } catch (error) {
+    toast(`復原正式音色失敗：${error.message}；請從 CSV 備份手動復原。`, "err", 6500);
+  }
+}
+
 $("#btn-apply-selection").addEventListener("click", async () => {
-  if (!confirm("手動套用選音會一次更新所有已選角色的正式音色。確定繼續？")) return;
   const button = $("#btn-apply-selection");
   button.disabled = true;
   button.textContent = "套用中…";
   try {
+    const snapshotResponse = await fetch("/api/csv/voice_profiles");
+    const snapshotPayload = await snapshotResponse.json().catch(() => ({}));
+    if (!snapshotResponse.ok || !Array.isArray(snapshotPayload.rows)) {
+      throw new Error(snapshotPayload.message || "無法建立正式音色復原快照");
+    }
+    const profilesSnapshot = snapshotPayload.rows.map(row => ({...row}));
     clearTimeout(auditionState.saveTimer);
     await queueSelectionSave(false, true);
     const response = await fetch("/api/selection/apply", {method: "POST"});
@@ -5691,7 +5733,10 @@ $("#btn-apply-selection").addEventListener("click", async () => {
     }
     renderSelectionResults(payload);
     if (payload.ok) {
-      toast(`已套用 ${payload.applied} 個角色的正式音色。`, "ok");
+      toast(`已套用 ${payload.applied} 個角色的正式音色。`, "ok", 8000, {
+        label: "復原",
+        run: () => restoreProfilesSnapshot(profilesSnapshot),
+      });
       await loadProfileCharacters().catch(() => {});
       renderVoicesWorkspace();
       if (profilesEditor.columns.length && !profilesEditor.dirty) await profilesEditor.load();

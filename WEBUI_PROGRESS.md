@@ -112,7 +112,7 @@
 | R5 | ✅ 完成 | Codex | 2026-07-17 | 經使用者授權 `run_pipeline.py` 最小例外：原六大健康面向順序不減，環境區新增 `data/ref_audio/` 存在／可寫 probe 與 ffmpeg pass／warn（缺少只影響 mp3/m4a）；profile 缺 ref 訊息區分 candidate／upload 並給對應下一步；Outputs 新增 clone preview wav／preview_log 筆數。追蹤 `data/ref_audio/.gitkeep` 確保新 clone 目錄存在。R5 針對測試 30 passed；實際 CLI 與 Web 同步顯示目錄可寫、ffmpeg 可用、preview 1 wav／1 log；完整回歸 182 passed，唯一失敗仍為使用者既有 dirty `run_webui.bat` 契約差異。 |
 | S0 | ✅ 完成 | Codex＋使用者 | 2026-07-17 | 使用者裁決「照建議」：執行紀錄 chips 單頁、預估摘要收合、移除音色左欄重複新增角色、抽屜六組整併四組、冒煙／克隆副標；Phase C 舊網址相容映射與歷史 manifest 不動。完整勾選表已寫入 `CHARACTER_LIFECYCLE_TASKS.md` §10。 |
 | S1 | ✅ 完成 | Codex | 2026-07-17 | 角色卡正面僅保留階段／來源徽章、⋯ 與唯一下一步 CTA；原本卡面音訊播放器收進「播放正式音色」，更換參考音檔、克隆試聽、開啟角色相關資料夾與刪除角色全部集中於 ⋯。選單具 `menu` 語意，支援 Enter／上下方向鍵／Home／End／Esc，開啟資料夾沿用後端白名單；Web 靜態與角色刪除回歸 13 passed。 |
-| S2 | ⏳ 待辦 |  |  | 對話框最少化與 undo 一致化 |
+| S2 | ✅ 完成 | Codex | 2026-07-17 | 應用內破壞性確認框只保留「刪除角色影響預覽」與「清空回收站」；移除 6 處 `confirm()`。CSV 重新載入、試音句重排、手動套用選音新增 toast 復原，切頁保留 dirty 狀態，重新選音在真正定音前不改資料；取消任務改為即時狀態控制。單 batch 永久刪除維持限時雙按，瀏覽器 `beforeunload` 與定音／精靈表單不列為破壞性確認框。完整盤點見 PROJECT_OVERVIEW §14.1；前端語法、CSV 與選音回歸 36 passed。 |
 | S3 | ⏳ 待辦 |  |  | 文案、空狀態與術語一致化 |
 | S4 | ⏳ 待辦 |  |  | 快捷鍵與說明總表 |
 | S5 | ⏳ Gate |  |  | 功能不減走查與 v1.2→v1.3 對照表 |
