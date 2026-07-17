@@ -104,7 +104,7 @@
 | D3 | ✅ 自動部分完成 | Codex | 2026-07-17 | `POST /api/audio/trash`：profile ref 一律 409 阻擋、take_selection 先回警告再由 toast 明確續行；同日單檔彙整同一 files batch，指定路徑 undo 不會連帶還原同 batch 其他檔。候選／畫廊／行內／精靈共用 ⋯ 選單與 Del（輸入欄位不攔截），刪除與復原後重掃並保留聽過標記。針對測試 24 passed、node check OK；完整回歸 118 passed＋同一既有 dirty bat 失敗。[人工] 全鍵盤與波形即時回復留待 Phase D 驗收 |
 | D4 | ✅ 自動部分完成 | Codex | 2026-07-17 | 工具抽屜「回收站」顯示總容量、batch 時間／動作／角色／筆數／大小與檔案明細；整批還原沿用逐項衝突報告，單 batch 永久刪除採 0.7 秒防連點後再按一次並由 API 驗證「永久刪除」，清空需輸入「清空」。`webui_config.json` 新增預設關閉的 `trash_auto_cleanup`（1～3650 天），FastAPI lifespan 啟動時尊重設定。D4 針對測試 27 passed、node check OK；完整回歸 122 passed＋同一既有 dirty bat 失敗。[人工] 實際磁碟空間與面板操作留待 Phase D 驗收 |
 | D5 | ✅ 自動部分完成 | Codex | 2026-07-17 | 四類紀錄的音檔欄由後端比對原位與 trash manifest，標示「已移除（回收站）」／「已移除（已清空）」且不回傳 trash 播放路徑；production 畫廊從 append-only manifest 補不可播放的歷史 placeholder，實體 count／統計不納入 placeholder，刪角色後仍可檢視生成史。D5 針對測試 27 passed、node check OK；完整回歸 125 passed＋同一既有 dirty bat 失敗。[人工] 紀錄四頁籤／畫廊 console 零錯誤留待 Phase D 驗收 |
-| D Gate | ✅ 人工功能通過／待紅線裁決 | Codex＋使用者 | 2026-07-17 | 自動項完成：127 passed；唯一失敗為使用者既有 dirty `run_webui.bat` 契約差異。六個 run_pipeline action 與兩支批次腳本 `--help` 皆 exit 0，CLI `check` exit 0，ComfyUI queue 0/0；還原衝突、profile ref 阻擋、AKI/LUNA/BOSS impact 計數、manifest 不變皆有自動測試。使用者已回報角色刪除、單檔 undo、回收站與已移除狀態皆正常；D2 繼承欄錨點修正後重測通過。僅餘 D-A01 暫存音訊 unlink 的範圍裁決。 |
+| D Gate | ✅ 完成 | Codex＋使用者 | 2026-07-17 | 使用者選擇 D-A01 方案 A 並確認 D 功能正常。所有 `__comfy_tmp`／引擎暫存音訊在超長、轉檔、失敗與取消時皆移入獨立 `temporary_audio_<date>` 回收站 batch；Comfy 下載與轉檔、`test_one_line.py` 改用排他建立，最終 wav 使用不覆寫搬移。新增靜態紅線稽核；針對測試 27 passed，完整回歸 132 passed，唯一失敗仍為使用者既有 dirty `run_webui.bat` 契約差異。 |
 | R1 | ⏳ 待辦 |  |  | 參考音檔上傳與驗證 API |
 | R2 | ⏳ 待辦 |  |  | 從參考音檔建立／更新 profile |
 | R3 | ⏳ 待辦 |  |  | 克隆試聽腳本、任務與 UI；實際生成前需使用者同意 |
@@ -131,7 +131,7 @@
 | P2-A01 | `webui/index.html` 試聽選音 | 候選波形原先只有顯示與播放鍵，沒有可拖曳的 seek 操作面，T2.3 人工驗收不過 | A | 已加入波形 pointer 拖曳、`currentTime` 定位、播放游標與時間顯示；前端/Range 7 passed、全套 41 passed，2026-07-15 人工重測通過 |
 | P5-A01 | `webui/index.html` 成品試聽 | §3.6 成品試聽仍為 Phase 2 佔位頁，無法執行 §8 E2E 第 6 項逐 take 比對 | A | T5.1 補齊 `/api/scan/production` UI、角色/關鍵字/dup 篩選、波形、行內播放、路徑/時長/取樣率/聲道/hash/重複標記；相關測試 13 passed、完整回歸 60 passed |
 | P5-A02 | `run_webui.bat` | 桌面雙擊環境找不到 PATH 內的 conda 時仍繼續使用系統 Python，造成 v1 缺 pandas，且錯誤顯示為埠衝突 | A | 依序尋找 PATH 與 LOCALAPPDATA/USERPROFILE/ProgramData 的 Anaconda/Miniconda activate.bat；啟用或依賴失敗立即停止並顯示中文指引；本機 fallback 實測進入 qwen3-tts，契約測試通過 |
-| D-A01 | Phase E 基線的暫存音訊清理 | `audition-ux@117472c` 已在 `pipeline_common.py`、`engines/qwen3_comfy.py`、`engines/stub_api_engine.py` 與 `webui/jobs.py` 對 `__comfy_tmp`／引擎暫存音訊使用 `unlink`；D 分支未新增或改動這些刪除點，但與 v1.3「音訊 unlink 稽核只命中 trash.py」字面紅線衝突。前三檔不在 v1.3 允許修改清單（其中引擎實作亦屬 Phase E 基線）。 | A | 等待使用者裁決：A. 授權擴充修改範圍，把暫存音訊也封裝成 trash batch；B. 明確豁免只含 `__comfy_tmp`／未發布引擎暫存的清理，正式候選／成品／ref 仍嚴格兩段式。`run_pipeline.py` 的 `.tmp` 探測檔及 JSON／CSV 暫存 unlink 非音訊，不在此項。 |
+| D-A01 | Phase E 基線的暫存音訊清理 | 基線原以 `unlink` 清理 `__comfy_tmp`／引擎暫存音訊，與 v1.3 字面紅線衝突。 | A | ✅ 使用者授權擴充修改範圍；已統一改走回收站的 `temporary_audio` 每日 batch，並納入靜態稽核。JSON／CSV／CLI 探測暫存檔維持非音訊原子清理。 |
 
 ## V0 自動驗證摘要
 

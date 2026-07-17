@@ -235,9 +235,11 @@ class TrashManager:
         source_path: str | Path,
         *,
         trigger: str = 'webui',
+        bucket: str = 'files',
     ) -> dict[str, Any]:
-        '''把單檔刪除彙整到同一個 UTC 日期 batch，且沿用既有防覆寫規則。'''
+        '''依用途把單檔彙整到同一個 UTC 日期 batch，且沿用既有防覆寫規則。'''
         day = datetime.now(timezone.utc).date().isoformat()
+        aggregation_bucket = safe_filename_part(bucket)
         self.ensure_directory()
         batch_id = ''
         for directory in sorted(self.trash_root.iterdir(), reverse=True):
@@ -250,16 +252,21 @@ class TrashManager:
             if (
                 payload.get('action_type') == 'files'
                 and (payload.get('metadata') or {}).get('aggregation_date') == day
+                and str((payload.get('metadata') or {}).get('aggregation_bucket') or 'files')
+                == aggregation_bucket
             ):
                 batch_id = directory.name
                 break
         return self.move_to_trash(
             [source_path],
             action_type='files',
-            safe_name=f'files_{day}',
+            safe_name=f'{aggregation_bucket}_{day}',
             trigger=trigger,
             batch_id=batch_id or None,
-            metadata={'aggregation_date': day},
+            metadata={
+                'aggregation_date': day,
+                'aggregation_bucket': aggregation_bucket,
+            },
         )
 
     @staticmethod

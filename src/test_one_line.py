@@ -39,7 +39,17 @@ def generate_test_line() -> None:
     )
 
     # 將第一個生成結果寫成 wav 檔。
-    sf.write(str(OUTPUT_PATH), wavs[0], sr)
+    audio_data = wavs[0]
+    channels = 1 if audio_data.ndim == 1 else int(audio_data.shape[1])
+    # 排他建立輸出檔，即使繞過 Web 守門直接執行，也不會覆寫既有 wav。
+    with sf.SoundFile(
+        str(OUTPUT_PATH),
+        mode='x',
+        samplerate=sr,
+        channels=channels,
+        format='WAV',
+    ) as wav_file:
+        wav_file.write(audio_data)
     print(f"測試語音已輸出：{OUTPUT_PATH}")
 
 

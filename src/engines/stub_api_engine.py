@@ -19,6 +19,7 @@ from engines.base import (
     SynthesizeRequest,
     TTSEngine,
 )
+from pipeline_common import move_temporary_audio_to_trash
 
 # 建議的 API 呼叫逾時秒數；正式實作可改讀自家設定。
 DEFAULT_TIMEOUT_SECONDS = 120.0
@@ -56,8 +57,8 @@ class StubApiEngine(TTSEngine):
         except TimeoutError as error:
             raise EngineError(f'{self.name} API 逾時（>{DEFAULT_TIMEOUT_SECONDS:.0f}s）：{error}') from error
         except OSError as error:
-            # 任何半成品都要清掉，避免留下垃圾暫存檔。
-            temp_wav_path.unlink(missing_ok=True)
+            # 任何半成品都移入回收站，避免失敗回應造成不可逆刪除。
+            move_temporary_audio_to_trash(temp_wav_path, trigger='stub_api_error')
             raise EngineError(f'{self.name} API 呼叫失敗：{error}') from error
 
         return AudioResult(temp_wav_path, source_output=f'{self.name}:TODO-回傳識別')

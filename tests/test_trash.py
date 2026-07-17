@@ -73,6 +73,27 @@ def test_existing_batch_conflict_adds_sequence_without_overwrite(tmp_path: Path)
     assert [path.read_bytes() for path in paths] == [b'first', b'second']
 
 
+def test_daily_batches_are_separated_by_bucket(tmp_path: Path) -> None:
+    '''手動單檔刪除與管線暫存音訊應各自彙整，不混入同一個每日 batch。'''
+    _prepare_roots(tmp_path)
+    manual = tmp_path / 'out' / 'manual.wav'
+    temporary = tmp_path / 'out' / 'preview.__comfy_tmp.wav'
+    manual.write_bytes(b'manual')
+    temporary.write_bytes(b'temporary')
+    manager = TrashManager(tmp_path)
+
+    manual_manifest = manager.move_file_to_daily_batch(manual)
+    temporary_manifest = manager.move_file_to_daily_batch(
+        temporary,
+        trigger='pipeline_test',
+        bucket='temporary_audio',
+    )
+
+    assert manual_manifest['batch_id'] != temporary_manifest['batch_id']
+    assert manual_manifest['metadata']['aggregation_bucket'] == 'files'
+    assert temporary_manifest['metadata']['aggregation_bucket'] == 'temporary_audio'
+
+
 def test_trash_path_pairs_reject_outside_and_non_ref_data(tmp_path: Path) -> None:
     '''來源、目的地與還原路徑都必須符合各自白名單。'''
     _prepare_roots(tmp_path)

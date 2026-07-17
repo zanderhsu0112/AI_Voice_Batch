@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import sys
 import wave
@@ -20,7 +21,7 @@ from engines import (  # noqa: E402
     EngineCapabilityError,
     TTSEngine,
 )
-from engines.qwen3_comfy import Qwen3ComfyEngine  # noqa: E402
+from engines.qwen3_comfy import Qwen3ComfyEngine, download_comfy_audio_as_temp_wav  # noqa: E402
 from engines.registry import create_active_engine, load_engines_config  # noqa: E402
 from pipeline_common import AudioTooLongError, finalize_engine_wav  # noqa: E402
 
@@ -110,6 +111,7 @@ def test_duration_check_is_pipeline_responsibility(isolated_design: Path) -> Non
     character_dir = design.OUT_DIR / '獅鷲獸'
     assert not list(character_dir.glob('*.wav')) if character_dir.exists() else True
     assert not list(character_dir.glob('*__comfy_tmp*')) if character_dir.exists() else True
+    assert list((isolated_design / 'out' / 'trash').rglob('*__comfy_tmp*.wav'))
     errors = design.ERRORS_CSV.read_text(encoding='utf-8-sig')
     assert '音訊過長，疑似生成雜音' in errors
 
@@ -123,12 +125,52 @@ def test_capability_error_when_unsupported() -> None:
 
 def test_finalize_engine_wav_error_message_matches_v11(tmp_path: Path) -> None:
     '''過長錯誤訊息必須與 v1.1 逐字相同（errors.csv 回歸）。'''
-    temp = tmp_path / 'x.__comfy_tmp.wav'
+    temp = tmp_path / 'out' / 'x.__comfy_tmp.wav'
     _write_wav(temp, 25.0)
     with pytest.raises(AudioTooLongError) as excinfo:
-        finalize_engine_wav(temp, tmp_path / 'x.wav', 20.0)
+        finalize_engine_wav(temp, tmp_path / 'out' / 'x.wav', 20.0)
     assert str(excinfo.value) == '音訊過長，疑似生成雜音：25.00s > 20.00s'
     assert not temp.exists()
+    trashed = list((tmp_path / 'out' / 'trash').rglob('x.__comfy_tmp.wav'))
+    assert len(trashed) == 1
+
+
+def test_comfy_conversion_moves_original_temp_audio_to_trash(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    '''Comfy 回傳非 wav 時，轉檔來源要進回收站且不留在生成目錄。'''
+    import numpy as np
+    import soundfile as sf
+    import engines.qwen3_comfy as module
+
+    buffer = io.BytesIO()
+    sf.write(buffer, np.zeros(800, dtype='float32'), 8000, format='FLAC')
+    source = {'kind': 'audio', 'filename': 'preview.flac', 'subfolder': ''}
+    monkeypatch.setattr(module, 'extract_output_files', lambda history: [source])
+    monkeypatch.setattr(module, 'download_output_file', lambda server, item: buffer.getvalue())
+    output = tmp_path / 'out' / 'production' / 'preview.wav'
+
+    result = download_comfy_audio_as_temp_wav('127.0.0.1:8188', {}, output, 'prompt-1')
+
+    assert result.temp_wav_path.is_file()
+    assert not list(output.parent.glob('*__comfy_tmp*.flac'))
+    assert len(list((tmp_path / 'out' / 'trash').rglob('*__comfy_tmp*.flac'))) == 1
+
+
+def test_finalize_engine_wav_never_overwrites_existing_output(tmp_path: Path) -> None:
+    '''最終 wav 已存在時保留原內容，新的暫存音訊改移入回收站。'''
+    temp = tmp_path / 'out' / 'x.__comfy_tmp.wav'
+    output = tmp_path / 'out' / 'x.wav'
+    _write_wav(temp, 0.1)
+    output.write_bytes(b'original')
+
+    with pytest.raises(FileExistsError):
+        finalize_engine_wav(temp, output, 20.0)
+
+    assert output.read_bytes() == b'original'
+    assert not temp.exists()
+    assert len(list((tmp_path / 'out' / 'trash').rglob('x.__comfy_tmp.wav'))) == 1
 
 
 def test_registry_defaults_to_qwen3_comfy(tmp_path: Path) -> None:

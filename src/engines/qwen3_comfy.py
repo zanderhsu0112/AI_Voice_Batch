@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -35,7 +36,7 @@ from engines.base import (
     SynthesizeRequest,
     TTSEngine,
 )
-from pipeline_common import safe_filename_part
+from pipeline_common import move_temporary_audio_to_trash, safe_filename_part
 
 # 專案根目錄與現行兩份 workflow 位置。
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -105,8 +106,14 @@ def download_comfy_audio_as_temp_wav(server: str, history: dict[str, Any], outpu
     source = audio_files[0]
     source_name = source['filename']
     source_suffix = Path(source_name).suffix or '.audio'
-    temp_path = output_path.with_name(f'{output_path.stem}.__comfy_tmp{source_suffix}')
-    temp_path.write_bytes(download_output_file(server, source))
+    temporary_token = uuid.uuid4().hex
+    temp_path = output_path.with_name(
+        f'{output_path.stem}.__comfy_tmp_{temporary_token}{source_suffix}'
+    )
+    # 暫存音訊也使用排他建立，避免重試時覆寫任何殘留檔案。
+    with temp_path.open('xb') as file:
+        file.write(download_output_file(server, source))
+    temp_wav_path: Path | None = None
 
     try:
         if temp_path.suffix.lower() == '.wav':
@@ -118,15 +125,30 @@ def download_comfy_audio_as_temp_wav(server: str, history: dict[str, Any], outpu
                 raise ComfyUIError('需要安裝 soundfile 才能把 ComfyUI 非 wav 輸出轉成 wav') from error
 
             audio_data, sample_rate = sf.read(str(temp_path), always_2d=False)
-            temp_wav_path = output_path.with_name(f'{output_path.stem}.__comfy_tmp.wav')
-            sf.write(str(temp_wav_path), audio_data, sample_rate)
-            temp_path.unlink(missing_ok=True)
+            temp_wav_path = output_path.with_name(
+                f'{output_path.stem}.__comfy_tmp_{temporary_token}.wav'
+            )
+            channels = 1 if audio_data.ndim == 1 else int(audio_data.shape[1])
+            # SoundFile 的 x 模式保證轉檔目標不存在，符合音訊不覆寫紅線。
+            with sf.SoundFile(
+                str(temp_wav_path),
+                mode='x',
+                samplerate=sample_rate,
+                channels=channels,
+                format='WAV',
+            ) as wav_file:
+                wav_file.write(audio_data)
+            move_temporary_audio_to_trash(temp_path, trigger='comfy_format_conversion')
     except Exception:
-        temp_path.unlink(missing_ok=True)
+        move_temporary_audio_to_trash(temp_path, trigger='comfy_download_error')
+        if temp_wav_path is not None and temp_wav_path != temp_path:
+            move_temporary_audio_to_trash(temp_wav_path, trigger='comfy_conversion_error')
         raise
 
     subfolder = source.get('subfolder', '')
     source_output = f'{subfolder}/{source_name}' if subfolder else source_name
+    if temp_wav_path is None:
+        raise ComfyUIError('ComfyUI 音訊轉檔未產生暫存 wav')
     return AudioResult(temp_wav_path, source_output, prompt_id)
 
 

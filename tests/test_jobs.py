@@ -174,7 +174,8 @@ def test_cancel_cleans_temp_and_allows_immediate_restart(tmp_path: Path) -> None
 
     assert elapsed < 4
     assert cancelled['state'] == 'cancelled'
-    assert not list((tmp_path / 'out').rglob('*__comfy_tmp*'))
+    assert not (tmp_path / 'out' / 'cancel.__comfy_tmp.bin').exists()
+    assert len(list((tmp_path / 'out' / 'trash').rglob('cancel.__comfy_tmp.bin'))) == 1
     assert restarted['state'] == 'done'
     assert restarted['logs'] == ['restart-ok']
 

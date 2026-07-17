@@ -18,6 +18,8 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.request import Request, urlopen
 
+from webui.trash import TrashManager
+
 
 PROGRESS_PREFIX = '@@PROGRESS '
 ACTIVE_STATES = {'running', 'cancelling'}
@@ -359,16 +361,33 @@ class JobManager:
             queue.put_nowait(message)
 
     def _cleanup_temporary_outputs(self) -> None:
-        '''只清除 out 下明確帶 __comfy_tmp 的暫存檔。'''
+        '''只把 out 下明確帶 __comfy_tmp 的暫存檔移入回收站。'''
         out_dir = (self.root_dir / 'out').resolve()
         if not out_dir.exists():
             return
+        trash_manager = TrashManager(self.root_dir)
+        trash_root = trash_manager.trash_root.resolve()
+        candidates: list[Path] = []
         for path in out_dir.rglob('*.__comfy_tmp*'):
             try:
                 resolved = path.resolve()
-                if resolved.is_file() and resolved.is_relative_to(out_dir):
-                    resolved.unlink(missing_ok=True)
+                if (
+                    resolved.is_file()
+                    and resolved.is_relative_to(out_dir)
+                    and not resolved.is_relative_to(trash_root)
+                ):
+                    candidates.append(resolved)
             except OSError:
+                continue
+        for resolved in candidates:
+            try:
+                trash_manager.move_file_to_daily_batch(
+                    resolved,
+                    trigger='webui_job_cleanup',
+                    bucket='temporary_audio',
+                )
+            except Exception:
+                # 清理失敗時保留原檔，避免取消流程造成不可逆資料遺失。
                 continue
 
     @staticmethod
