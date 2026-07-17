@@ -115,7 +115,7 @@
 | S2 | ✅ 完成 | Codex | 2026-07-17 | 應用內破壞性確認框只保留「刪除角色影響預覽」與「清空回收站」；移除 6 處 `confirm()`。CSV 重新載入、試音句重排、手動套用選音新增 toast 復原，切頁保留 dirty 狀態，重新選音在真正定音前不改資料；取消任務改為即時狀態控制。單 batch 永久刪除維持限時雙按，瀏覽器 `beforeunload` 與定音／精靈表單不列為破壞性確認框。完整盤點見 PROJECT_OVERVIEW §14.1；前端語法、CSV 與選音回歸 36 passed。 |
 | S3 | ✅ 完成 | Codex | 2026-07-17 | 落實 S0 裁決：紀錄改單頁類型 chips；生成預估預設收為「共 N take・略過 M・缺音色 K」；移除音色左欄重複新增入口；工具六組併為「連線與檢查／引擎／紀錄／維護」，完整 check 併入連線、常數併入維護。冒煙／克隆補「系統診斷／角色驗貨」副標；紀錄、畫廊、成品、音色空狀態補下一步。術語表與 20 處文案抽查見 PROJECT_OVERVIEW §14.2；前端語法、設定與紀錄回歸 19 passed。 |
 | S4 | ✅ 自動完成 | Codex | 2026-07-17 | `?` 總表補 Del 的角色／音檔雙語意、⋯ 的 Enter／Space／Shift+F10 與精靈 B 路入口。總覽角色卡牆新增 roving focus：一次只有目前卡及其主操作進入 Tab 順序，方向鍵依實際網格欄數移動，Enter 執行唯一下一步，Del 開刪除角色影響預覽，輸入控制不攔截；⋯ 選單維持方向鍵／Home／End／Esc。前端語法、角色刪除與單檔回收站回歸 21 passed；[人工] 全鍵盤 B 路→1 take→試聽→刪除→undo 納入 S5。 |
-| S5 | ⏳ Gate |  |  | 功能不減走查與 v1.2→v1.3 對照表 |
+| S5 | 🔶 自動完成，待人工 Gate | Codex | 2026-07-17 | PROJECT_OVERVIEW §14.3 已完成 v1.2→v1.3 逐項功能保全對照，§11.2 同步現行四工作區／工具資訊架構，§14.4 記錄走查。全套 184 passed；唯一失敗仍為使用者既有 dirty `run_webui.bat` 契約差異。實際 CLI check exit 0（Comfy 8000／queue 0／ref upload／ffmpeg／clone preview 統計正常；AKI、LUNA 另有 candidate ref 缺檔警告）；實料 impact 與直接計數一致：AKI 0/3、LUNA 0/3、BOSS 0/0。還原衝突、ref 阻擋、manifest 不動、Range、六指令 help、progress 協議與音訊刪除稽核均通過。人工待驗：B 路聽感與 3 takes、全鍵盤全流程、清空釋放空間、斷網與 S0 新位置走查。 |
 
 ## v1.1 修正紀錄
 | 編號 | 位置 | 描述 | 處置 |
