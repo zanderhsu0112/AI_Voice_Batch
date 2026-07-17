@@ -336,7 +336,7 @@
   .char-card {
     display: flex; flex-direction: column; gap: 8px; min-width: 0;
     padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius);
-    background: var(--panel);
+    background: var(--panel); position: relative;
   }
   .char-card.needs-action { border-color: rgba(240,166,60,.45); }
   .char-card-head { display: flex; align-items: center; gap: 8px; }
@@ -359,6 +359,23 @@
   }
   .char-ring .ring::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: var(--panel); }
   .char-next { width: 100%; }
+  .char-menu-trigger { flex: none; width: 30px; padding: 3px 0; font-weight: 700; }
+  .char-menu {
+    position: absolute; z-index: 20; top: 42px; right: 12px; min-width: 150px;
+    padding: 5px; border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--panel); box-shadow: 0 10px 28px rgba(0,0,0,.38);
+  }
+  .char-menu[hidden] { display: none; }
+  .char-menu button { width: 100%; border: 0; text-align: left; background: transparent; }
+  .char-menu button:hover, .char-menu button:focus-visible { background: rgba(255,255,255,.06); }
+  #character-delete-dialog { width: min(700px, 94vw); }
+  .impact-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+  .impact-item { padding: 9px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
+  .impact-item b { display: block; margin-bottom: 3px; }
+  .impact-scopes { display: grid; gap: 7px; margin: 12px 0; }
+  .impact-scopes label { display: flex; align-items: flex-start; gap: 8px; }
+  .impact-protected { color: var(--err); font-weight: 700; }
+  .impact-comfy-list { max-height: 90px; overflow: auto; font: 11px var(--font-mono); color: var(--ink-dim); }
   .char-wall-empty {
     grid-column: 1 / -1; padding: 60px 20px; text-align: center;
     border: 1px dashed var(--line); border-radius: var(--radius); color: var(--ink-dim);
@@ -1209,6 +1226,25 @@
     <button type="button" id="btn-wizard-cancel">關閉</button>
     <button type="button" id="btn-wizard-back" hidden>上一步</button>
     <button type="button" class="primary" id="btn-wizard-next">下一步</button>
+  </div>
+</dialog>
+
+<dialog id="character-delete-dialog" aria-label="刪除角色影響預覽">
+  <h2>刪除角色</h2>
+  <p class="dim" id="character-delete-summary">正在計算影響範圍…</p>
+  <div id="character-delete-impact"></div>
+  <fieldset class="impact-scopes">
+    <legend>移至回收站的範圍（預設全選）</legend>
+    <label><input type="checkbox" data-delete-scope="candidates" checked> 候選音檔</label>
+    <label id="character-delete-production-label"><input type="checkbox" data-delete-scope="production" checked> 成品 take 與 final 匯出物</label>
+    <label><input type="checkbox" data-delete-scope="ref_and_profile" checked> 參考音檔與正式音色資料</label>
+    <label><input type="checkbox" data-delete-scope="script_rows" checked> 台詞列</label>
+    <label><input type="checkbox" data-delete-scope="design_rows" checked> 音色設計與選音列</label>
+  </fieldset>
+  <p class="dim">確認後只會移入 <span class="mono">out/trash/</span>；可用完成提示的「復原」立即還原。</p>
+  <div class="dialog-actions">
+    <button type="button" id="btn-character-delete-cancel">取消</button>
+    <button type="button" class="danger" id="btn-character-delete-confirm">移至回收站</button>
   </div>
 </dialog>
 
@@ -2457,6 +2493,7 @@ document.addEventListener("keydown", event => {
     if ($("#global-shortcuts-dialog").open) $("#global-shortcuts-dialog").close();
     else if ($("#audition-shortcuts-dialog").open) $("#audition-shortcuts-dialog").close();
     else if ($("#finalize-dialog").open) $("#finalize-dialog").close();
+    else if ($("#character-delete-dialog").open) $("#character-delete-dialog").close();
     else if ($("#wizard-dialog").open) $("#wizard-dialog").close();
     else if ($("#tools-drawer").classList.contains("open")) closeToolsDrawer();
     else closeJobDrawer();
@@ -2595,6 +2632,10 @@ function renderCharacterWall(flow) {
       <div class="char-card-head">
         <b title="${escapeAttr(item.character_id)}">${escapeHtml(item.character_id)}</b>
         <span class="char-badge ${model.badgeClass}">${escapeHtml(model.badge)}</span>
+        <button type="button" class="char-menu-trigger" data-char-menu-trigger aria-label="${escapeAttr(item.character_id)}的更多動作" aria-expanded="false">⋯</button>
+      </div>
+      <div class="char-menu" role="menu" hidden>
+        <button type="button" class="danger" role="menuitem" data-char-delete="${escapeAttr(item.character_id)}">刪除角色…</button>
       </div>
       <div class="char-card-meta">${item.candidates} 候選・${item.production_takes} 成品 take${item.script_take_total ? `／需 ${item.script_take_total}` : ""}</div>
       <div class="char-ring"><span class="ring"></span><span class="ring-label">生成中…</span></div>
@@ -2605,8 +2646,136 @@ function renderCharacterWall(flow) {
   host.querySelectorAll("[data-next-target]").forEach(button => {
     button.addEventListener("click", () => gotoFlowTarget(button.dataset.nextTarget, button.dataset.character));
   });
+  host.querySelectorAll("[data-char-menu-trigger]").forEach(button => {
+    button.addEventListener("click", event => {
+      event.stopPropagation();
+      const menu = button.closest(".char-card").querySelector(".char-menu");
+      const opening = menu.hidden;
+      host.querySelectorAll(".char-menu").forEach(other => { other.hidden = true; });
+      host.querySelectorAll("[data-char-menu-trigger]").forEach(other => other.setAttribute("aria-expanded", "false"));
+      menu.hidden = !opening;
+      button.setAttribute("aria-expanded", String(opening));
+      if (opening) menu.querySelector("[role=menuitem]")?.focus();
+    });
+  });
+  host.querySelectorAll("[data-char-delete]").forEach(button => {
+    button.addEventListener("click", () => openCharacterDelete(button.dataset.charDelete));
+  });
   updateCharacterWallProgress();
 }
+
+document.addEventListener("click", event => {
+  if (event.target.closest(".char-menu") || event.target.closest("[data-char-menu-trigger]")) return;
+  document.querySelectorAll(".char-menu").forEach(menu => { menu.hidden = true; });
+  document.querySelectorAll("[data-char-menu-trigger]").forEach(button => button.setAttribute("aria-expanded", "false"));
+});
+
+const characterDeleteState = {character: "", impact: null};
+
+function renderCharacterDeleteImpact() {
+  const impact = characterDeleteState.impact;
+  if (!impact) return;
+  $("#character-delete-summary").textContent = `「${characterDeleteState.character}」的下列內容將依勾選範圍移至回收站。`;
+  const protectedCount = Number(impact.production?.protected_count || 0);
+  $("#character-delete-production-label").classList.toggle("impact-protected", protectedCount > 0);
+  $("#character-delete-impact").innerHTML = `
+    <div class="impact-grid">
+      <div class="impact-item"><b>候選音檔</b><span class="mono">${Number(impact.candidates?.count || 0)} 個</span></div>
+      <div class="impact-item"><b>成品 take</b><span class="mono">${Number(impact.production?.count || 0)} 個</span>${protectedCount ? `<div class="impact-protected">其中 ${protectedCount} 個已定案或匯出</div>` : ""}</div>
+      <div class="impact-item"><b>參考音檔</b><span class="mono">${escapeHtml(impact.ref_audio?.path || "無")}</span><div class="dim">來源：${impact.ref_audio?.source === "upload" ? "上傳克隆" : "候選設計"}</div></div>
+      <div class="impact-item"><b>核心 CSV 列</b><span class="mono">設計 ${impact.csv_rows?.voice_design || 0}・選音 ${impact.csv_rows?.voice_selection || 0}・音色 ${impact.csv_rows?.voice_profiles || 0}・台詞 ${impact.csv_rows?.script || 0}</span></div>
+      <div class="impact-item"><b>歷史紀錄（不會刪除）</b><span class="mono">manifest ${impact.history?.manifest_total || 0}・errors ${impact.history?.errors || 0}</span></div>
+      <div class="impact-item"><b>ComfyUI input（僅列出，不動作）</b>${impact.comfy_input_copies?.length ? `<div class="impact-comfy-list">${impact.comfy_input_copies.map(path => `<div>${escapeHtml(path)}</div>`).join("")}</div>` : `<span class="dim">未發現疑似副本</span>`}</div>
+    </div>`;
+}
+
+async function openCharacterDelete(character) {
+  if (Array.from(CSV_EDITORS.values()).some(editor => editor.dirty)) {
+    toast("目前有未儲存的表格變更；請先儲存或重新載入，再刪除角色。", "warn", 6000);
+    return;
+  }
+  const dialog = $("#character-delete-dialog");
+  characterDeleteState.character = character;
+  characterDeleteState.impact = null;
+  $("#character-delete-summary").textContent = `正在計算「${character}」的影響範圍…`;
+  $("#character-delete-impact").innerHTML = `<p class="dim">載入中…</p>`;
+  dialog.querySelectorAll("[data-delete-scope]").forEach(input => { input.checked = true; });
+  if (!dialog.open) dialog.showModal();
+  try {
+    const response = await fetch(`/api/character/${encodeURIComponent(character)}/impact`);
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+    characterDeleteState.impact = payload;
+    renderCharacterDeleteImpact();
+    $("#btn-character-delete-confirm").focus();
+  } catch (error) {
+    dialog.close();
+    toast(`無法預覽刪除影響：${error.message}`, "err", 6500);
+  }
+}
+
+async function refreshAfterCharacterMutation() {
+  auditionState.loaded = false;
+  productionAuditionState.loaded = false;
+  logState.loaded = false;
+  await Promise.all(Array.from(CSV_EDITORS.values()).map(editor => editor.load()));
+  await Promise.all([
+    loadAudition(true),
+    loadProductionAudition(true),
+    loadProductionPlan(),
+    refreshCheck(),
+  ]);
+}
+
+async function restoreCharacterBatch(batchId) {
+  try {
+    const response = await fetch(`/api/trash/${encodeURIComponent(batchId)}/restore`, {method: "POST"});
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+    await refreshAfterCharacterMutation();
+    const conflicts = (payload.file_conflicts?.length || 0) + (payload.csv_skipped?.length || 0) + (payload.missing_files?.length || 0);
+    toast(conflicts ? `已還原可復原項目；${conflicts} 項因原位衝突仍留在回收站。` : "已從回收站完整還原。", conflicts ? "warn" : "ok", 6500);
+  } catch (error) {
+    toast(`還原失敗：${error.message}`, "err", 6500);
+  }
+}
+
+async function confirmCharacterDelete() {
+  if (!characterDeleteState.impact) return;
+  const button = $("#btn-character-delete-confirm");
+  const scopes = Object.fromEntries(
+    Array.from($("#character-delete-dialog").querySelectorAll("[data-delete-scope]"))
+      .map(input => [input.dataset.deleteScope, input.checked])
+  );
+  if (!Object.values(scopes).some(Boolean)) {
+    toast("至少勾選一個刪除範圍。", "warn");
+    return;
+  }
+  button.disabled = true;
+  try {
+    const character = characterDeleteState.character;
+    const response = await fetch(`/api/character/${encodeURIComponent(character)}/delete`, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(scopes),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+    $("#character-delete-dialog").close();
+    await refreshAfterCharacterMutation();
+    toast(`已將「${character}」移入回收站。`, "warn", 10000, {
+      label: "復原",
+      run: () => restoreCharacterBatch(payload.batch_id),
+    });
+  } catch (error) {
+    toast(`刪除角色失敗：${error.message}`, "err", 6500);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+$("#btn-character-delete-confirm").addEventListener("click", confirmCharacterDelete);
+$("#btn-character-delete-cancel").addEventListener("click", () => $("#character-delete-dialog").close());
 
 // 任務進行中，把進度環就地畫在該角色的卡片上。
 function updateCharacterWallProgress() {

@@ -407,6 +407,10 @@ class JobManager:
                     }
                 )
 
+    def write_webui_error(self, message: str) -> None:
+        '''供非任務型 Web API 沿用同一 errors.csv 寫入紀律。'''
+        self._write_webui_error(message)
+
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 job_manager = JobManager(ROOT_DIR)

@@ -9,10 +9,13 @@ import shutil
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import TYPE_CHECKING, Any, Mapping, Sequence
 
 from pipeline_common import safe_filename_part
 from webui.security import PathSecurity, UnsafePathError
+
+if TYPE_CHECKING:
+    from webui.csv_store import CsvStore
 
 
 TRASH_MANIFEST_VERSION = 1
@@ -143,6 +146,7 @@ class TrashManager:
         csv_rows: Sequence[Mapping[str, Any]] = (),
         trigger: str = 'webui',
         batch_id: str | None = None,
+        metadata: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
         '''把檔案移入 batch、保留專案相對結構並原子更新 manifest。
 
@@ -165,6 +169,7 @@ class TrashManager:
                 'app_version': self.app_version,
                 'files': [],
                 'csv_rows': [],
+                'metadata': dict(metadata or {}),
             }
         else:
             batch_dir = self._batch_directory(batch_id)
@@ -207,6 +212,7 @@ class TrashManager:
                     'trash_relative_path': plan['destination'].relative_to(self.trash_root).as_posix(),
                     'sha256': plan['sha256'],
                     'size': plan['size'],
+                    'status': 'trashed',
                 }
                 for plan in moved
             ]
@@ -222,6 +228,122 @@ class TrashManager:
                     source.parent.mkdir(parents=True, exist_ok=True)
                     shutil.move(str(destination), str(source))
             raise
+
+    @staticmethod
+    def _snapshot_key(snapshot: Mapping[str, Any]) -> tuple[str, int, str, str]:
+        '''建立 CSV 快照在 manifest 內的穩定識別鍵。'''
+        identity = snapshot.get('identity_key') or {}
+        return (
+            str(snapshot.get('table') or ''),
+            int(snapshot.get('row_index') or 0),
+            str(identity.get('column') or ''),
+            str(identity.get('value') or ''),
+        )
+
+    def restore_batch(self, batch_id: str, csv_store: 'CsvStore') -> dict[str, Any]:
+        '''不覆寫地還原 batch 檔案與 CSV 列，衝突項保留在回收站。'''
+        batch_dir = self._batch_directory(batch_id)
+        payload = self._read_manifest(batch_dir)
+        report: dict[str, Any] = {
+            'batch_id': batch_id,
+            'restored_files': [],
+            'file_conflicts': [],
+            'missing_files': [],
+            'csv_inserted': [],
+            'csv_skipped': [],
+        }
+
+        for entry in payload.get('files', []):
+            if entry.get('status') == 'restored':
+                continue
+            try:
+                source = self.path_guard.resolve_restore_source(
+                    str(self.trash_root / str(entry.get('trash_relative_path') or ''))
+                )
+            except UnsafePathError:
+                relative = str(entry.get('source_relative_path') or '')
+                destination = self.path_guard.resolve_restore_destination(
+                    str(self.root_dir / relative)
+                )
+                expected_hash = str(entry.get('sha256') or '')
+                if destination.is_file() and expected_hash and sha256_file(destination) == expected_hash:
+                    entry['status'] = 'restored'
+                    report['restored_files'].append(
+                        {'path': relative, 'recovered_manifest': True}
+                    )
+                else:
+                    entry['status'] = 'missing'
+                    report['missing_files'].append(relative)
+                continue
+
+            relative = str(entry.get('source_relative_path') or '')
+            destination = self.path_guard.resolve_restore_destination(
+                str(self.root_dir / relative)
+            )
+            expected_hash = str(entry.get('sha256') or '')
+            if not expected_hash or sha256_file(source) != expected_hash:
+                entry['status'] = 'corrupt'
+                report['file_conflicts'].append(
+                    {'path': relative, 'reason': '回收站檔案雜湊不符，已保留原檔'}
+                )
+                continue
+            if destination.exists():
+                entry['status'] = 'conflict'
+                report['file_conflicts'].append(
+                    {'path': relative, 'reason': '原位已有同名檔，未覆寫'}
+                )
+                continue
+
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(source), str(destination))
+            if sha256_file(destination) != expected_hash:
+                source.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(destination), str(source))
+                entry['status'] = 'corrupt'
+                report['file_conflicts'].append(
+                    {'path': relative, 'reason': '還原後雜湊不符，檔案已搬回回收站'}
+                )
+                continue
+            entry['status'] = 'restored'
+            report['restored_files'].append({'path': relative, 'recovered_manifest': False})
+
+        pending_by_table: dict[str, list[dict[str, Any]]] = {}
+        for snapshot in payload.get('csv_rows', []):
+            if snapshot.get('restore_status') == 'restored':
+                continue
+            table = str(snapshot.get('table') or '')
+            pending_by_table.setdefault(table, []).append(snapshot)
+
+        for table, snapshots in pending_by_table.items():
+            result = csv_store.restore_rows(table, snapshots)
+            inserted_keys = {self._snapshot_key(item) for item in result['inserted']}
+            for snapshot in snapshots:
+                key = self._snapshot_key(snapshot)
+                if key in inserted_keys:
+                    snapshot['restore_status'] = 'restored'
+                    report['csv_inserted'].append(
+                        {'table': table, 'identity_key': snapshot.get('identity_key', {})}
+                    )
+            for item in result['skipped']:
+                report['csv_skipped'].append(
+                    {
+                        'table': table,
+                        'identity_key': item['snapshot'].get('identity_key', {}),
+                        'reason': item['reason'],
+                    }
+                )
+
+        files_pending = any(
+            entry.get('status') != 'restored' for entry in payload.get('files', [])
+        )
+        csv_pending = any(
+            row.get('restore_status') != 'restored' for row in payload.get('csv_rows', [])
+        )
+        payload['state'] = 'partially_restored' if files_pending or csv_pending else 'restored'
+        payload['last_restore_at'] = datetime.now(timezone.utc).isoformat()
+        self._write_manifest(batch_dir, payload)
+        report['state'] = payload['state']
+        return report
 
 
 # 正式 Web 路由共用的回收站管理實例。

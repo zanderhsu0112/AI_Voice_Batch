@@ -24,8 +24,9 @@ from webui.jobs import (
     job_manager,
 )
 from webui.scan import AudioScanner, audio_scanner
-from webui.security import PathSecurity, UnsafePathError, path_security
+from webui.security import AUDIO_SUFFIXES, PathSecurity, UnsafePathError, path_security
 from webui.settings import SettingsStore, SettingsValidationError, settings_store
+from webui.trash import TrashError, TrashManager, trash_manager
 
 
 # 專案根目錄與前端單檔頁面位置。
@@ -39,6 +40,78 @@ LOG_FILES = {
     'manifest': 'manifest.csv',
     'errors': 'errors.csv',
 }
+
+CHARACTER_DELETE_SCOPES = (
+    'candidates',
+    'production',
+    'ref_and_profile',
+    'script_rows',
+    'design_rows',
+)
+
+
+def collect_character_delete_files(
+    root_dir: Path,
+    character_id: str,
+    scopes: dict[str, bool],
+    impact: dict[str, Any],
+) -> list[Path]:
+    '''依刪除範圍蒐集角色音檔；只列檔案，不在此函式搬移或刪除。'''
+    root = Path(root_dir).resolve()
+    safe_character = safe_filename_part(character_id)
+    files: set[Path] = set()
+
+    def add_audio_tree(directory: Path) -> None:
+        '''加入資料夾內所有非 Comfy 暫存音訊。'''
+        if not directory.exists() or not directory.is_dir():
+            return
+        for path in directory.rglob('*'):
+            if (
+                path.is_file()
+                and path.suffix.lower() in AUDIO_SUFFIXES
+                and '__comfy_tmp' not in path.name
+            ):
+                files.add(path.resolve())
+
+    candidate_dirs = {
+        root / 'out' / 'voice_design_candidates' / character_id,
+        root / 'out' / 'voice_design_candidates' / safe_character,
+    }
+    if scopes.get('candidates'):
+        for directory in candidate_dirs:
+            add_audio_tree(directory)
+
+    production_names: set[str] = set()
+    if scopes.get('production'):
+        production_dirs = {
+            root / 'out' / 'production' / character_id,
+            root / 'out' / 'production' / safe_character,
+        }
+        for directory in production_dirs:
+            add_audio_tree(directory)
+            if directory.exists():
+                production_names.update(
+                    path.name.casefold()
+                    for path in directory.rglob('*.wav')
+                    if path.is_file()
+                )
+        final_root = root / 'out' / 'final'
+        for directory in {final_root / character_id, final_root / safe_character}:
+            add_audio_tree(directory)
+        if final_root.exists():
+            for path in final_root.rglob('*.wav'):
+                if path.is_file() and path.name.casefold() in production_names:
+                    files.add(path.resolve())
+
+    ref = impact.get('ref_audio') or {}
+    if scopes.get('ref_and_profile') and ref.get('source') == 'upload':
+        raw_path = str(ref.get('path') or '').strip()
+        if raw_path:
+            candidate = Path(raw_path)
+            resolved = candidate if candidate.is_absolute() else root / candidate
+            if resolved.is_file():
+                files.add(resolved.resolve())
+    return sorted(files, key=lambda path: path.as_posix().casefold())
 
 
 def query_log_rows(
@@ -357,6 +430,7 @@ def create_app(
     machine_config_path: Path | None = None,
     engines_config_path: Path | None = None,
     comfy_input_dir: Path | None = None,
+    trash_store: TrashManager | None = None,
 ) -> FastAPI:
     """組裝 FastAPI 應用：靜態頁與 API 路由。"""
     app = FastAPI(title="AI_Voice_Batch Web 控制台", docs_url=None, redoc_url=None)
@@ -535,6 +609,121 @@ def create_app(
         return JSONResponse(
             target_scanner.character_impact(name, comfy_input_dir=configured_input)
         )
+
+    @app.post('/api/character/{name}/delete')
+    def api_character_delete(name: str, payload: dict[str, Any] | None = None) -> JSONResponse:
+        '''依勾選範圍把角色音檔移入回收站、刪除核心 CSV 列並回傳 batch id。'''
+        target_manager = manager or job_manager
+        if target_manager.involves_character(name):
+            return JSONResponse(
+                status_code=409,
+                content={'message': '此角色有進行中或排隊的生成任務，請先等待或取消任務'},
+            )
+        raw_scopes = payload or {}
+        invalid = [
+            key for key in CHARACTER_DELETE_SCOPES
+            if key in raw_scopes and not isinstance(raw_scopes[key], bool)
+        ]
+        if invalid:
+            return JSONResponse(
+                status_code=422,
+                content={'message': f'刪除範圍必須是布林值：{", ".join(invalid)}'},
+            )
+        scopes = {key: bool(raw_scopes.get(key, True)) for key in CHARACTER_DELETE_SCOPES}
+        if not any(scopes.values()):
+            return JSONResponse(status_code=422, content={'message': '至少勾選一個刪除範圍'})
+
+        target_store = store or csv_store
+        target_scanner = scanner
+        if target_scanner is None:
+            target_scanner = (
+                audio_scanner
+                if target_store.root_dir == ROOT_DIR
+                else AudioScanner(target_store.root_dir)
+            )
+        impact = target_scanner.character_impact(name, comfy_input_dir=comfy_input_dir)
+        current_count = (
+            impact['candidates']['count']
+            + impact['production']['count']
+            + sum(impact['csv_rows'].values())
+            + int(bool(impact['ref_audio']['path']))
+        )
+        if current_count == 0:
+            return JSONResponse(status_code=404, content={'message': f'找不到角色：{name}'})
+
+        files = collect_character_delete_files(target_store.root_dir, name, scopes, impact)
+        snapshots: list[dict[str, Any]] = []
+        try:
+            if scopes['design_rows']:
+                snapshots.extend(
+                    target_store.delete_rows_by_key(
+                        'voice_design', 'character_id', name, inherit_blank=True
+                    )
+                )
+                snapshots.extend(
+                    target_store.delete_rows_by_key('voice_selection', 'character_id', name)
+                )
+            if scopes['ref_and_profile']:
+                snapshots.extend(
+                    target_store.delete_rows_by_key('voice_profiles', 'character_id', name)
+                )
+            if scopes['script_rows']:
+                snapshots.extend(target_store.delete_rows_by_key('script', 'character_id', name))
+
+            target_trash = trash_store or (
+                trash_manager
+                if target_store.root_dir == ROOT_DIR
+                else TrashManager(target_store.root_dir)
+            )
+            manifest = target_trash.move_to_trash(
+                files,
+                action_type='character',
+                safe_name=name,
+                csv_rows=snapshots,
+                metadata={'character_id': name, 'scopes': scopes},
+            )
+        except Exception as error:
+            rollback_errors: list[str] = []
+            for table in reversed(list(dict.fromkeys(item['table'] for item in snapshots))):
+                try:
+                    target_store.restore_rows(
+                        table,
+                        [item for item in snapshots if item['table'] == table],
+                    )
+                except Exception as rollback_error:
+                    rollback_errors.append(f'{table}: {rollback_error}')
+            message = f'角色刪除失敗，已嘗試回復：{error}'
+            if rollback_errors:
+                message += f'；CSV 回復異常：{"；".join(rollback_errors)}'
+            target_manager.write_webui_error(message)
+            return JSONResponse(status_code=500, content={'message': message})
+
+        return JSONResponse(
+            {
+                'batch_id': manifest['batch_id'],
+                'character_id': name,
+                'scopes': scopes,
+                'moved_files': len(manifest['files']),
+                'removed_csv_rows': len(snapshots),
+            }
+        )
+
+    @app.post('/api/trash/{batch_id}/restore')
+    def api_trash_restore(batch_id: str) -> JSONResponse:
+        '''不覆寫地還原指定 batch，逐項回報檔案與 CSV 衝突。'''
+        target_store = store or csv_store
+        target_manager = manager or job_manager
+        target_trash = trash_store or (
+            trash_manager
+            if target_store.root_dir == ROOT_DIR
+            else TrashManager(target_store.root_dir)
+        )
+        try:
+            return JSONResponse(target_trash.restore_batch(batch_id, target_store))
+        except (TrashError, UnsafePathError, ValueError, OSError) as error:
+            message = f'還原回收站項目失敗：{error}'
+            target_manager.write_webui_error(message)
+            return JSONResponse(status_code=400, content={'message': message})
 
     @app.get('/api/logs/{name}')
     def api_logs(
