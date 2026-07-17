@@ -161,6 +161,7 @@ voice_id,character_id,voice_design_prompt,audition_text,audition_count
 | `ref_text` | reference wav 裡說的文字 |
 | `language` | 如 `Chinese` |
 | `engine` | 【v1.2 E4，additive】定音當下的 active 引擎；舊檔缺欄＝視為 `qwen3_comfy`，不需遷移 |
+| `ref_source` | 【v1.3 R2，additive】參考音檔來源：`candidate`／`upload`；舊檔缺欄＝視為 `candidate`，不需遷移 |
 
 ### 4.4 `data/script.csv`（階段② 輸入）
 
@@ -327,7 +328,7 @@ run_pipeline.bat review
 - 修改生成邏輯 → 動 `batch_voice_design.py`（階段①）或 `batch_generate_from_profile.py`（階段②）；兩檔有大量平行結構（`safe_filename_part`、`append_csv_row`、`save_comfy_audio_as_wav` 幾乎相同），改一邊時考慮同步另一邊，或提案抽共用模組。
 - 修改流程編排 / 檢查 / HTML 頁 → 動 `run_pipeline.py`。
 - 修改 ComfyUI 通訊 → 動 `comfy_client.py`（注意 `replace_workflow_fields` 是「遞迴依 key 名全域替換」，新增欄位時只要 workflow 節點 inputs 有那個 key 名就會被換掉）。
-- 新增 CSV 欄位 → 同步更新：對應 loader 的 `required_columns`、`run_pipeline.py` 的 `print_check` 檢查清單、manifest fieldnames；**additive 欄位**（如 engine）不列入 required，csv_store 以 `optional_columns` 宣告讓舊檔可讀，manifest 追加沿用舊檔原表頭。
+- 新增 CSV 欄位 → 同步更新：對應 loader 的 `required_columns`、`run_pipeline.py` 的 `print_check` 檢查清單、相關 fieldnames；**additive 欄位**（如 `engine`／`ref_source`）不列入 required 或 check 必填，csv_store 以 `optional_columns` 宣告讓舊檔可讀；會重寫該 CSV 的 fieldnames 必須保留 additive 欄。
 - 修改生成引擎 → 動 `src/engines/`（介面 `base.py`、內建 `qwen3_comfy.py`、泛用 `comfy_workflow.py`、註冊表 `registry.py`）；批次腳本只透過 `get_active_engine()` 與 request 物件互動（見 §13）。
 - 永遠遵守 §3 規則（不覆蓋 wav、中文註解、utf-8-sig、錯誤進 errors.csv）。
 
@@ -373,11 +374,15 @@ v1.1 依 `docs/archive/WEBUI_UX_TASKS.md` 完成 UX 簡化：角色為中心、�
 - `src/webui/jobs.py`：四種任務的單一併發子行程、2000 行日誌 ring、WebSocket 進度與取消。
 - `src/webui/security.py`：audio／open-folder 的 `out`、`data`、`logs` 路徑白名單與穿越防護。
 - `src/webui/settings.py`：`webui_config.json` 的首次建立、驗證與原子寫入。
+- `src/webui/trash.py`：回收站 batch 的移入、還原、列表與永久清空；音訊刪除一律先進 `out/trash/`。
+- `src/webui/ref_audio.py`：multipart 參考音檔上傳、格式驗證、單聲道／PCM16 正規化、hash 去重與不覆寫落地。
 - `src/pipeline_common.py`：兩階段共用檔名清理、檔名組字與穩定 seed。
 
 任務 API 支援 `voice_design`、`production`、`test_one_line`、`review`（`v1`／`v2` 已於 v1.2 Phase C 退役）；同時間只執行一個任務。兩階段 batch 以 `@@PROGRESS` 協議回報 generated／skipped／failed；取消會中斷 ComfyUI、停止子行程並清除 `__comfy_tmp`。`test_one_line.wav` 已存在時拒絕覆蓋。
 
 v1.1 新增式後端擴充（CSV 格式與 CLI 相容性零改動）：`/api/selection/apply` 接受可選 `character_id`（一步定音只套用單一角色；`run_pipeline.apply_selection` 支援 `character_ids` 子集，CLI 全表行為不變）；`/api/production/plan` 回應含 `lines[]` 逐列彙總（exists／pending／missing_profile，供台詞狀態欄）；`/api/logs/{name}` 支援 `line_id`／`voice_id` 篩選（errors.csv 的 line_id 欄同時承載 voice_design 的 voice_id）；`webui_config.json` 增 `expert_mode` 與 `last_defaults`（候選數、take 數、常用情緒）。
+
+v1.3 R1／R2 新增式後端擴充：`POST /api/ref_audio/upload` 把 wav／flac／ogg（有 ffmpeg 時另含 mp3／m4a）正規化至 `data/ref_audio/`；`POST /api/profile/from_ref` 以白名單音檔＋必填逐字稿 upsert `voice_profiles.csv`，寫入 active `engine` 與 `ref_source`。更換 ref 只改 profile 指標，舊上傳檔保留並列於角色 impact。
 
 ### 11.4 安全與效能
 
@@ -425,4 +430,4 @@ v1.2 平台化進行中（規格：`PLATFORM_TASKS.md`；分支 `platform-v1.2`�
 - `src/engines/registry.py`：讀 `config/engines.json`（缺檔＝內建 qwen3_comfy）；`active_engine` 決定全專案引擎（單一 active，不做逐角色混用）。
 - `src/engines/stub_api_engine.py`：非 ComfyUI 的 API 型引擎 TODO 範本（E5）。
 - webui API：`GET /api/engines`（清單＋能力＋doctor）、`POST /api/engines/active`（切換）、`GET /api/audio-files`（白名單選檔）。
-- 資料欄位：`voice_profiles.csv` 與兩份 manifest 的 `engine` 欄（additive，見 §4.3／§4.6）。
+- 資料欄位：`voice_profiles.csv` 的 `engine`／`ref_source` 與兩份 manifest 的 `engine` 均為 additive（見 §4.3／§4.6）。

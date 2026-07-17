@@ -120,7 +120,7 @@ def test_old_voice_profiles_without_engine_column_still_readable(tmp_path: Path)
 
     assert rows == [{
         'character_id': 'A', 'profile_id': 'A_P', 'ref_audio_path': 'out/a.wav',
-        'ref_text': '你好', 'language': 'Chinese', 'engine': '',
+        'ref_text': '你好', 'language': 'Chinese', 'engine': '', 'ref_source': 'candidate',
     }]
 
     client = TestClient(create_app(store))

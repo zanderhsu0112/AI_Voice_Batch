@@ -82,6 +82,16 @@ class PathSecurity:
             raise UnsafePathError('參考音檔不存在')
         return path
 
+    def resolve_profile_ref_audio(self, value: str) -> Path:
+        '''解析 profile 參考音檔，只允許 out 或 data/ref_audio 內的音訊。'''
+        path = self.resolve_audio(value)
+        if not (
+            self._inside(path, self.allowed_roots['out'])
+            or self._inside(path, self.ref_audio_root)
+        ):
+            raise UnsafePathError('profile 參考音檔只允許 out 或 data/ref_audio')
+        return path
+
     def resolve_trash_source(self, value: str, *, must_exist: bool = True) -> Path:
         '''解析移入回收站的來源，只允許 out（排除 trash）與 data/ref_audio。'''
         path = self.resolve(value, allowed=('out', 'data'), must_exist=must_exist)

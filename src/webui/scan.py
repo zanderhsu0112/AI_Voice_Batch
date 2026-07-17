@@ -554,6 +554,17 @@ class AudioScanner:
                 if self._normalized_project_path(ref_path).startswith('data/ref_audio/')
                 else 'candidate'
             )
+        ref_audio_root = self.root_dir / 'data' / 'ref_audio'
+        safe_character = safe_filename_part(character)
+        related_uploads = (
+            [
+                path.relative_to(self.root_dir).as_posix()
+                for path in sorted(ref_audio_root.glob(f'{safe_character}_*.wav'))
+                if path.is_file()
+            ]
+            if ref_audio_root.is_dir()
+            else []
+        )
 
         history = {
             'voice_design_manifest': self._manifest_character_count(
@@ -587,6 +598,8 @@ class AudioScanner:
                 'source': ref_source,
                 'profile_id': profile.get('profile_id', '').strip(),
                 'exists': bool(ref_resolved and ref_resolved.is_file()),
+                'related_upload_count': len(related_uploads),
+                'related_uploads': related_uploads,
             },
             'csv_rows': {
                 'voice_design': len(

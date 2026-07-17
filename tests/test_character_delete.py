@@ -66,8 +66,8 @@ def _prepare(tmp_path: Path) -> tuple[TestClient, CsvStore, TrashManager, dict[s
     store.write(
         'voice_profiles',
         [
-            {'character_id': 'A', 'profile_id': 'A_PROFILE', 'ref_audio_path': 'data/ref_audio/A_deadbeef.wav', 'ref_text': '一', 'language': 'Chinese', 'engine': 'qwen3_comfy'},
-            {'character_id': 'B', 'profile_id': 'B_PROFILE', 'ref_audio_path': 'out/voice_design_candidates/B/2_B_sample01_candidate01.wav', 'ref_text': '三', 'language': 'Chinese', 'engine': 'qwen3_comfy'},
+            {'character_id': 'A', 'profile_id': 'A_PROFILE', 'ref_audio_path': 'data/ref_audio/A_deadbeef.wav', 'ref_text': '一', 'language': 'Chinese', 'engine': 'qwen3_comfy', 'ref_source': 'upload'},
+            {'character_id': 'B', 'profile_id': 'B_PROFILE', 'ref_audio_path': 'out/voice_design_candidates/B/2_B_sample01_candidate01.wav', 'ref_text': '三', 'language': 'Chinese', 'engine': 'qwen3_comfy', 'ref_source': 'candidate'},
         ],
     )
     store.write(

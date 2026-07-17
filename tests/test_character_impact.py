@@ -138,6 +138,8 @@ def test_character_impact_counts_files_csv_history_and_readonly_hints(tmp_path: 
         'source': 'candidate',
         'profile_id': 'A_PROFILE_001',
         'exists': True,
+        'related_upload_count': 0,
+        'related_uploads': [],
     }
     assert payload['csv_rows'] == {
         'voice_design': 2,

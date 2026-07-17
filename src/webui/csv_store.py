@@ -123,6 +123,15 @@ def _validate_voice_profiles(rows: list[dict[str, str]]) -> list[CsvValidationIs
     required = ('character_id', 'profile_id', 'ref_audio_path', 'ref_text', 'language')
     for row_number, row in enumerate(rows, start=1):
         issues.extend(_required(row, row_number, required))
+        ref_source = row.get('ref_source', '').strip()
+        if ref_source not in {'candidate', 'upload'}:
+            issues.append(
+                CsvValidationIssue(
+                    row_number,
+                    'ref_source',
+                    'ref_source 必須是 candidate 或 upload',
+                )
+            )
     issues.extend(_unique(rows, 'character_id'))
     return issues
 
@@ -148,9 +157,17 @@ SCHEMAS: dict[str, CsvSchema] = {
     ),
     'voice_profiles': CsvSchema(
         # E4 新增 engine 欄（additive）：舊檔缺欄讀入為空字串＝預設 qwen3_comfy，不需手動遷移。
-        ('character_id', 'profile_id', 'ref_audio_path', 'ref_text', 'language', 'engine'),
+        (
+            'character_id',
+            'profile_id',
+            'ref_audio_path',
+            'ref_text',
+            'language',
+            'engine',
+            'ref_source',
+        ),
         _validate_voice_profiles,
-        optional_columns=('engine',),
+        optional_columns=('engine', 'ref_source'),
     ),
     'script': CsvSchema(
         ('line_id', 'character_id', 'text', 'emotion', 'take_count'),
@@ -204,6 +221,12 @@ class CsvStore:
                 }
             )
 
+        # ref_source 是 additive 欄；舊檔與既有呼叫未提供時一律視為候選來源。
+        if name == 'voice_profiles':
+            for row in clean_rows:
+                if not row.get('ref_source', '').strip():
+                    row['ref_source'] = 'candidate'
+
         issues = [*structural_issues, *schema.validator(clean_rows)]
         if issues:
             raise CsvValidationError(issues)
@@ -250,6 +273,52 @@ class CsvStore:
             if temporary.exists():
                 temporary.unlink()
         return clean_rows
+
+    def upsert_by_key(
+        self,
+        name: str,
+        key_column: str,
+        row: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        '''依唯一鍵新增或取代一列，沿用完整驗證、備份與原子寫入。'''
+        schema = self.schema(name)
+        if key_column not in schema.columns:
+            raise KeyError(f'{name} 沒有欄位：{key_column}')
+        key_value = str(row.get(key_column, '') or '').strip()
+        if not key_value:
+            raise CsvValidationError(
+                [CsvValidationIssue(0, key_column, f'{key_column} 不可為空')]
+            )
+
+        try:
+            current = self.read(name)
+        except FileNotFoundError:
+            current = []
+        previous: dict[str, str] | None = None
+        target_index: int | None = None
+        for index, existing in enumerate(current):
+            if str(existing.get(key_column, '') or '').strip() == key_value:
+                previous = dict(existing)
+                target_index = index
+                break
+
+        candidate = dict(row)
+        if target_index is None:
+            current.append(candidate)
+        else:
+            current[target_index] = candidate
+        saved_rows = self.write(name, current)
+        saved = next(
+            item
+            for item in saved_rows
+            if str(item.get(key_column, '') or '').strip() == key_value
+        )
+        return {
+            'created': target_index is None,
+            'row': saved,
+            'previous': previous,
+            'rows': saved_rows,
+        }
 
     @staticmethod
     def _effective_values(

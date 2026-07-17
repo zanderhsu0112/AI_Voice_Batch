@@ -604,6 +604,8 @@ def apply_selection(
             "language": row.get("language", "Chinese"),
             # E4：定音當下以 active 引擎戳記（候選就是它生成的）；舊列缺欄視為預設 qwen3_comfy。
             "engine": active_engine_name(),
+            # R2：階段①候選套用一律是 candidate；上傳建立的 upload 列由 API 保留。
+            "ref_source": "candidate",
         }
         pending_profiles[character_id] = profile
         results.append(
@@ -628,7 +630,15 @@ def apply_selection(
     if written:
         write_csv_rows(
             profiles_path,
-            ["character_id", "profile_id", "ref_audio_path", "ref_text", "language", "engine"],
+            [
+                "character_id",
+                "profile_id",
+                "ref_audio_path",
+                "ref_text",
+                "language",
+                "engine",
+                "ref_source",
+            ],
             final_rows,
         )
     if announce and not failed:

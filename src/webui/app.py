@@ -1095,6 +1095,106 @@ def create_app(
             return JSONResponse(status_code=500, content={'message': message})
         return JSONResponse(result)
 
+    @app.post('/api/profile/from_ref')
+    def api_profile_from_ref(payload: dict[str, Any]) -> JSONResponse:
+        '''以白名單參考音檔新增或更新正式 profile，舊 ref 檔保留原位。'''
+        target_store = store or csv_store
+        character = str(payload.get('character') or '').strip()
+        ref_path = str(payload.get('ref_path') or '').strip()
+        ref_text = str(payload.get('ref_text') or '').strip()
+        field_errors: list[dict[str, Any]] = []
+        for column, value, message in (
+            ('character', character, '角色名稱不可為空'),
+            ('ref_path', ref_path, '參考音檔不可為空'),
+            ('ref_text', ref_text, '請填寫參考音檔的逐字內容'),
+        ):
+            if not value:
+                field_errors.append({'row': 0, 'column': column, 'message': message})
+        if field_errors:
+            return JSONResponse(status_code=422, content={'errors': field_errors})
+
+        guard = path_guard or (
+            path_security
+            if target_store.root_dir == ROOT_DIR
+            else PathSecurity(target_store.root_dir)
+        )
+        try:
+            resolved_ref = guard.resolve_profile_ref_audio(ref_path)
+        except UnsafePathError as error:
+            return JSONResponse(
+                status_code=422,
+                content={
+                    'errors': [
+                        {'row': 0, 'column': 'ref_path', 'message': str(error)}
+                    ]
+                },
+            )
+
+        try:
+            existing_rows = target_store.read('voice_profiles')
+        except FileNotFoundError:
+            existing_rows = []
+        except CsvValidationError as error:
+            return JSONResponse(
+                status_code=422,
+                content={'errors': [issue.as_dict() for issue in error.issues]},
+            )
+        existing = next(
+            (row for row in existing_rows if row.get('character_id', '').strip() == character),
+            {},
+        )
+        try:
+            from engines.registry import load_engines_config
+
+            active_engine = str(
+                load_engines_config(engines_config_path).get('active_engine', 'qwen3_comfy')
+            )
+        except Exception as error:
+            return JSONResponse(status_code=500, content={'message': f'讀取 active engine 失敗：{error}'})
+
+        relative_ref = resolved_ref.relative_to(target_store.root_dir).as_posix()
+        ref_source = (
+            'upload'
+            if resolved_ref.is_relative_to(guard.ref_audio_root)
+            else 'candidate'
+        )
+        profile = {
+            'character_id': character,
+            'profile_id': (
+                str(payload.get('profile_id') or '').strip()
+                or str(existing.get('profile_id') or '').strip()
+                or f'{character}_PROFILE_001'
+            ),
+            'ref_audio_path': relative_ref,
+            'ref_text': ref_text,
+            'language': (
+                str(payload.get('language') or '').strip()
+                or str(existing.get('language') or '').strip()
+                or 'Chinese'
+            ),
+            'engine': active_engine,
+            'ref_source': ref_source,
+        }
+        try:
+            result = target_store.upsert_by_key(
+                'voice_profiles',
+                'character_id',
+                profile,
+            )
+        except CsvValidationError as error:
+            return JSONResponse(
+                status_code=422,
+                content={'errors': [issue.as_dict() for issue in error.issues]},
+            )
+        previous = result.get('previous') or {}
+        return JSONResponse(
+            {
+                'created': result['created'],
+                'profile': result['row'],
+                'previous_ref_path': str(previous.get('ref_audio_path') or ''),
+            }
+        )
+
     @app.get('/api/app-config')
     def api_get_app_config() -> JSONResponse:
         '''機器層設定：每鍵生效值與來源層、config 檔原始內容與存在狀態。'''

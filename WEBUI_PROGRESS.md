@@ -106,7 +106,7 @@
 | D5 | ✅ 自動部分完成 | Codex | 2026-07-17 | 四類紀錄的音檔欄由後端比對原位與 trash manifest，標示「已移除（回收站）」／「已移除（已清空）」且不回傳 trash 播放路徑；production 畫廊從 append-only manifest 補不可播放的歷史 placeholder，實體 count／統計不納入 placeholder，刪角色後仍可檢視生成史。D5 針對測試 27 passed、node check OK；完整回歸 125 passed＋同一既有 dirty bat 失敗。[人工] 紀錄四頁籤／畫廊 console 零錯誤留待 Phase D 驗收 |
 | D Gate | ✅ 完成 | Codex＋使用者 | 2026-07-17 | 使用者選擇 D-A01 方案 A 並確認 D 功能正常。所有 `__comfy_tmp`／引擎暫存音訊在超長、轉檔、失敗與取消時皆移入獨立 `temporary_audio_<date>` 回收站 batch；Comfy 下載與轉檔、`test_one_line.py` 改用排他建立，最終 wav 使用不覆寫搬移。新增靜態紅線稽核；針對測試 27 passed，完整回歸 132 passed，唯一失敗仍為使用者既有 dirty `run_webui.bat` 契約差異。 |
 | R1 | ✅ 完成 | Codex | 2026-07-17 | 新增 `POST /api/ref_audio/upload` 與獨立 `ref_audio.py`：標準 multipart 解析；wav/flac/ogg 由 soundfile 解碼，mp3/m4a 僅在 ffmpeg 可用時以 stdin/stdout 轉檔；PCM16、保留取樣率、多聲道混單聲道、預設 -40 dBFS 頭尾靜音裁切（設定可關）；嚴守 2～60 秒並提示 5～15 秒建議。原始內容 sha256 命名、同內容去重、不覆寫排他落地、失敗不留半成品；`data/ref_audio` 白名單 Range 播放。R1／相容針對測試 34 passed；完整回歸 148 passed，唯一失敗仍為使用者既有 dirty `run_webui.bat` 契約差異。 |
-| R2 | ⏳ 待辦 |  |  | 從參考音檔建立／更新 profile |
+| R2 | ✅ 完成 | Codex | 2026-07-17 | 新增 `POST /api/profile/from_ref`：character／白名單 ref_path／必填 ref_text，建立或更新 profile 並保留舊 ref；寫入 active `engine` 與 additive `ref_source`（candidate／upload），舊 CSV 缺欄預設 candidate。`CsvStore.upsert_by_key` 沿用備份＋原子寫入，impact 列出同角色新舊 upload refs。使用者授權 `run_pipeline.py` 最小 fieldnames 例外，修正 apply-selection 保留既有 upload 並為新候選寫 candidate；loader/check 不把 additive 欄列為必填。R2／相容針對測試 58 passed；完整回歸 160 passed，唯一失敗仍為使用者既有 dirty `run_webui.bat` 契約差異。 |
 | R3 | ⏳ 待辦 |  |  | 克隆試聽腳本、任務與 UI；實際生成前需使用者同意 |
 | R4 | ⏳ 待辦 |  |  | 精靈與工作區整合 |
 | R5 | ⏳ 待辦 |  |  | doctor／健康檢查增補 |
