@@ -1,7 +1,6 @@
 # Qwen3-TTS 角色語音批次生成器工作規則
 
-- 不要覆蓋已存在的 wav。
-- 不要刪除 `out/` 裡的音訊檔案（含歷史輸出 `out/voices`）。
+- 不覆蓋、不就地刪除任何音訊檔。唯一的刪除路徑＝回收站兩段式：程式僅允許把音訊「移入」`out/trash/`；永久刪除只存在於回收站的「永久刪除／清空」動作，且必須由 UI 雙重確認觸發。除 `src/webui/trash.py` 的清空路徑外，全專案不得對音訊檔使用 `unlink`／`remove`／覆寫開檔。
 - 所有 Python 程式都要有中文註解。
 - 失敗時要寫入 `logs/errors.csv`。
 - 成功時要寫入對應 manifest CSV（階段① `logs/voice_design_manifest.csv`、階段② `logs/production_manifest.csv`）。
@@ -35,3 +34,4 @@ python src/test_one_line.py
 8. 歷史任務書（v1.0 `WEBUI_TASKS.md`、v1.1 `WEBUI_UX_TASKS.md`）見 `docs/archive/`；對既有檔案的修改範圍以 `PLATFORM_TASKS.md` §4 允許清單為準。
 9. 進度、偏差與交接紀錄一律更新 `WEBUI_PROGRESS.md`；每個 Task 完成即 commit（訊息格式 `[T1.4] 摘要`）。
 10. 平台化（清理／可攜性／多引擎）任務以 `PLATFORM_TASKS.md` 為準。
+11. 角色刪除、參考音檔克隆、UX 精煉任務以 `CHARACTER_LIFECYCLE_TASKS.md` 為準。
