@@ -256,3 +256,55 @@ def test_impact_lists_current_and_old_uploaded_refs(tmp_path: Path) -> None:
         first.relative_to(tmp_path).as_posix(),
         second.relative_to(tmp_path).as_posix(),
     ]
+
+
+def test_character_flow_exposes_upload_source_for_badges(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    '''總覽 flow 回傳 ref_source，讓角色卡與音色工作區徽章和 CSV 一致。'''
+    import run_pipeline
+    import webui.app as webui_app
+
+    data = tmp_path / 'data'
+    data.mkdir()
+    ref = _audio(data / 'ref_audio' / 'CLONE_abcd1234.wav')
+    (data / 'voice_design.csv').write_text(
+        'voice_id,character_id,voice_design_prompt,audition_text,audition_count\n',
+        encoding='utf-8-sig',
+    )
+    (data / 'voice_selection.csv').write_text(
+        'character_id,selected_candidate_path,ref_text,language,profile_id\n',
+        encoding='utf-8-sig',
+    )
+    (data / 'script.csv').write_text(
+        'line_id,character_id,text,emotion,take_count\n',
+        encoding='utf-8-sig',
+    )
+    (data / 'voice_profiles.csv').write_text(
+        'character_id,profile_id,ref_audio_path,ref_text,language,engine,ref_source\n'
+        f'CLONE,CLONE_PROFILE,{ref.relative_to(tmp_path).as_posix()},內容,Chinese,qwen3_comfy,upload\n',
+        encoding='utf-8-sig',
+    )
+    monkeypatch.setattr(webui_app, 'ROOT_DIR', tmp_path)
+    monkeypatch.setattr(run_pipeline, 'VOICE_DESIGN_CSV', data / 'voice_design.csv')
+    monkeypatch.setattr(run_pipeline, 'VOICE_SELECTION_CSV', data / 'voice_selection.csv')
+    monkeypatch.setattr(run_pipeline, 'VOICE_PROFILES_CSV', data / 'voice_profiles.csv')
+    monkeypatch.setattr(run_pipeline, 'SCRIPT_CSV', data / 'script.csv')
+    monkeypatch.setattr(run_pipeline, 'VOICE_DESIGN_OUT', tmp_path / 'out' / 'voice_design_candidates')
+    monkeypatch.setattr(run_pipeline, 'PRODUCTION_OUT', tmp_path / 'out' / 'production')
+
+    flow = webui_app.character_flow_status()
+
+    assert flow == [
+        {
+            'character_id': 'CLONE',
+            'candidates': 0,
+            'selected': False,
+            'profile': True,
+            'profile_ref_exists': True,
+            'ref_source': 'upload',
+            'production_takes': 0,
+            'script_take_total': 0,
+        }
+    ]

@@ -464,8 +464,16 @@ def character_flow_status() -> list[dict[str, Any]]:
         profile = profiles_by_character.get(character_id)
 
         ref_exists = False
+        ref_source = ''
         if profile:
             ref_audio_path = profile.get("ref_audio_path", "").strip()
+            ref_source = profile.get('ref_source', '').strip()
+            if not ref_source:
+                ref_source = (
+                    'upload'
+                    if normalized_project_path(ROOT_DIR, ref_audio_path).startswith('data/ref_audio/')
+                    else 'candidate'
+                )
             if ref_audio_path:
                 path = Path(ref_audio_path)
                 resolved = path if path.is_absolute() else ROOT_DIR / path
@@ -484,6 +492,7 @@ def character_flow_status() -> list[dict[str, Any]]:
                 "selected": bool(selected_path),
                 "profile": profile is not None,
                 "profile_ref_exists": ref_exists,
+                "ref_source": ref_source,
                 "production_takes": production_count,
                 "script_take_total": script_take_total,
             }

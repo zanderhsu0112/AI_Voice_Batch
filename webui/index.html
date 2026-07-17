@@ -346,6 +346,11 @@
     font-size: 10px; color: var(--ink-dim); white-space: nowrap;
   }
   .char-badge.candidates { color: var(--accent); border-color: rgba(240,166,60,.5); }
+  .source-badge {
+    flex: none; padding: 2px 7px; border: 1px solid rgba(151,163,173,.45);
+    border-radius: 999px; color: var(--ink-dim); font-size: 10px; white-space: nowrap;
+  }
+  .source-badge.upload { color: #8fc7ff; border-color: rgba(143,199,255,.5); }
   .char-badge.finalized { color: var(--ok); border-color: rgba(70,179,126,.5); }
   .char-badge.produced { color: var(--bg); background: var(--ok); border-color: var(--ok); font-weight: 700; }
   .char-badge.broken { color: var(--err); border-color: rgba(229,72,77,.55); }
@@ -409,6 +414,11 @@
   .wizard-candidate-head .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 11px var(--font-mono); }
   .wizard-candidate button.pick { width: 100%; margin-top: 6px; font-size: 11px; padding: 4px 8px; }
   .wizard-progress { display: flex; align-items: center; gap: 10px; margin-top: 12px; color: var(--ink-dim); font: 12px var(--font-mono); }
+  .wizard-route-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .wizard-route-choice { padding: 12px; text-align: left; min-height: 72px; }
+  .wizard-route-choice.active { border-color: var(--accent); box-shadow: inset 3px 0 var(--accent); }
+  .wizard-route-choice b, .wizard-route-choice span { display: block; }
+  .wizard-route-choice span { margin-top: 4px; color: var(--ink-dim); font-size: 11px; line-height: 1.45; }
 
   /* ===== 台詞工作區（U2.4）===== */
   .view-toggle { display: inline-flex; gap: 2px; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
@@ -1494,12 +1504,19 @@ function acceptJobState(job) {
     else if (job.state === "cancelled") toast("任務已取消。", "warn");
     else if (job.state === "failed") toast(`任務失敗：${job.error || "請查看日誌"}`, "err", 6500);
     if (job.type === "clone_preview" && job.state !== "done") {
-      clonePreviewState.pendingProfile = null;
-      clonePreviewState.outputPath = "";
-      $("#btn-from-audio-create").disabled = true;
-      $("#from-audio-state").textContent = job.state === "cancelled"
-        ? "克隆試聽已取消。"
-        : "克隆試聽失敗；請查看任務日誌後重試。";
+      if (clonePreviewContext === "wizard" && $("#wizard-dialog").open) {
+        wizardState.generating = false;
+        wizardState.cloneOutput = "";
+        wizardState.cloneError = job.state === "cancelled" ? "克隆試聽已取消。" : "克隆試聽失敗；請查看任務日誌後重試。";
+        renderWizard();
+      } else {
+        clonePreviewState.pendingProfile = null;
+        clonePreviewState.outputPath = "";
+        $("#btn-from-audio-create").disabled = true;
+        $("#from-audio-state").textContent = job.state === "cancelled"
+          ? "克隆試聽已取消。"
+          : "克隆試聽失敗；請查看任務日誌後重試。";
+      }
     }
     refreshCheck();
     if (job.type === "voice_design") auditionState.loaded = false;
@@ -2049,6 +2066,25 @@ async function loadAudioFileOptions() {
 $("#from-audio-path").addEventListener("focus", () => { loadAudioFileOptions(); });
 
 const clonePreviewState = {pendingProfile: null, outputPath: ""};
+let clonePreviewContext = "workspace";
+
+function openCloneWorkspaceForCharacter(character) {
+  // 總覽卡「更換 ref／克隆試聽」共用音色工作區同一面板，不另開新流程。
+  location.hash = "voices";
+  voicesState.selected = character;
+  if (typeof renderVoicesWorkspace === "function") renderVoicesWorkspace();
+  const detail = profileDetails.get(character) || {};
+  invalidateClonePreview();
+  $("#from-audio-upload").value = "";
+  $("#from-audio-path").value = String(detail.ref_audio_path || "");
+  $("#from-audio-ref-text").value = String(detail.ref_text || "");
+  $("#from-audio-profile-id").value = String(detail.profile_id || `${character}_PROFILE_001`);
+  $("#from-audio-language").value = String(detail.language || "Chinese");
+  $("#from-audio-state").textContent = "可上傳新檔，或直接用目前參考音檔克隆試聽。";
+  const panel = $("#from-audio-panel");
+  panel.open = true;
+  setTimeout(() => panel.scrollIntoView({block: "start"}), 80);
+}
 
 function invalidateClonePreview(message = "") {
   // ref、逐字稿或試聽句變更後，舊預覽不能再作為本次 profile 的定案依據。
@@ -2116,6 +2152,7 @@ $("#btn-from-audio-preview").addEventListener("click", async () => {
   invalidateClonePreview();
   try {
     const draft = await collectClonePreviewDraft();
+    clonePreviewContext = "workspace";
     clonePreviewState.pendingProfile = draft;
     state.textContent = "克隆試聽生成中…可由頂部任務狀態查看進度。";
     const started = await startWebJob("clone_preview", draft, false);
@@ -2134,6 +2171,13 @@ function renderCompletedClonePreview(job) {
   // 直接沿用全站共用 take 卡、播放器、seek 與波形元件。
   const progress = job.progress || {};
   const path = progress.output_path || "";
+  if (clonePreviewContext === "wizard" && $("#wizard-dialog").open) {
+    wizardState.generating = false;
+    wizardState.cloneOutput = path;
+    wizardState.cloneMetadata = {...progress};
+    renderWizard();
+    return;
+  }
   if (!path) {
     $("#from-audio-state").textContent = "試聽已完成，但未收到輸出路徑；請查看任務日誌。";
     return;
@@ -2973,13 +3017,18 @@ function renderCharacterWall(flow) {
     .sort((a, b) => a.model.weight - b.model.weight);
   host.innerHTML = `<div class="char-wall">${cards.map(({item, model}) => {
     const refPath = item.profile_ref_exists ? (profileRefPaths.get(item.character_id) || "") : "";
+    const source = item.ref_source || profileSources.get(item.character_id) || "";
+    const sourceLabel = source === "upload" ? "克隆" : (source ? "設計" : "");
     return `<article class="char-card${model.weight === 0 ? " needs-action" : ""}" data-character="${escapeAttr(item.character_id)}">
       <div class="char-card-head">
         <b title="${escapeAttr(item.character_id)}">${escapeHtml(item.character_id)}</b>
         <span class="char-badge ${model.badgeClass}">${escapeHtml(model.badge)}</span>
+        ${sourceLabel ? `<span class="source-badge ${source === "upload" ? "upload" : ""}">${sourceLabel}</span>` : ""}
         <button type="button" class="char-menu-trigger" data-char-menu-trigger aria-label="${escapeAttr(item.character_id)}的更多動作" aria-expanded="false">⋯</button>
       </div>
       <div class="char-menu" role="menu" hidden>
+        ${item.profile ? `<button type="button" role="menuitem" data-char-replace-ref="${escapeAttr(item.character_id)}">更換參考音檔…</button>
+        <button type="button" role="menuitem" data-char-clone-preview="${escapeAttr(item.character_id)}">克隆試聽</button>` : ""}
         <button type="button" class="danger" role="menuitem" data-char-delete="${escapeAttr(item.character_id)}">刪除角色…</button>
       </div>
       <div class="char-card-meta">${item.candidates} 候選・${item.production_takes} 成品 take${item.script_take_total ? `／需 ${item.script_take_total}` : ""}</div>
@@ -3005,6 +3054,12 @@ function renderCharacterWall(flow) {
   });
   host.querySelectorAll("[data-char-delete]").forEach(button => {
     button.addEventListener("click", () => openCharacterDelete(button.dataset.charDelete));
+  });
+  host.querySelectorAll("[data-char-replace-ref], [data-char-clone-preview]").forEach(button => {
+    button.addEventListener("click", () => {
+      const character = button.dataset.charReplaceRef || button.dataset.charClonePreview;
+      openCloneWorkspaceForCharacter(character);
+    });
   });
   updateCharacterWallProgress();
 }
@@ -3523,6 +3578,8 @@ $("#btn-voice-design-generate").addEventListener("click", async () => {
 const profileCharacters = new Set();
 // 角色 → reference 音檔路徑，供總覽卡片快速播放（純前端組合，後端零改動）。
 const profileRefPaths = new Map();
+const profileSources = new Map();
+const profileDetails = new Map();
 
 async function loadProfileCharacters() {
   const response = await fetch("/api/csv/voice_profiles");
@@ -3530,11 +3587,15 @@ async function loadProfileCharacters() {
   const payload = await response.json();
   profileCharacters.clear();
   profileRefPaths.clear();
+  profileSources.clear();
+  profileDetails.clear();
   payload.rows.forEach(row => {
     const character = String(row.character_id || "").trim();
     if (character) {
       profileCharacters.add(character);
       profileRefPaths.set(character, String(row.ref_audio_path || "").trim());
+      profileSources.set(character, String(row.ref_source || "candidate").trim() || "candidate");
+      profileDetails.set(character, {...row});
     }
   });
   $("#profile-character-options").innerHTML = Array.from(profileCharacters)
@@ -4546,6 +4607,7 @@ function voicesCharacterList() {
     name,
     candidates: counts.get(name) || 0,
     finalized: profileCharacters.has(name),
+    source: profileSources.get(name) || "",
   }));
 }
 
@@ -4553,6 +4615,7 @@ function renderVoicesCharacters(list) {
   $("#audition-characters").innerHTML = list.length ? list.map(item => `
     <button type="button" class="character-button${item.name === voicesState.selected ? " active" : ""}" data-character-name="${escapeAttr(item.name)}">
       <span class="mono">${escapeHtml(item.name)}</span><span class="count">${item.candidates}</span>
+      ${item.source ? `<span class="source-badge ${item.source === "upload" ? "upload" : ""}">${item.source === "upload" ? "克隆" : "設計"}</span>` : ""}
       <span class="selection-state${item.finalized ? " done" : ""}">${item.finalized ? "已定音 ✓" : (item.candidates ? "待選音" : "未設計")}</span>
     </button>`).join("") : '<div class="dim">還沒有角色；按下方「＋ 新增角色」。</div>';
 }
@@ -4758,19 +4821,23 @@ function renderFinalizedBar() {
     return;
   }
   const refPath = profileRefPaths.get(name) || "";
+  const source = profileSources.get(name) || "candidate";
   bar.hidden = false;
   bar.innerHTML = `
     <div class="finalized-line">
       <span class="char-badge finalized">已定音</span>
+      <span class="source-badge ${source === "upload" ? "upload" : ""}">${source === "upload" ? "克隆" : "設計"}</span>
       <b>目前正式音色</b>
       <span class="path" title="${escapeAttr(refPath)}">${escapeHtml(refPath || "（沒有音檔路徑）")}</span>
       <button type="button" data-refinalize>重新選音</button>
+      <button type="button" data-replace-ref>更換參考音檔</button>
     </div>
     ${refPath ? `<audio controls preload="none" src="/api/audio?path=${encodeURIComponent(refPath)}"></audio>` : ""}`;
   bar.querySelector("[data-refinalize]").addEventListener("click", () => {
     if (!confirm(`重新選音會在下次定音時取代「${name}」現有的正式音色。繼續？`)) return;
     $("#voices-audition-zone")?.scrollIntoView({block: "start"});
   });
+  bar.querySelector("[data-replace-ref]").addEventListener("click", () => openCloneWorkspaceForCharacter(name));
 }
 
 /* ===== 專家模式：selection 檢視 ===== */
@@ -5745,7 +5812,7 @@ $("#btn-refresh").addEventListener("click", () => refreshCheck(true));
 $("#pill-comfy").addEventListener("click", () => refreshCheck(true));
 
 /* ===== 新增角色精靈（U2.5）：四步 stepper，全程重用既有 API 與資料格式 ===== */
-const WIZARD_STEP_LABELS = ["① 命名角色", "② 描述音色", "③ 生成試聽", "④ 定音完成"];
+const WIZARD_STEP_LABELS = ["① 命名角色", "② 選擇建立方式", "③ 試聽驗貨", "④ 建立完成"];
 const WIZARD_TEMPLATE_SENTENCES = [
   "你好，我是這個故事的新角色，很高興認識你。",
   "事情已經到了這一步，我們沒有回頭路了。",
@@ -5754,6 +5821,10 @@ const wizardState = {
   step: 0, name: "", prompt: "", count: 3, sentences: [""],
   chosen: null, generating: false, written: false,
   lastWrittenContent: "", currentVoiceId: "",
+  route: "design", cloneFile: null, cloneRefPath: "", cloneRefText: "",
+  clonePreviewText: "你好，這是一段音色克隆試聽，請確認聲音是否符合期待。",
+  cloneProfileId: "", cloneLanguage: "Chinese", clonePending: null,
+  cloneOutput: "", cloneMetadata: null, cloneError: "",
 };
 
 function openWizard() {
@@ -5761,6 +5832,10 @@ function openWizard() {
     step: 0, name: "", prompt: "", count: uiDefaults.audition_count,
     sentences: [""], chosen: null, generating: false, written: false,
     lastWrittenContent: "", currentVoiceId: "",
+    route: "design", cloneFile: null, cloneRefPath: "", cloneRefText: "",
+    clonePreviewText: "你好，這是一段音色克隆試聽，請確認聲音是否符合期待。",
+    cloneProfileId: "", cloneLanguage: "Chinese", clonePending: null,
+    cloneOutput: "", cloneMetadata: null, cloneError: "",
   });
   renderWizard();
   const dialog = $("#wizard-dialog");
@@ -5787,6 +5862,16 @@ function syncWizardInputs() {
   document.querySelectorAll("[data-wizard-sentence]").forEach(area => {
     wizardState.sentences[Number(area.dataset.wizardSentence)] = area.value;
   });
+  const clonePath = $("#wizard-clone-path");
+  if (clonePath) wizardState.cloneRefPath = clonePath.value.trim();
+  const cloneRefText = $("#wizard-clone-ref-text");
+  if (cloneRefText) wizardState.cloneRefText = cloneRefText.value;
+  const clonePreviewText = $("#wizard-clone-preview-text");
+  if (clonePreviewText) wizardState.clonePreviewText = clonePreviewText.value;
+  const cloneProfileId = $("#wizard-clone-profile-id");
+  if (cloneProfileId) wizardState.cloneProfileId = cloneProfileId.value.trim();
+  const cloneLanguage = $("#wizard-clone-language");
+  if (cloneLanguage) wizardState.cloneLanguage = cloneLanguage.value.trim();
 }
 
 function renderWizard() {
@@ -5805,8 +5890,16 @@ function renderWizard() {
     </div>`;
     $("#wizard-name").focus();
   } else if (wizardState.step === 1) {
-    next.textContent = "生成候選";
-    body.innerHTML = `<div class="final-fields">
+    next.textContent = wizardState.route === "clone" ? "克隆試聽" : "生成候選";
+    const routeChoices = `<div class="wizard-route-choices">
+      <button type="button" class="wizard-route-choice${wizardState.route === "design" ? " active" : ""}" data-wizard-route="design">
+        <b>A　文字描述設計</b><span>描述想要的音色，生成多個候選後再選一個定音。</span>
+      </button>
+      <button type="button" class="wizard-route-choice${wizardState.route === "clone" ? " active" : ""}" data-wizard-route="clone">
+        <b>B　上傳音檔克隆</b><span>手上已有錄音時，填逐字內容並先克隆試聽。</span>
+      </button>
+    </div>`;
+    body.innerHTML = routeChoices + (wizardState.route === "design" ? `<div class="final-fields">
       <label>音色描述（英文較穩）
         <textarea id="wizard-prompt" placeholder="例：Deep, husky male voice with a slow pace…">${escapeHtml(wizardState.prompt)}</textarea>
       </label>
@@ -5824,11 +5917,40 @@ function renderWizard() {
         <button type="button" class="danger" data-wizard-remove="${index}" ${wizardState.sentences.length <= 1 ? "disabled" : ""}>刪</button>
       </div>`).join("")}
     </div>
-    <button type="button" id="btn-wizard-add-sentence" style="font-size:11px;padding:3px 9px">＋ 再加一句</button>`;
+    <button type="button" id="btn-wizard-add-sentence" style="font-size:11px;padding:3px 9px">＋ 再加一句</button>` : `<div class="final-fields">
+      <label>上傳參考音檔（wav／flac／ogg；mp3／m4a 需 ffmpeg）
+        <input id="wizard-clone-file" type="file" accept=".wav,.flac,.ogg,.mp3,.m4a,audio/*">
+        ${wizardState.cloneFile ? `<span class="dim">已選：${escapeHtml(wizardState.cloneFile.name)}</span>` : ""}
+      </label>
+      <label>或選擇既有音檔
+        <input class="mono" id="wizard-clone-path" list="from-audio-files" value="${escapeAttr(wizardState.cloneRefPath)}" placeholder="out/… 或 data/ref_audio/…">
+      </label>
+      <label>參考音檔逐字內容
+        <textarea id="wizard-clone-ref-text" placeholder="請逐字填入音檔實際說的內容">${escapeHtml(wizardState.cloneRefText)}</textarea>
+      </label>
+      <label>克隆試聽句
+        <textarea id="wizard-clone-preview-text">${escapeHtml(wizardState.clonePreviewText)}</textarea>
+      </label>
+    </div>
+    <p class="dim">請確認你擁有此音檔的使用授權。</p>
+    <details><summary class="dim">進階（正式音色編號／語言）</summary><div class="setting-field">
+      <label>profile_id<input class="mono" id="wizard-clone-profile-id" value="${escapeAttr(wizardState.cloneProfileId)}" placeholder="留空＝〈角色〉_PROFILE_001"></label>
+      <label>language<input class="mono" id="wizard-clone-language" value="${escapeAttr(wizardState.cloneLanguage || "Chinese")}"></label>
+    </div></details>`);
   } else if (wizardState.step === 2) {
-    next.textContent = "定音";
-    next.hidden = !wizardState.chosen;
-    body.innerHTML = wizardState.generating
+    next.textContent = wizardState.route === "clone" ? "完成建立" : "定音";
+    next.hidden = wizardState.route === "clone"
+      ? (wizardState.generating || !wizardState.cloneOutput)
+      : !wizardState.chosen;
+    if (wizardState.route === "clone") {
+      body.innerHTML = wizardState.generating
+        ? `<div class="dim">正在產生克隆試聽；完成後會直接顯示共用播放卡。</div>
+           <div class="wizard-progress"><span class="job-state-led running"></span><span id="wizard-progress-label">生成中…</span></div>`
+        : `<div class="dim">先試聽確認音色；不滿意可回上一步重傳音檔或修改逐字內容。</div>
+           ${wizardState.cloneError ? `<div class="csv-error-summary show">${escapeHtml(wizardState.cloneError)}</div>` : ""}
+           <div class="wizard-candidates" id="wizard-clone-result"></div>`;
+      if (!wizardState.generating) wizardRenderClonePreview();
+    } else body.innerHTML = wizardState.generating
       ? `<div class="dim">正在生成候選音色，完成後會直接列在這裡試聽。</div>
          <div class="wizard-progress"><span class="job-state-led running"></span><span id="wizard-progress-label">生成中…</span></div>`
       : `<div class="dim">試聽下列候選，選一個當正式音色：</div>
@@ -5840,12 +5962,12 @@ function renderWizard() {
              </label>
            </div>
          </div>`;
-    if (!wizardState.generating) wizardRenderCandidates();
+    if (wizardState.route === "design" && !wizardState.generating) wizardRenderCandidates();
   } else {
     next.textContent = "去寫台詞";
     body.innerHTML = `<div class="empty" style="border-style:solid;border-color:rgba(70,179,126,.4)">
-      <b>✓ 「${escapeHtml(wizardState.name)}」已完成定音</b>
-      正式音色已寫入角色檔案，之後的台詞都會用它生成。
+      <b>✓ 「${escapeHtml(wizardState.name)}」已${wizardState.route === "clone" ? "完成克隆" : "完成定音"}</b>
+      正式音色已寫入角色檔案，現在可直接到台詞工作區生成任意台詞。
     </div>`;
   }
 }
@@ -5881,6 +6003,107 @@ function wizardRenderCandidates() {
       </button>`,
   })).join("") : '<div class="dim">還掃不到這個角色的候選；可按「重新整理」或稍後再試。</div>';
   observeAuditionWaveforms();
+}
+
+function wizardRenderClonePreview() {
+  // B 路預覽同樣使用共用 take 卡；沒有輸出時顯示可回上一步的狀態。
+  const host = $("#wizard-clone-result");
+  if (!host) return;
+  const metadata = wizardState.cloneMetadata || {};
+  const path = wizardState.cloneOutput || "";
+  if (!path) {
+    host.innerHTML = '<div class="dim">尚未產生可播放的克隆試聽。</div>';
+    return;
+  }
+  const take = {
+    path,
+    name: metadata.name || path.split("/").pop(),
+    duration: Number(metadata.duration || 0),
+    sample_rate: Number(metadata.sample_rate || 0),
+    channels: Number(metadata.channels || 0),
+    frames: Number(metadata.frames || 0),
+    sha256: metadata.sha256 || "",
+    hash12: metadata.hash12 || "",
+    take_number: 1,
+  };
+  registerAudioItems([take]);
+  host.innerHTML = buildTakeCardHtml(take, {
+    label: "克隆試聽",
+    focusPath: path,
+    extraClass: "clone-preview-card",
+  });
+  observeAuditionWaveforms();
+}
+
+async function wizardUploadCloneReference() {
+  // 精靈 B 路與工作區共用同一 upload API；上傳成功後保留正規化路徑。
+  if (!wizardState.cloneFile) return wizardState.cloneRefPath.trim();
+  const form = new FormData();
+  form.append("character", wizardState.name);
+  form.append("file", wizardState.cloneFile, wizardState.cloneFile.name);
+  const response = await fetch("/api/ref_audio/upload", {method: "POST", body: form});
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+  wizardState.cloneRefPath = payload.path;
+  engineState.audioFiles = null;
+  if ((payload.warnings || []).length) toast(payload.warnings.join("；"), "warn", 6500);
+  return payload.path;
+}
+
+async function wizardStartClonePreview() {
+  // 正式 profile 尚未建立；把暫存 ref 參數交給 clone_preview 任務先驗貨。
+  if (!wizardState.cloneRefText.trim()) throw new Error("請填入參考音檔的逐字內容");
+  if (!wizardState.clonePreviewText.trim()) throw new Error("克隆試聽句不可為空");
+  const refPath = await wizardUploadCloneReference();
+  if (!refPath || !(refPath.startsWith("out/") || refPath.startsWith("data/"))) {
+    throw new Error("請上傳參考音檔，或選擇專案 out／data 內的既有音檔");
+  }
+  const draft = {
+    character_id: wizardState.name,
+    ref_path: refPath,
+    ref_text: wizardState.cloneRefText.trim(),
+    text: wizardState.clonePreviewText.trim(),
+    profile_id: wizardState.cloneProfileId.trim() || `${wizardState.name}_PROFILE_001`,
+    language: wizardState.cloneLanguage.trim() || "Chinese",
+  };
+  wizardState.clonePending = draft;
+  wizardState.cloneOutput = "";
+  wizardState.cloneMetadata = null;
+  wizardState.cloneError = "";
+  wizardState.generating = true;
+  wizardState.step = 2;
+  clonePreviewContext = "wizard";
+  renderWizard();
+  const started = await startWebJob("clone_preview", draft, false);
+  if (!started) {
+    wizardState.generating = false;
+    wizardState.cloneError = "克隆試聽未啟動，請查看錯誤訊息後回上一步重試。";
+    renderWizard();
+  }
+}
+
+async function wizardFinalizeClone() {
+  // 使用者試聽滿意後才呼叫 from_ref，這是 B 路第一次寫正式 profile。
+  const draft = wizardState.clonePending;
+  if (!draft || !wizardState.cloneOutput) throw new Error("請先完成克隆試聽");
+  const response = await fetch("/api/profile/from_ref", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      character: draft.character_id,
+      ref_path: draft.ref_path,
+      ref_text: draft.ref_text,
+      profile_id: draft.profile_id,
+      language: draft.language,
+    }),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.message || payload.errors?.[0]?.message || `HTTP ${response.status}`);
+  wizardState.written = true;
+  await loadProfileCharacters();
+  voicesState.selected = wizardState.name;
+  renderVoicesWorkspace();
+  refreshCheck(true);
 }
 
 async function wizardShowCandidates() {
@@ -5984,6 +6207,7 @@ $("#btn-wizard-next").addEventListener("click", async () => {
       return;
     }
     if (!voiceDesignEditor.columns.length) await voiceDesignEditor.load();
+    await loadProfileCharacters().catch(() => {});
     if (voicesCharacterList().some(item => item.name === wizardState.name)) {
       toast(`角色「${wizardState.name}」已存在；請換個名稱，或到音色工作區直接編輯。`, "err", 6000);
       return;
@@ -5991,6 +6215,17 @@ $("#btn-wizard-next").addEventListener("click", async () => {
     wizardState.step = 1;
     renderWizard();
   } else if (wizardState.step === 1) {
+    if (wizardState.route === "clone") {
+      next.disabled = true;
+      try {
+        await wizardStartClonePreview();
+      } catch (error) {
+        toast(`無法克隆試聽：${error.message}`, "err", 6500);
+      } finally {
+        next.disabled = false;
+      }
+      return;
+    }
     if (!wizardState.prompt.trim()) {
       toast("請填音色描述。", "err");
       return;
@@ -6011,6 +6246,21 @@ $("#btn-wizard-next").addEventListener("click", async () => {
       next.disabled = false;
     }
   } else if (wizardState.step === 2) {
+    if (wizardState.route === "clone") {
+      if (!wizardState.cloneOutput) return;
+      next.disabled = true;
+      next.textContent = "建立中…";
+      try {
+        await wizardFinalizeClone();
+        wizardState.step = 3;
+        renderWizard();
+      } catch (error) {
+        toast(`建立正式音色失敗：${error.message}`, "err", 6500);
+      } finally {
+        next.disabled = false;
+      }
+      return;
+    }
     if (!wizardState.chosen) return;
     next.disabled = true;
     next.textContent = "定音中…";
@@ -6031,6 +6281,12 @@ $("#btn-wizard-next").addEventListener("click", async () => {
 
 $("#btn-wizard-back").addEventListener("click", () => {
   syncWizardInputs();
+  if (wizardState.route === "clone" && wizardState.step === 2) {
+    wizardState.cloneOutput = "";
+    wizardState.cloneMetadata = null;
+    wizardState.clonePending = null;
+    wizardState.cloneError = "";
+  }
   wizardState.step = Math.max(0, wizardState.step - 1);
   renderWizard();
 });
@@ -6052,6 +6308,14 @@ $("#btn-wizard-workspace").addEventListener("click", async () => {
 });
 
 $("#wizard-body").addEventListener("click", event => {
+  const routeButton = event.target.closest("[data-wizard-route]");
+  if (routeButton) {
+    syncWizardInputs();
+    wizardState.route = routeButton.dataset.wizardRoute;
+    wizardState.cloneError = "";
+    renderWizard();
+    return;
+  }
   if (event.target.closest("#btn-wizard-template")) {
     syncWizardInputs();
     wizardState.sentences = [...WIZARD_TEMPLATE_SENTENCES];
@@ -6079,6 +6343,16 @@ $("#wizard-body").addEventListener("click", event => {
     wizardState.chosen = entry;
     renderWizard();
   }
+});
+
+$("#wizard-body").addEventListener("change", event => {
+  if (event.target.id === "wizard-clone-file") {
+    wizardState.cloneFile = event.target.files?.[0] || null;
+  }
+});
+
+$("#wizard-body").addEventListener("focusin", event => {
+  if (event.target.id === "wizard-clone-path") loadAudioFileOptions();
 });
 
 $("#btn-add-character").addEventListener("click", openWizard);
