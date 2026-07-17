@@ -355,7 +355,6 @@
   .char-badge.produced { color: var(--bg); background: var(--ok); border-color: var(--ok); font-weight: 700; }
   .char-badge.broken { color: var(--err); border-color: rgba(229,72,77,.55); }
   .char-card-meta { color: var(--ink-dim); font: 11px var(--font-mono); }
-  .char-card audio { width: 100%; height: 28px; display: block; }
   .char-ring { display: none; align-items: center; gap: 8px; color: var(--ink-dim); font: 11px var(--font-mono); }
   .char-card.busy .char-ring { display: flex; }
   .char-ring .ring {
@@ -2258,21 +2257,25 @@ $("#btn-config-hint-dismiss").addEventListener("click", () => {
   $("#config-hint").hidden = true;
 });
 
+async function openLocalFolder(path) {
+  try {
+    const response = await fetch("/api/os/open-folder", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({path}),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+    toast(`已開啟 ${path} 資料夾。`, "ok");
+    return true;
+  } catch (error) {
+    toast(`開啟資料夾失敗：${error.message}；請確認資料夾仍存在。`, "err", 6000);
+    return false;
+  }
+}
+
 document.querySelectorAll("[data-open-folder]").forEach(button => {
-  button.addEventListener("click", async () => {
-    try {
-      const response = await fetch("/api/os/open-folder", {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({path: button.dataset.openFolder}),
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
-      toast(`已開啟 ${button.dataset.openFolder} 資料夾。`, "ok");
-    } catch (error) {
-      toast(`開啟資料夾失敗：${error.message}`, "err", 6000);
-    }
-  });
+  button.addEventListener("click", () => openLocalFolder(button.dataset.openFolder));
 });
 
 async function refreshSmokePlayer(showToast = false) {
@@ -3019,21 +3022,25 @@ function renderCharacterWall(flow) {
     const refPath = item.profile_ref_exists ? (profileRefPaths.get(item.character_id) || "") : "";
     const source = item.ref_source || profileSources.get(item.character_id) || "";
     const sourceLabel = source === "upload" ? "克隆" : (source ? "設計" : "");
+    const folderPath = item.production_takes > 0
+      ? `out/production/${item.character_id}`
+      : (item.candidates > 0 ? `out/voice_design_candidates/${item.character_id}` : (source === "upload" ? "data/ref_audio" : "out"));
     return `<article class="char-card${model.weight === 0 ? " needs-action" : ""}" data-character="${escapeAttr(item.character_id)}">
       <div class="char-card-head">
         <b title="${escapeAttr(item.character_id)}">${escapeHtml(item.character_id)}</b>
         <span class="char-badge ${model.badgeClass}">${escapeHtml(model.badge)}</span>
         ${sourceLabel ? `<span class="source-badge ${source === "upload" ? "upload" : ""}">${sourceLabel}</span>` : ""}
-        <button type="button" class="char-menu-trigger" data-char-menu-trigger aria-label="${escapeAttr(item.character_id)}的更多動作" aria-expanded="false">⋯</button>
+        <button type="button" class="char-menu-trigger" data-char-menu-trigger aria-label="${escapeAttr(item.character_id)}的更多動作" aria-haspopup="menu" aria-expanded="false">⋯</button>
       </div>
       <div class="char-menu" role="menu" hidden>
+        ${refPath ? `<button type="button" role="menuitem" data-char-play-ref="${escapeAttr(refPath)}">播放正式音色</button>` : ""}
         ${item.profile ? `<button type="button" role="menuitem" data-char-replace-ref="${escapeAttr(item.character_id)}">更換參考音檔…</button>
         <button type="button" role="menuitem" data-char-clone-preview="${escapeAttr(item.character_id)}">克隆試聽</button>` : ""}
+        <button type="button" role="menuitem" data-char-open-folder="${escapeAttr(folderPath)}">開啟資料夾</button>
         <button type="button" class="danger" role="menuitem" data-char-delete="${escapeAttr(item.character_id)}">刪除角色…</button>
       </div>
       <div class="char-card-meta">${item.candidates} 候選・${item.production_takes} 成品 take${item.script_take_total ? `／需 ${item.script_take_total}` : ""}</div>
       <div class="char-ring"><span class="ring"></span><span class="ring-label">生成中…</span></div>
-      ${refPath ? `<audio controls preload="none" src="/api/audio?path=${encodeURIComponent(refPath)}" title="正式音色快速試聽"></audio>` : ""}
       <button type="button" class="char-next" data-next-target="${escapeAttr(model.next.target)}" data-character="${escapeAttr(item.character_id)}">${escapeHtml(model.next.label)}</button>
     </article>`;
   }).join("")}</div>`;
@@ -3051,6 +3058,40 @@ function renderCharacterWall(flow) {
       button.setAttribute("aria-expanded", String(opening));
       if (opening) menu.querySelector("[role=menuitem]")?.focus();
     });
+    button.addEventListener("keydown", event => {
+      if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+      event.preventDefault();
+      if (button.getAttribute("aria-expanded") !== "true") button.click();
+      const items = Array.from(button.closest(".char-card").querySelectorAll("[role=menuitem]"));
+      (event.key === 'ArrowUp' ? items.at(-1) : items[0])?.focus();
+    });
+  });
+  host.querySelectorAll(".char-menu").forEach(menu => {
+    menu.addEventListener("keydown", event => {
+      const items = Array.from(menu.querySelectorAll("[role=menuitem]"));
+      const index = items.indexOf(document.activeElement);
+      let nextIndex = null;
+      if (event.key === "ArrowDown") nextIndex = (index + 1) % items.length;
+      if (event.key === "ArrowUp") nextIndex = (index - 1 + items.length) % items.length;
+      if (event.key === "Home") nextIndex = 0;
+      if (event.key === "End") nextIndex = items.length - 1;
+      if (nextIndex !== null) {
+        event.preventDefault();
+        items[nextIndex]?.focus();
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        menu.hidden = true;
+        const trigger = menu.closest(".char-card").querySelector("[data-char-menu-trigger]");
+        trigger.setAttribute("aria-expanded", "false");
+        trigger.focus();
+      }
+    });
+  });
+  host.querySelectorAll("[data-char-play-ref]").forEach(button => {
+    button.addEventListener("click", () => playSharedPath(button.dataset.charPlayRef));
+  });
+  host.querySelectorAll("[data-char-open-folder]").forEach(button => {
+    button.addEventListener("click", () => openLocalFolder(button.dataset.charOpenFolder));
   });
   host.querySelectorAll("[data-char-delete]").forEach(button => {
     button.addEventListener("click", () => openCharacterDelete(button.dataset.charDelete));
