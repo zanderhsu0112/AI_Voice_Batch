@@ -218,6 +218,30 @@ def test_partial_scope_ref_and_profile_leaves_other_character_data(tmp_path: Pat
     assert manifest['files'][0]['source_relative_path'] == 'data/ref_audio/A_deadbeef.wav'
 
 
+def test_delete_character_reanchors_next_shared_voice_id_and_undo_restores_format(tmp_path: Path) -> None:
+    '''API 刪除提供繼承 voice_id 的角色時不得 500，undo 後原列格式需一致。'''
+    client, store, _trash, _paths = _prepare(tmp_path)
+    original = [
+        {'voice_id': '5', 'character_id': 'A', 'voice_design_prompt': '甲', 'audition_text': '一', 'audition_count': '1'},
+        {'voice_id': '', 'character_id': '', 'voice_design_prompt': '', 'audition_text': '二', 'audition_count': '1'},
+        {'voice_id': '', 'character_id': 'B', 'voice_design_prompt': '乙', 'audition_text': '三', 'audition_count': '1'},
+    ]
+    store.write('voice_design', original)
+
+    deleted = client.post('/api/character/A/delete', json={})
+
+    assert deleted.status_code == 200
+    remaining = store.read('voice_design')
+    assert remaining == [
+        {'voice_id': '5', 'character_id': 'B', 'voice_design_prompt': '乙', 'audition_text': '三', 'audition_count': '1'},
+    ]
+
+    restored = client.post(f"/api/trash/{deleted.json()['batch_id']}/restore")
+
+    assert restored.status_code == 200
+    assert store.read('voice_design') == original
+
+
 def test_character_card_delete_ui_has_impact_scopes_and_undo() -> None:
     '''角色卡應以選單開影響預覽，並把 batch 還原接到 Toast 復原。'''
     html = (ROOT_DIR / 'webui' / 'index.html').read_text(encoding='utf-8')

@@ -172,3 +172,33 @@ def test_voice_design_delete_expands_inherited_character_rows(tmp_path: Path) ->
     result = store.restore_rows('voice_design', snapshots)
     assert len(result['inserted']) == 2
     assert store.read('voice_design') == original
+
+
+def test_voice_design_delete_reanchors_shared_values_and_restore_is_exact(tmp_path: Path) -> None:
+    '''刪掉提供繼承值的前一角色時，下一角色需補錨點，undo 再恢復空白格式。'''
+    store = CsvStore(tmp_path)
+    original = [
+        {'voice_id': '5', 'character_id': '獅鷲獸', 'voice_design_prompt': '獸聲', 'audition_text': '一', 'audition_count': '1'},
+        {'voice_id': '', 'character_id': '', 'voice_design_prompt': '', 'audition_text': '二', 'audition_count': '1'},
+        {'voice_id': '', 'character_id': '男人', 'voice_design_prompt': '男聲', 'audition_text': '三', 'audition_count': '1'},
+        {'voice_id': '7', 'character_id': '賽蓮', 'voice_design_prompt': '女聲', 'audition_text': '四', 'audition_count': '1'},
+    ]
+    store.write('voice_design', original)
+
+    snapshots = store.delete_rows_by_key(
+        'voice_design',
+        'character_id',
+        '獅鷲獸',
+        inherit_blank=True,
+    )
+
+    remaining = store.read('voice_design')
+    assert remaining[0]['character_id'] == '男人'
+    assert remaining[0]['voice_id'] == '5'
+    assert snapshots[0]['reanchored_rows'][0]['original_row']['voice_id'] == ''
+    assert snapshots[0]['reanchored_rows'][0]['anchored_row']['voice_id'] == '5'
+
+    result = store.restore_rows('voice_design', snapshots)
+
+    assert len(result['inserted']) == 2
+    assert store.read('voice_design') == original

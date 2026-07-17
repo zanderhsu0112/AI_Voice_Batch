@@ -294,14 +294,30 @@ class CsvStore:
             identity_column,
             inherit_blank=identity_inherits,
         )
+        inherited_columns = ('voice_id', 'character_id', 'voice_design_prompt')
+        effective_inherited: list[dict[str, str]] = []
+        if name == 'voice_design':
+            expanded = {
+                column: self._effective_values(rows, column, inherit_blank=True)
+                for column in inherited_columns
+            }
+            effective_inherited = [
+                {column: expanded[column][index] for column in inherited_columns}
+                for index in range(len(rows))
+            ]
 
         kept: list[dict[str, str]] = []
+        kept_effective: list[dict[str, str]] = []
+        kept_original_indexes: list[int] = []
         snapshots: list[dict[str, Any]] = []
         for index, (row, effective_key, identity_value) in enumerate(
             zip(rows, effective_keys, effective_identities, strict=True)
         ):
             if effective_key != target:
                 kept.append(row)
+                if effective_inherited:
+                    kept_effective.append(effective_inherited[index])
+                    kept_original_indexes.append(index)
                 continue
             snapshots.append(
                 {
@@ -315,6 +331,35 @@ class CsvStore:
             )
 
         if snapshots:
+            if name == 'voice_design':
+                reanchored_rows: list[dict[str, Any]] = []
+                previous_effective: dict[str, str] | None = None
+                for kept_index, (row, effective) in enumerate(
+                    zip(kept, kept_effective, strict=True)
+                ):
+                    anchored = dict(row)
+                    for column in inherited_columns:
+                        needs_anchor = (
+                            not str(anchored.get(column, '') or '').strip()
+                            and (
+                                previous_effective is None
+                                or effective[column] != previous_effective[column]
+                            )
+                        )
+                        if needs_anchor:
+                            anchored[column] = effective[column]
+                    if anchored != row:
+                        reanchored_rows.append(
+                            {
+                                'original_row_index': kept_original_indexes[kept_index],
+                                'original_row': dict(row),
+                                'anchored_row': dict(anchored),
+                            }
+                        )
+                        kept[kept_index] = anchored
+                    previous_effective = effective
+                if reanchored_rows:
+                    snapshots[0]['reanchored_rows'] = reanchored_rows
             self.write(name, kept)
         return snapshots
 
@@ -370,6 +415,29 @@ class CsvStore:
         for snapshot in sorted(inserted, key=lambda item: int(item.get('row_index', 0))):
             index = max(0, min(int(snapshot.get('row_index', len(current))), len(current)))
             current.insert(index, dict(snapshot['row']))
+        if inserted and name == 'voice_design':
+            reanchored_rows = [
+                change
+                for snapshot in inserted
+                for change in snapshot.get('reanchored_rows', [])
+                if isinstance(change, Mapping)
+            ]
+            for change in reanchored_rows:
+                original_row = change.get('original_row')
+                anchored_row = change.get('anchored_row')
+                if not isinstance(original_row, Mapping) or not isinstance(anchored_row, Mapping):
+                    continue
+                anchored = {
+                    column: str(anchored_row.get(column, '') or '')
+                    for column in self.schema(name).columns
+                }
+                original = {
+                    column: str(original_row.get(column, '') or '')
+                    for column in self.schema(name).columns
+                }
+                matches = [index for index, row in enumerate(current) if row == anchored]
+                if len(matches) == 1:
+                    current[matches[0]] = original
         if inserted:
             self.write(name, current)
         return {'inserted': inserted, 'skipped': skipped}
