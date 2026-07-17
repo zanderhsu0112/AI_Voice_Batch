@@ -699,6 +699,15 @@
   .play-button { flex: none; width: 32px; height: 30px; padding: 0; color: var(--accent); font-size: 15px; }
   .meta-toggle { flex: none; width: 26px; height: 26px; padding: 0; font: italic 12px var(--font-mono); }
   .meta-toggle.open { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+  .audio-menu-trigger { flex: none; width: 28px; height: 26px; padding: 0; font-weight: 700; }
+  .audio-card-menu {
+    position: absolute; z-index: 8; top: calc(50% + 16px); right: 6px; min-width: 145px;
+    padding: 5px; border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--panel); box-shadow: 0 8px 22px rgba(0,0,0,.45); cursor: default;
+  }
+  .audio-card-menu[hidden] { display: none; }
+  .audio-card-menu button { width: 100%; border: 0; text-align: left; background: transparent; }
+  .audio-card-menu button:hover, .audio-card-menu button:focus-visible { background: rgba(255,255,255,.06); }
   .candidate-card .finalize-button { flex: none; padding: 5px 9px; font-size: 11px; white-space: nowrap; }
   .duplicate-badge, .pin-badge {
     display: inline-block; flex: none; padding: 1px 6px; border: 1px solid rgba(217,160,54,.5);
@@ -1184,6 +1193,7 @@
     <kbd>i</kbd><span>展開／收合中繼資料（路徑、取樣率、聲道、hash）</span>
     <kbd>A / B</kbd><span>釘選比對；再次按下播放釘選的那個</span>
     <kbd>C</kbd><span>連續播放開關（播畢自動接下一個）</span>
+    <kbd>Del</kbd><span>把目前音檔移至回收站；輸入欄位聚焦時不攔截</span>
     <kbd>Esc</kbd><span>停止播放、清除釘選（開著說明時先關說明）</span>
     <kbd>?</kbd><span>開啟本說明</span>
   </div>
@@ -1261,6 +1271,7 @@
     <kbd>↑ / ↓</kbd><span>試聽選音：切換 sample 群</span>
     <kbd>Enter</kbd><span>試聽選音：開啟定音確認框；紀錄頁：套用目前篩選</span>
     <kbd>A / B</kbd><span>試聽選音：釘選或播放兩張比較卡</span>
+    <kbd>Del</kbd><span>試聽卡：把目前音檔移至回收站</span>
   </div>
   <p class="dim">在輸入框、文字區或下拉選單內輸入時，單鍵快捷鍵不會攔截文字。</p>
   <div style="text-align:right;margin-top:16px"><button type="button" id="btn-close-global-shortcuts">關閉</button></div>
@@ -3655,6 +3666,7 @@ function buildTakeCardHtml(take, options = {}) {
     </div>
     <span class="candidate-duration">${Number(take.duration || 0).toFixed(2)}s</span>
     <button type="button" class="meta-toggle" data-meta-toggle title="展開中繼資料（Enter）" aria-label="展開中繼資料">i</button>
+    ${audioTrashMenuHtml(take.path)}
     ${options.trailingHtml || ""}
     <div class="card-meta-pop" hidden>
       <div class="candidate-meta">
@@ -3667,6 +3679,14 @@ function buildTakeCardHtml(take, options = {}) {
       </div>
     </div>
   </article>`;
+}
+
+function audioTrashMenuHtml(path) {
+  // 候選、畫廊、行內與精靈共用同一個單檔回收入口。
+  return `<button type="button" class="audio-menu-trigger" data-audio-menu-trigger aria-label="更多音檔動作" aria-expanded="false">⋯</button>
+    <div class="audio-card-menu" role="menu" hidden>
+      <button type="button" role="menuitem" data-audio-trash-path="${escapeAttr(path)}">移至回收站</button>
+    </div>`;
 }
 
 function filteredGalleryRows() {
@@ -3813,6 +3833,7 @@ $("#production-groups").addEventListener("click", event => {
   }
   const card = event.target.closest("[data-take-path]");
   if (!card) return;
+  if (event.target.closest("[data-audio-menu-trigger], .audio-card-menu")) return;
   if (event.target.closest(".card-meta-pop")) return;
   galleryState.focusPath = card.dataset.takePath;
   if (event.target.closest("[data-meta-toggle]")) {
@@ -3835,7 +3856,7 @@ document.addEventListener("keydown", event => {
     nudgeSharedPlayback(key === "arrowright" ? 3 : -3);
     return;
   }
-  if (event.key === " " || ["arrowleft", "arrowright", "arrowup", "arrowdown", "enter", "a", "b", "i", "c", "escape"].includes(key) || /^[0-9]$/.test(key)) {
+  if (event.key === " " || ["arrowleft", "arrowright", "arrowup", "arrowdown", "enter", "a", "b", "i", "c", "escape", "delete"].includes(key) || /^[0-9]$/.test(key)) {
     event.preventDefault();
   } else {
     return;
@@ -3850,6 +3871,7 @@ document.addEventListener("keydown", event => {
   }
   else if (key === "a" || key === "b") galleryPin(key.toUpperCase(), event.shiftKey);
   else if (key === "c") toggleContinuousPlayback();
+  else if (key === "delete") trashAudioPath(galleryState.focusPath);
   else if (key === "escape") stopSharedPlaybackAndClear("gallery");
   else if (/^[0-9]$/.test(key)) seekSharedPlaybackRatio(Number(key) / 10);
 });
@@ -3863,6 +3885,7 @@ $("#production-groups").addEventListener("focusin", event => {
 document.addEventListener("click", event => {
   const card = event.target.closest("[data-take-path]");
   if (!card || card.closest("#production-groups")) return;
+  if (event.target.closest("[data-audio-menu-trigger], .audio-card-menu")) return;
   if (event.target.closest(".card-meta-pop")) return;
   if (event.target.closest("[data-meta-toggle]")) {
     toggleCardMeta(card);
@@ -3895,6 +3918,105 @@ async function loadProductionAudition(force = false) {
     productionAuditionState.loading = false;
   }
 }
+
+function closeAudioCardMenus(except = null) {
+  document.querySelectorAll(".audio-card-menu").forEach(menu => {
+    if (menu === except) return;
+    menu.hidden = true;
+    menu.closest(".candidate-card")?.querySelector("[data-audio-menu-trigger]")?.setAttribute("aria-expanded", "false");
+  });
+}
+
+async function refreshAudioSurfaces() {
+  // 行內卡由展開動作重建；候選與畫廊則立即重新掃描。
+  document.querySelectorAll(".inline-takes-row").forEach(row => row.remove());
+  productionAuditionState.loaded = false;
+  await Promise.allSettled([
+    loadProductionAudition(true),
+    loadAudition(true),
+    loadProductionPlan(),
+  ]);
+}
+
+function detachDeletedAudio(path) {
+  if (auditionState.audioPath === path) {
+    auditionPlayer.pause();
+    auditionPlayer.removeAttribute("src");
+    auditionPlayer.load();
+    auditionState.audioPath = "";
+    auditionState.playingPath = "";
+  }
+  document.querySelectorAll(`[data-candidate-path="${CSS.escape(path)}"], [data-take-path="${CSS.escape(path)}"]`).forEach(card => card.remove());
+}
+
+async function restoreSingleAudio(batchId, path) {
+  try {
+    const response = await fetch(`/api/trash/${encodeURIComponent(batchId)}/restore`, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({paths: [path]}),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+    if ((payload.file_conflicts || []).length || (payload.missing_files || []).length) {
+      toast("原位已有同名檔或回收檔缺失，未覆寫；請到回收站查看明細", "warn", 7000);
+    } else {
+      toast("已復原音檔", "ok");
+    }
+    await refreshAudioSurfaces();
+  } catch (error) {
+    toast(`復原音檔失敗：${error.message}`, "err", 6500);
+  }
+}
+
+async function trashAudioPath(path, confirmSelected = false) {
+  if (!path) return;
+  closeAudioCardMenus();
+  try {
+    const response = await fetch("/api/audio/trash", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({path, confirm_selected: confirmSelected}),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (response.status === 409 && payload.requires_confirmation && !confirmSelected) {
+      toast(payload.message || "此成品已被選用", "warn", 8000, {
+        label: "仍要移除",
+        run: () => trashAudioPath(path, true),
+      });
+      return;
+    }
+    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+    detachDeletedAudio(path);
+    await refreshAudioSurfaces();
+    toast("已移入回收站", "ok", 8000, {
+      label: "復原",
+      run: () => restoreSingleAudio(payload.batch_id, payload.path || path),
+    });
+  } catch (error) {
+    toast(error.message || "移至回收站失敗", "err", 7000);
+  }
+}
+
+document.addEventListener("click", event => {
+  const trigger = event.target.closest("[data-audio-menu-trigger]");
+  if (trigger) {
+    const menu = trigger.closest(".candidate-card")?.querySelector(".audio-card-menu");
+    if (!menu) return;
+    const willOpen = menu.hidden;
+    closeAudioCardMenus(menu);
+    menu.hidden = !willOpen;
+    trigger.setAttribute("aria-expanded", String(willOpen));
+    if (willOpen) menu.querySelector("button")?.focus();
+    return;
+  }
+  const trashButton = event.target.closest("[data-audio-trash-path]");
+  if (trashButton) {
+    trashAudioPath(trashButton.dataset.audioTrashPath);
+    return;
+  }
+  if (!event.target.closest(".audio-card-menu")) closeAudioCardMenus();
+});
 
 /* ===== 台詞工作區：表格／畫廊檢視切換（U2.4）===== */
 function setLinesView(view) {
@@ -4416,6 +4538,7 @@ function renderAudition() {
       </div>
       <span class="candidate-duration">${Number(candidate.duration).toFixed(2)}s</span>
       <button type="button" class="meta-toggle" data-meta-toggle title="展開中繼資料（i）" aria-label="展開中繼資料">i</button>
+      ${audioTrashMenuHtml(candidate.path)}
       <button type="button" class="finalize-button${candidate.path === selectedPath ? " current" : ""}" data-finalize-path="${escapeAttr(candidate.path)}">
         ${candidate.path === selectedPath ? "✓ 目前正式音色" : "設為正式音色"}
       </button>
@@ -4999,6 +5122,7 @@ $("#audition-candidates").addEventListener("click", event => {
   const card = event.target.closest("[data-candidate-index]");
   if (!card) return;
   auditionState.candidateIndex = Number(card.dataset.candidateIndex);
+  if (event.target.closest("[data-audio-menu-trigger], .audio-card-menu")) return;
   if (event.target.closest(".card-meta-pop")) return;
   if (event.target.closest("[data-meta-toggle]")) {
     toggleCardMeta(card);
@@ -5142,7 +5266,7 @@ document.addEventListener("keydown", event => {
     nudgeSharedPlayback(key === "arrowright" ? 3 : -3);
     return;
   }
-  if (event.key === " " || ["arrowleft", "arrowright", "arrowup", "arrowdown", "enter", "a", "b", "i", "c", "escape"].includes(key) || /^[0-9]$/.test(key)) {
+  if (event.key === " " || ["arrowleft", "arrowright", "arrowup", "arrowdown", "enter", "a", "b", "i", "c", "escape", "delete"].includes(key) || /^[0-9]$/.test(key)) {
     event.preventDefault();
   }
   if (event.key === " ") playAuditionCandidate();
@@ -5154,8 +5278,19 @@ document.addEventListener("keydown", event => {
   else if (key === "a" || key === "b") auditionPin(key.toUpperCase(), event.shiftKey);
   else if (key === "i") toggleCardMeta(document.querySelector(".candidate-card.focused"));
   else if (key === "c") toggleContinuousPlayback();
+  else if (key === "delete") trashAudioPath(currentAuditionCandidate()?.path || "");
   else if (key === "escape") stopSharedPlaybackAndClear("candidates");
   else if (/^[0-9]$/.test(key)) seekSharedPlaybackRatio(Number(key) / 10);
+});
+
+document.addEventListener("keydown", event => {
+  // 畫廊與候選專用處理器已先攔截；此處補行內與精靈 take 卡。
+  if (event.defaultPrevented || event.key !== "Delete") return;
+  if (["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName) || event.target.isContentEditable) return;
+  const card = event.target.closest("[data-take-path], [data-candidate-path]");
+  if (!card) return;
+  event.preventDefault();
+  trashAudioPath(card.dataset.takePath || card.dataset.candidatePath || "");
 });
 
 /* ===== 角色檔案分頁 ===== */

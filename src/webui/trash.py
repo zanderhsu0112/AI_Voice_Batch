@@ -218,6 +218,7 @@ class TrashManager:
             ]
             payload['files'].extend(entries)
             payload['csv_rows'].extend(dict(row) for row in csv_rows)
+            payload['state'] = 'active'
             self._write_manifest(batch_dir, payload)
             return payload
         except Exception:
@@ -228,6 +229,38 @@ class TrashManager:
                     source.parent.mkdir(parents=True, exist_ok=True)
                     shutil.move(str(destination), str(source))
             raise
+
+    def move_file_to_daily_batch(
+        self,
+        source_path: str | Path,
+        *,
+        trigger: str = 'webui',
+    ) -> dict[str, Any]:
+        '''把單檔刪除彙整到同一個 UTC 日期 batch，且沿用既有防覆寫規則。'''
+        day = datetime.now(timezone.utc).date().isoformat()
+        self.ensure_directory()
+        batch_id = ''
+        for directory in sorted(self.trash_root.iterdir(), reverse=True):
+            if not directory.is_dir():
+                continue
+            try:
+                payload = self._read_manifest(directory)
+            except TrashError:
+                continue
+            if (
+                payload.get('action_type') == 'files'
+                and (payload.get('metadata') or {}).get('aggregation_date') == day
+            ):
+                batch_id = directory.name
+                break
+        return self.move_to_trash(
+            [source_path],
+            action_type='files',
+            safe_name=f'files_{day}',
+            trigger=trigger,
+            batch_id=batch_id or None,
+            metadata={'aggregation_date': day},
+        )
 
     @staticmethod
     def _snapshot_key(snapshot: Mapping[str, Any]) -> tuple[str, int, str, str]:
@@ -240,10 +273,21 @@ class TrashManager:
             str(identity.get('value') or ''),
         )
 
-    def restore_batch(self, batch_id: str, csv_store: 'CsvStore') -> dict[str, Any]:
-        '''不覆寫地還原 batch 檔案與 CSV 列，衝突項保留在回收站。'''
+    def restore_batch(
+        self,
+        batch_id: str,
+        csv_store: 'CsvStore',
+        *,
+        source_paths: Sequence[str] | None = None,
+    ) -> dict[str, Any]:
+        '''不覆寫地還原整個 batch 或指定的原相對路徑。'''
         batch_dir = self._batch_directory(batch_id)
         payload = self._read_manifest(batch_dir)
+        selected_paths = (
+            {Path(path).as_posix().casefold() for path in source_paths}
+            if source_paths is not None
+            else None
+        )
         report: dict[str, Any] = {
             'batch_id': batch_id,
             'restored_files': [],
@@ -254,6 +298,9 @@ class TrashManager:
         }
 
         for entry in payload.get('files', []):
+            relative = str(entry.get('source_relative_path') or '')
+            if selected_paths is not None and relative.casefold() not in selected_paths:
+                continue
             if entry.get('status') == 'restored':
                 continue
             try:
@@ -261,7 +308,6 @@ class TrashManager:
                     str(self.trash_root / str(entry.get('trash_relative_path') or ''))
                 )
             except UnsafePathError:
-                relative = str(entry.get('source_relative_path') or '')
                 destination = self.path_guard.resolve_restore_destination(
                     str(self.root_dir / relative)
                 )
@@ -276,7 +322,6 @@ class TrashManager:
                     report['missing_files'].append(relative)
                 continue
 
-            relative = str(entry.get('source_relative_path') or '')
             destination = self.path_guard.resolve_restore_destination(
                 str(self.root_dir / relative)
             )
@@ -308,11 +353,12 @@ class TrashManager:
             report['restored_files'].append({'path': relative, 'recovered_manifest': False})
 
         pending_by_table: dict[str, list[dict[str, Any]]] = {}
-        for snapshot in payload.get('csv_rows', []):
-            if snapshot.get('restore_status') == 'restored':
-                continue
-            table = str(snapshot.get('table') or '')
-            pending_by_table.setdefault(table, []).append(snapshot)
+        if selected_paths is None:
+            for snapshot in payload.get('csv_rows', []):
+                if snapshot.get('restore_status') == 'restored':
+                    continue
+                table = str(snapshot.get('table') or '')
+                pending_by_table.setdefault(table, []).append(snapshot)
 
         for table, snapshots in pending_by_table.items():
             result = csv_store.restore_rows(table, snapshots)

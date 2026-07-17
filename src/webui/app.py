@@ -50,6 +50,54 @@ CHARACTER_DELETE_SCOPES = (
 )
 
 
+def normalized_project_path(root_dir: Path, value: str) -> str:
+    '''把專案內路徑正規化成不分大小寫的相對鍵，供引用守門比對。'''
+    raw = str(value or '').strip()
+    if not raw:
+        return ''
+    candidate = Path(raw)
+    resolved = (candidate if candidate.is_absolute() else Path(root_dir) / candidate).resolve()
+    try:
+        return resolved.relative_to(Path(root_dir).resolve()).as_posix().casefold()
+    except ValueError:
+        return resolved.as_posix().casefold()
+
+
+def read_optional_csv(path: Path) -> list[dict[str, str]]:
+    '''讀取可能不存在的輔助 CSV；空檔或缺檔視為沒有引用。'''
+    if not path.is_file():
+        return []
+    with path.open('r', encoding='utf-8-sig', newline='') as file:
+        return [dict(row) for row in csv.DictReader(file)]
+
+
+def single_audio_dependencies(
+    root_dir: Path,
+    audio_path: Path,
+    store: CsvStore,
+) -> dict[str, Any]:
+    '''檢查單檔是否為 profile 參考音檔或已列入 take_selection。'''
+    target_key = normalized_project_path(root_dir, str(audio_path))
+    profile_characters = [
+        str(row.get('character_id') or '').strip()
+        for row in store.read('voice_profiles')
+        if normalized_project_path(root_dir, str(row.get('ref_audio_path') or '')) == target_key
+    ]
+    selection_rows = read_optional_csv(Path(root_dir) / 'data' / 'take_selection.csv')
+    selected = any(
+        normalized_project_path(
+            root_dir,
+            str(
+                row.get('selected_take_path', '')
+                or row.get('selected_path', '')
+                or row.get('output_path', '')
+            ),
+        ) == target_key
+        for row in selection_rows
+    )
+    return {'profile_characters': profile_characters, 'in_take_selection': selected}
+
+
 def collect_character_delete_files(
     root_dir: Path,
     character_id: str,
@@ -709,7 +757,10 @@ def create_app(
         )
 
     @app.post('/api/trash/{batch_id}/restore')
-    def api_trash_restore(batch_id: str) -> JSONResponse:
+    def api_trash_restore(
+        batch_id: str,
+        payload: dict[str, Any] | None = None,
+    ) -> JSONResponse:
         '''不覆寫地還原指定 batch，逐項回報檔案與 CSV 衝突。'''
         target_store = store or csv_store
         target_manager = manager or job_manager
@@ -719,11 +770,90 @@ def create_app(
             else TrashManager(target_store.root_dir)
         )
         try:
-            return JSONResponse(target_trash.restore_batch(batch_id, target_store))
+            source_paths: list[str] | None = None
+            if payload is not None and 'paths' in payload:
+                raw_paths = payload.get('paths')
+                if not isinstance(raw_paths, list) or not all(
+                    isinstance(path, str) and path.strip() for path in raw_paths
+                ):
+                    return JSONResponse(
+                        status_code=422,
+                        content={'message': 'paths 必須是非空路徑字串陣列'},
+                    )
+                source_paths = raw_paths
+            return JSONResponse(
+                target_trash.restore_batch(
+                    batch_id,
+                    target_store,
+                    source_paths=source_paths,
+                )
+            )
         except (TrashError, UnsafePathError, ValueError, OSError) as error:
             message = f'還原回收站項目失敗：{error}'
             target_manager.write_webui_error(message)
             return JSONResponse(status_code=400, content={'message': message})
+
+    @app.post('/api/audio/trash')
+    def api_audio_trash(payload: dict[str, Any]) -> JSONResponse:
+        '''把候選或成品單檔移入當日回收 batch，並先執行引用守門。'''
+        raw_path = str(payload.get('path') or '').strip()
+        confirm_selected = payload.get('confirm_selected', False)
+        if not isinstance(confirm_selected, bool):
+            return JSONResponse(status_code=422, content={'message': 'confirm_selected 必須是布林值'})
+        target_store = store or csv_store
+        guard = path_guard or (
+            path_security
+            if target_store.root_dir == ROOT_DIR
+            else PathSecurity(target_store.root_dir)
+        )
+        try:
+            audio_path = guard.resolve_audio(raw_path)
+        except UnsafePathError as error:
+            return JSONResponse(status_code=400, content={'message': str(error)})
+
+        try:
+            dependencies = single_audio_dependencies(target_store.root_dir, audio_path, target_store)
+        except (CsvValidationError, OSError, csv.Error) as error:
+            return JSONResponse(status_code=422, content={'message': f'無法檢查音檔引用：{error}'})
+        if dependencies['profile_characters']:
+            characters = '、'.join(dependencies['profile_characters'])
+            return JSONResponse(
+                status_code=409,
+                content={
+                    'code': 'profile_ref',
+                    'characters': dependencies['profile_characters'],
+                    'message': f'此檔為角色 {characters} 的參考音檔，請先更換參考音檔或刪除整個角色',
+                },
+            )
+        if dependencies['in_take_selection'] and not confirm_selected:
+            return JSONResponse(
+                status_code=409,
+                content={
+                    'code': 'take_selected',
+                    'requires_confirmation': True,
+                    'message': '此檔已列入 take_selection；再次確認後仍可移至回收站',
+                },
+            )
+
+        target_manager = manager or job_manager
+        target_trash = trash_store or (
+            trash_manager
+            if target_store.root_dir == ROOT_DIR
+            else TrashManager(target_store.root_dir)
+        )
+        try:
+            manifest = target_trash.move_file_to_daily_batch(audio_path)
+        except (TrashError, UnsafePathError, OSError) as error:
+            message = f'移至回收站失敗：{error}'
+            target_manager.write_webui_error(message)
+            return JSONResponse(status_code=500, content={'message': message})
+        return JSONResponse(
+            {
+                'batch_id': manifest['batch_id'],
+                'path': normalized_project_path(target_store.root_dir, str(audio_path)),
+                'in_take_selection': dependencies['in_take_selection'],
+            }
+        )
 
     @app.get('/api/logs/{name}')
     def api_logs(

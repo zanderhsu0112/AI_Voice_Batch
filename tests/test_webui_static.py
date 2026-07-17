@@ -278,3 +278,22 @@ def test_embedded_javascript_has_valid_syntax() -> None:
     )
 
     assert result.returncode == 0, result.stderr.decode('utf-8', errors='replace')
+
+
+def test_d3_single_audio_trash_actions_are_shared_and_keyboard_safe() -> None:
+    '''D3 的候選、畫廊與行內卡共用回收 API，Del 不攔截輸入欄位。'''
+    html = INDEX_HTML.read_text(encoding='utf-8')
+
+    for marker in (
+        'function audioTrashMenuHtml',
+        'data-audio-trash-path=',
+        'async function trashAudioPath',
+        'fetch("/api/audio/trash"',
+        'async function restoreSingleAudio',
+        'JSON.stringify({paths: [path]})',
+        'event.key !== "Delete"',
+        '["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName)',
+        'trashAudioPath(galleryState.focusPath)',
+        'trashAudioPath(currentAuditionCandidate()?.path || "")',
+    ):
+        assert marker in html
