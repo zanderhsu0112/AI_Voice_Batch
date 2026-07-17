@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import csv
+import inspect
 import json
 import os
 import signal
@@ -24,7 +25,7 @@ from webui.trash import TrashManager
 PROGRESS_PREFIX = '@@PROGRESS '
 ACTIVE_STATES = {'running', 'cancelling'}
 CHARACTER_BLOCKING_STATES = {'queued', *ACTIVE_STATES}
-JOB_TYPES = {'voice_design', 'production', 'test_one_line', 'review'}
+JOB_TYPES = {'voice_design', 'production', 'test_one_line', 'review', 'clone_preview'}
 
 
 class JobConflictError(RuntimeError):
@@ -39,7 +40,11 @@ class ProtectedOutputExistsError(RuntimeError):
     '''代表任務會覆蓋既存 wav，依全域規則拒絕啟動。'''
 
 
-CommandBuilder = Callable[[str, str], list[str]]
+class JobPayloadError(ValueError):
+    '''代表任務型別正確，但必要參數缺漏或互相矛盾。'''
+
+
+CommandBuilder = Callable[..., list[str]]
 InterruptCallback = Callable[[str], None]
 
 
@@ -86,12 +91,19 @@ class JobManager:
             'logs': [],
         }
 
-    def _default_command(self, job_type: str, server: str) -> list[str]:
+    def _default_command(
+        self,
+        job_type: str,
+        server: str,
+        options: dict[str, str] | None = None,
+    ) -> list[str]:
         '''依白名單任務類型組出不經 shell 的 python -u 命令。'''
+        options = options or {}
         scripts = {
             'voice_design': 'batch_voice_design.py',
             'production': 'batch_generate_from_profile.py',
             'test_one_line': 'test_one_line.py',
+            'clone_preview': 'clone_preview.py',
         }
         if job_type == 'review':
             return [sys.executable, '-u', str(self.root_dir / 'src' / 'run_pipeline.py'), 'review']
@@ -100,21 +112,83 @@ class JobManager:
         except KeyError as error:
             raise UnknownJobTypeError(f'不支援的任務類型：{job_type}') from error
         command = [sys.executable, '-u', str(self.root_dir / 'src' / script)]
-        if job_type in {'voice_design', 'production'}:
+        if job_type in {'voice_design', 'production', 'clone_preview'}:
             command.append('--progress-json')
-        if server and job_type in {'voice_design', 'production'}:
+        if job_type == 'clone_preview':
+            character = str(options.get('character_id') or '').strip()
+            text = str(options.get('text') or '').strip()
+            if not character:
+                raise JobPayloadError('克隆試聽需要角色名稱')
+            if not text:
+                raise JobPayloadError('克隆試聽句不可為空')
+            command.extend(['--character', character, '--text', text])
+            optional_flags = {
+                'ref_path': '--ref-path',
+                'ref_text': '--ref-text',
+                'language': '--language',
+                'profile_id': '--profile-id',
+            }
+            for key, flag in optional_flags.items():
+                value = str(options.get(key) or '').strip()
+                if value:
+                    command.extend([flag, value])
+            if options.get('ref_path') and not str(options.get('ref_text') or '').strip():
+                raise JobPayloadError('使用暫存參考音檔試聽時，ref_text 不可為空')
+        if server and job_type in {'voice_design', 'production', 'clone_preview'}:
             command.extend(['--server', server])
         return command
+
+    def _build_command(
+        self,
+        job_type: str,
+        server: str,
+        options: dict[str, str],
+    ) -> list[str]:
+        '''相容既有二參數測試 builder；新 builder 可接收第三個 options。'''
+        try:
+            parameters = list(inspect.signature(self.command_builder).parameters.values())
+            accepts_options = any(
+                parameter.kind == inspect.Parameter.VAR_POSITIONAL
+                for parameter in parameters
+            ) or len(
+                [
+                    parameter
+                    for parameter in parameters
+                    if parameter.kind in (
+                        inspect.Parameter.POSITIONAL_ONLY,
+                        inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                    )
+                ]
+            ) >= 3
+        except (TypeError, ValueError):
+            accepts_options = False
+        if accepts_options:
+            return self.command_builder(job_type, server, options)
+        return self.command_builder(job_type, server)
 
     async def start(
         self,
         job_type: str,
         server: str = '',
         character_id: str = '',
+        options: dict[str, str] | None = None,
     ) -> dict[str, Any]:
         '''啟動白名單任務；已有活動任務時回報衝突。'''
         if job_type not in JOB_TYPES:
             raise UnknownJobTypeError(f'不支援的任務類型：{job_type}')
+        if job_type == 'clone_preview':
+            preview_options = options or {}
+            preview_character = str(
+                character_id or preview_options.get('character_id') or ''
+            ).strip()
+            if not preview_character:
+                raise JobPayloadError('克隆試聽需要角色名稱')
+            if not str(preview_options.get('text') or '').strip():
+                raise JobPayloadError('克隆試聽句不可為空')
+            if preview_options.get('ref_path') and not str(
+                preview_options.get('ref_text') or ''
+            ).strip():
+                raise JobPayloadError('使用暫存參考音檔試聽時，ref_text 不可為空')
         if job_type == 'test_one_line':
             smoke_output = self.root_dir / 'out' / 'test_one_line.wav'
             if smoke_output.exists():
@@ -122,10 +196,14 @@ class JobManager:
                     'out/test_one_line.wav 已存在；為避免覆蓋，未啟動冒煙測試。'
                     '可直接播放現有檔案，或由使用者另行移走後再試。'
                 )
+        job_options = dict(options or {})
+        job_options['character_id'] = str(
+            character_id or job_options.get('character_id') or ''
+        ).strip()
         async with self._lock:
             if self._job['state'] in ACTIVE_STATES:
                 raise JobConflictError('目前有任務執行中')
-            command = self.command_builder(job_type, server)
+            command = self._build_command(job_type, server, job_options)
             self._logs = deque(maxlen=self.max_logs)
             self._cancel_requested = False
             self._job = {

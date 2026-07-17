@@ -110,3 +110,20 @@ def build_production_seed(
         ]
     )
     return int(hashlib.sha256(seed_key.encode('utf-8')).hexdigest()[:15], 16)
+
+
+def build_clone_preview_seed(
+    character_id: str,
+    profile_id: str,
+    text: str,
+) -> int:
+    '''依角色、profile 與試聽句建立可重現的克隆試聽 seed。'''
+    seed_key = '|'.join(
+        [
+            'clone_preview',
+            str(character_id).strip(),
+            str(profile_id).strip(),
+            str(text).strip(),
+        ]
+    )
+    return int(hashlib.sha256(seed_key.encode('utf-8')).hexdigest()[:15], 16)

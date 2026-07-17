@@ -63,6 +63,7 @@ D:\AI_Voice_Batch\
 │   ├── run_pipeline.py            # v3 總控（見 §5.1）
 │   ├── batch_voice_design.py      # v3 第一階段：候選音色生成（見 §5.2）
 │   ├── batch_generate_from_profile.py  # v3 第二階段：正式台詞生成（見 §5.3）
+│   ├── clone_preview.py           # v1.3 單句克隆試聽；只寫 preview_log，不進 production manifest
 │   ├── comfy_client.py            # ComfyUI HTTP/WebSocket API 客戶端（見 §5.4）
 │   ├── pipeline_common.py         # 兩階段共用檔名清理、組字與穩定 seed
 │   ├── test_one_line.py           # 單句冒煙測試（Dylan 音色，輸出 out/test_one_line.wav）
@@ -92,6 +93,8 @@ D:\AI_Voice_Batch\
 │   ├── voices\<角色>\*.wav                    # v1/v2 歷史輸出（保留）
 │   ├── voice_design_candidates\<角色>\*.wav   # 階段① 候選音色 + index.html
 │   ├── production\<角色>\*.wav                # 階段② 正式台詞 + index.html
+│   ├── clone_preview\*.wav                     # v1.3 克隆試聽 + preview_log.csv
+│   ├── trash\                                  # v1.3 兩段式回收站 batch
 │   └── test_one_line.wav
 │
 ├── docs\archive\                  # 已完成的歷史任務書（WEBUI_TASKS.md、WEBUI_UX_TASKS.md）
@@ -358,7 +361,7 @@ v1.1 依 `docs/archive/WEBUI_UX_TASKS.md` 完成 UX 簡化：角色為中心、�
 3. **台詞工作區**：引導層欄位只有 台詞｜角色（下拉）｜情緒（chips）｜狀態；新列自動帶入上一列角色與情緒；line_id 於儲存／生成時依前綴自動補齊（專家層可手改）；take 數用表頭全域預設（記憶）。**狀態欄＝行內成品**：`草稿→待生成→✓N takes（點擊行內展開試聽）→⚠（點擊展開最近一筆錯誤）`；主按鈕「生成」旁常駐預估（未定音角色可點直達選音）；「重試失敗」按鈕（skip-exists 補洞）；**畫廊檢視**（v1.1.1 規格，取代 v1.0「資訊密度不低於舊靜態頁」條款）：列首＝line_id＋台詞單行截斷（hover 顯全文）＋情緒＋角色，takes 為橫排**緊湊卡（約 72px 固定高）**——播放鍵｜波形條（即進度條，點按拖曳 seek）｜時長｜重複徽章｜聽過小圓點，**中繼資料（路徑／取樣率／聲道／hash）按需展開**（`Enter`／`i`，絕對定位浮層不擠壓版面）；篩選列含 角色／關鍵字／重複／**只看未聽過**；**連續播放**（`C`）播畢自動接下一個＋預載消除間隙＋「第 n／N 個 take」進度；列數 >60 時以列視窗分頁。
 4. **工具抽屜**（齒輪／`Alt+0`）：**連線與路徑**（session server 覆寫＋重新偵測；機器設定表單：server／探測清單／上傳模式／input 目錄，直寫 `config/app_config.json`；「測試連線與上傳」跑 round-trip）／完整檢查報告（v1.0 check 卡片＋環境依賴＋設定來源層）／紀錄（四頁籤、伺服器端分頁、traceback 展開複製、最近錯誤）／維護（開資料夾、重建靜態頁、冒煙測試）／**引擎**（active 切換、能力一覽、逐引擎 doctor，見 §13）／常數唯讀。（v1.2 Phase C：舊版區已隨 v1/v2 退役移除；未建機器設定檔時總覽顯示引導橫幅直達連線與路徑。）
 
-**能力感知（v1.2 E4）**：active 引擎無 `voice_design` 能力時，音色工作區設計區降級顯示說明，替代路徑「**從既有音檔建立正式音色**」（選檔限 out／data 白名單→填 ref_text→建 profile）成為主要入口；此面板對所有引擎常駐開放（手上已有錄音時不必跑階段①）。台詞工作區常駐預估在 profile 的 engine 與 active 引擎不符時顯示 ⚠ 警告（可續跑，由使用者判斷 ref 通用性）。
+**能力感知（v1.2 E4；v1.3 R3 擴充）**：active 引擎無 `voice_design` 能力時，音色工作區設計區降級顯示說明，替代路徑「**上傳參考音檔克隆**」成為主要入口；此面板對所有引擎常駐開放。流程為上傳或選擇白名單音檔→填逐字內容→產生單句克隆試聽→滿意後才寫入正式 profile，手上已有錄音時不必跑階段①。台詞工作區常駐預估在 profile 的 engine 與 active 引擎不符時顯示 ⚠ 警告（可續跑，由使用者判斷 ref 通用性）。
 
 **新增角色精靈**：四步 stepper（命名→描述＋試音句〔模板句一鍵套用〕→生成並內嵌試聽→定音完成 CTA「去寫台詞」），任一步可切換到完整工作區；落盤與工作區路徑完全一致。
 
@@ -371,18 +374,19 @@ v1.1 依 `docs/archive/WEBUI_UX_TASKS.md` 完成 UX 簡化：角色為中心、�
 - `src/webui/app.py`：FastAPI 組裝、API、Range 音訊串流與 production plan。
 - `src/webui/csv_store.py`：四張 CSV schema（voice_design／voice_selection／voice_profiles／script）、`utf-8-sig` 驗證、寫入前備份、原子替換。
 - `src/webui/scan.py`：候選／成品掃描、soundfile header、sha256 快取與重複標記。
-- `src/webui/jobs.py`：四種任務的單一併發子行程、2000 行日誌 ring、WebSocket 進度與取消。
+- `src/webui/jobs.py`：五種任務的單一併發子行程、2000 行日誌 ring、WebSocket 進度與取消。
 - `src/webui/security.py`：audio／open-folder 的 `out`、`data`、`logs` 路徑白名單與穿越防護。
 - `src/webui/settings.py`：`webui_config.json` 的首次建立、驗證與原子寫入。
 - `src/webui/trash.py`：回收站 batch 的移入、還原、列表與永久清空；音訊刪除一律先進 `out/trash/`。
 - `src/webui/ref_audio.py`：multipart 參考音檔上傳、格式驗證、單聲道／PCM16 正規化、hash 去重與不覆寫落地。
+- `src/clone_preview.py`：讀取正式 profile 或未定案 ref 參數，經 active 引擎產生 30 秒內單句試聽，只寫 `out/clone_preview/preview_log.csv`。
 - `src/pipeline_common.py`：兩階段共用檔名清理、檔名組字與穩定 seed。
 
-任務 API 支援 `voice_design`、`production`、`test_one_line`、`review`（`v1`／`v2` 已於 v1.2 Phase C 退役）；同時間只執行一個任務。兩階段 batch 以 `@@PROGRESS` 協議回報 generated／skipped／failed；取消會中斷 ComfyUI、停止子行程並清除 `__comfy_tmp`。`test_one_line.wav` 已存在時拒絕覆蓋。
+任務 API 支援 `voice_design`、`production`、`clone_preview`、`test_one_line`、`review`（`v1`／`v2` 已於 v1.2 Phase C 退役）；同時間只執行一個任務。生成任務以 `@@PROGRESS` 協議回報 generated／skipped／failed；取消會中斷 ComfyUI、停止子行程並把 `__comfy_tmp` 移入回收站。`test_one_line.wav` 已存在時拒絕覆蓋。
 
 v1.1 新增式後端擴充（CSV 格式與 CLI 相容性零改動）：`/api/selection/apply` 接受可選 `character_id`（一步定音只套用單一角色；`run_pipeline.apply_selection` 支援 `character_ids` 子集，CLI 全表行為不變）；`/api/production/plan` 回應含 `lines[]` 逐列彙總（exists／pending／missing_profile，供台詞狀態欄）；`/api/logs/{name}` 支援 `line_id`／`voice_id` 篩選（errors.csv 的 line_id 欄同時承載 voice_design 的 voice_id）；`webui_config.json` 增 `expert_mode` 與 `last_defaults`（候選數、take 數、常用情緒）。
 
-v1.3 R1／R2 新增式後端擴充：`POST /api/ref_audio/upload` 把 wav／flac／ogg（有 ffmpeg 時另含 mp3／m4a）正規化至 `data/ref_audio/`；`POST /api/profile/from_ref` 以白名單音檔＋必填逐字稿 upsert `voice_profiles.csv`，寫入 active `engine` 與 `ref_source`。更換 ref 只改 profile 指標，舊上傳檔保留並列於角色 impact。
+v1.3 R1～R3 新增式後端擴充：`POST /api/ref_audio/upload` 把 wav／flac／ogg（有 ffmpeg 時另含 mp3／m4a）正規化至 `data/ref_audio/`；`POST /api/profile/from_ref` 以白名單音檔＋必填逐字稿 upsert `voice_profiles.csv`，寫入 active `engine` 與 `ref_source`。更換 ref 只改 profile 指標，舊上傳檔保留並列於角色 impact。`clone_preview` 可用既有 profile，或在正式 profile 尚未寫入前接收暫存 ref 參數；輸出可經共用 Range 播放／波形／seek 元件試聽，但不納入 production 統計、畫廊或 manifest。
 
 ### 11.4 安全與效能
 

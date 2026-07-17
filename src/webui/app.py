@@ -20,6 +20,7 @@ from webui.csv_store import CsvStore, CsvValidationError, csv_store
 from webui.jobs import (
     JobConflictError,
     JobManager,
+    JobPayloadError,
     ProtectedOutputExistsError,
     UnknownJobTypeError,
     job_manager,
@@ -1275,9 +1276,21 @@ def create_app(
         job_type = str(payload.get('type') or '').strip()
         server = str(payload.get('server') or '').strip()
         character_id = str(payload.get('character_id') or '').strip()
+        options = {
+            key: str(payload.get(key) or '').strip()
+            for key in ('text', 'ref_path', 'ref_text', 'language', 'profile_id')
+        }
+        if job_type == 'clone_preview' and options['ref_path']:
+            guard = path_guard or path_security
+            target_store = store or csv_store
+            try:
+                resolved_ref = guard.resolve_profile_ref_audio(options['ref_path'])
+                options['ref_path'] = resolved_ref.relative_to(target_store.root_dir).as_posix()
+            except UnsafePathError as error:
+                return JSONResponse(status_code=422, content={'message': str(error)})
         try:
-            snapshot = await target_manager.start(job_type, server, character_id)
-        except UnknownJobTypeError as error:
+            snapshot = await target_manager.start(job_type, server, character_id, options)
+        except (UnknownJobTypeError, JobPayloadError) as error:
             return JSONResponse(status_code=422, content={'message': str(error)})
         except (JobConflictError, ProtectedOutputExistsError) as error:
             return JSONResponse(status_code=409, content={'message': str(error)})

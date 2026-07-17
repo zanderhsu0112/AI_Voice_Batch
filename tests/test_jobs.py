@@ -16,7 +16,14 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT_DIR / 'src'))
 
 from webui.app import create_app
-from webui.jobs import JobConflictError, JobManager, ProtectedOutputExistsError
+from webui.csv_store import CsvStore
+from webui.jobs import (
+    JobConflictError,
+    JobManager,
+    JobPayloadError,
+    ProtectedOutputExistsError,
+)
+from webui.security import PathSecurity
 
 
 def _python_command(source: str) -> list[str]:
@@ -25,13 +32,23 @@ def _python_command(source: str) -> list[str]:
 
 
 def test_default_commands_use_unbuffered_mode_and_progress_flag(tmp_path: Path) -> None:
-    '''四種命令都需使用 python -u，兩階段任務另帶 progress-json。'''
+    '''五種命令都需使用 python -u，生成任務另帶 progress-json。'''
     manager = JobManager(tmp_path)
 
     voice = manager._default_command('voice_design', '127.0.0.1:8188')
     production = manager._default_command('production', '')
     review = manager._default_command('review', '')
     smoke = manager._default_command('test_one_line', '')
+    preview = manager._default_command(
+        'clone_preview',
+        '127.0.0.1:8188',
+        {
+            'character_id': 'AKI',
+            'text': '試聽句',
+            'ref_path': 'data/ref_audio/AKI.wav',
+            'ref_text': '參考文字',
+        },
+    )
 
     assert voice[:2] == [sys.executable, '-u']
     assert '--progress-json' in voice
@@ -39,6 +56,28 @@ def test_default_commands_use_unbuffered_mode_and_progress_flag(tmp_path: Path) 
     assert '--progress-json' in production
     assert review[-1] == 'review'
     assert smoke[-1].endswith('test_one_line.py')
+    assert preview[:2] == [sys.executable, '-u']
+    assert preview[2].endswith('clone_preview.py')
+    assert '--progress-json' in preview
+    assert preview[preview.index('--character') + 1] == 'AKI'
+    assert preview[preview.index('--text') + 1] == '試聽句'
+    assert preview[-2:] == ['--server', '127.0.0.1:8188']
+
+
+def test_clone_preview_job_validates_required_payload(tmp_path: Path) -> None:
+    '''clone_preview 缺角色、試聽句或暫存 ref_text 時在啟動前回報。'''
+    manager = JobManager(tmp_path)
+
+    with pytest.raises(JobPayloadError, match='角色名稱'):
+        manager._default_command('clone_preview', '', {'text': '句子'})
+    with pytest.raises(JobPayloadError, match='試聽句'):
+        manager._default_command('clone_preview', '', {'character_id': 'AKI'})
+    with pytest.raises(JobPayloadError, match='ref_text'):
+        manager._default_command(
+            'clone_preview',
+            '',
+            {'character_id': 'AKI', 'text': '句子', 'ref_path': 'data/ref.wav'},
+        )
 
 
 def test_smoke_job_never_overwrites_existing_wav(tmp_path: Path) -> None:
@@ -226,6 +265,82 @@ def test_jobs_rest_api_returns_conflict_and_current_state(tmp_path: Path) -> Non
             time.sleep(0.02)
         assert final['state'] == 'done'
         assert 'api-running' in final['logs']
+
+
+def test_clone_preview_rest_api_forwards_uncommitted_profile_fields(tmp_path: Path) -> None:
+    '''Web API 驗證 ref 白名單後，把未落檔 profile 參數安全傳給新腳本任務。'''
+    reference = tmp_path / 'data' / 'ref_audio' / 'AKI.wav'
+    reference.parent.mkdir(parents=True)
+    reference.write_bytes(b'mock-audio')
+    captured: dict[str, str] = {}
+
+    def command_builder(job_type: str, server: str, options: dict[str, str]) -> list[str]:
+        '''保存三參數 builder 收到的資料並立即完成。'''
+        captured.update(options)
+        return _python_command("print('preview-ok',flush=True)\n")
+
+    manager = JobManager(tmp_path, command_builder=command_builder)
+    client = TestClient(
+        create_app(
+            manager=manager,
+            store=CsvStore(tmp_path),
+            path_guard=PathSecurity(tmp_path),
+        )
+    )
+    payload = {
+        'type': 'clone_preview',
+        'character_id': 'AKI',
+        'text': '試聽句',
+        'ref_path': 'data/ref_audio/AKI.wav',
+        'ref_text': '參考文字',
+        'language': 'Chinese',
+        'profile_id': 'AKI_PROFILE_001',
+    }
+
+    with client:
+        response = client.post('/api/jobs', json=payload)
+        assert response.status_code == 200
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            if client.get('/api/jobs/current').json()['state'] == 'done':
+                break
+            time.sleep(0.02)
+
+    assert captured['character_id'] == 'AKI'
+    assert captured['ref_path'] == 'data/ref_audio/AKI.wav'
+    assert captured['ref_text'] == '參考文字'
+
+
+def test_clone_preview_rest_api_rejects_missing_text_and_unsafe_ref(tmp_path: Path) -> None:
+    '''缺試聽句或越界 ref 在建立子行程前回 422。'''
+    manager = JobManager(tmp_path)
+    client = TestClient(
+        create_app(
+            manager=manager,
+            store=CsvStore(tmp_path),
+            path_guard=PathSecurity(tmp_path),
+        )
+    )
+
+    missing = client.post(
+        '/api/jobs',
+        json={'type': 'clone_preview', 'character_id': 'AKI'},
+    )
+    unsafe = client.post(
+        '/api/jobs',
+        json={
+            'type': 'clone_preview',
+            'character_id': 'AKI',
+            'text': '句子',
+            'ref_path': '../outside.wav',
+            'ref_text': '參考',
+        },
+    )
+
+    assert missing.status_code == 422
+    assert '試聽句' in missing.json()['message']
+    assert unsafe.status_code == 422
+    assert '超出允許範圍' in unsafe.json()['message']
 
 
 def test_jobs_websocket_sends_initial_state_and_disconnects(tmp_path: Path) -> None:

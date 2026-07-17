@@ -889,13 +889,20 @@
             </div>
           </div>
           <details class="panel" id="from-audio-panel">
-            <summary id="from-audio-title">從既有音檔建立正式音色 <span class="dim" style="font-weight:400">手上已有錄音時，不必跑音色設計</span></summary>
+            <summary id="from-audio-title">上傳參考音檔克隆 <span class="dim" style="font-weight:400">先試聽驗貨，再建立正式音色</span></summary>
             <div class="setting-field" style="margin-top:10px">
-              <label>音檔（限專案 out／data 內）<input class="mono" id="from-audio-path" list="from-audio-files" placeholder="out/production/…/xxx.wav" autocomplete="off"><datalist id="from-audio-files"></datalist></label>
+              <label>上傳音檔（wav／flac／ogg；mp3／m4a 需 ffmpeg）<input id="from-audio-upload" type="file" accept=".wav,.flac,.ogg,.mp3,.m4a,audio/*"></label>
+            </div>
+            <div class="setting-field" style="margin-top:10px">
+              <label>或選擇既有音檔（限專案 out／data 內）<input class="mono" id="from-audio-path" list="from-audio-files" placeholder="out/production/…/xxx.wav" autocomplete="off"><datalist id="from-audio-files"></datalist></label>
             </div>
             <div class="setting-field">
               <label>音檔文字（需與音檔內容一致）<textarea id="from-audio-ref-text" rows="2"></textarea></label>
             </div>
+            <div class="setting-field">
+              <label>克隆試聽句<textarea id="from-audio-preview-text" rows="2">你好，這是一段音色克隆試聽，請確認聲音是否符合期待。</textarea></label>
+            </div>
+            <p class="dim">請確認你擁有此音檔的使用授權。</p>
             <details>
               <summary class="dim">進階（正式音色編號／語言）</summary>
               <div class="setting-field">
@@ -904,9 +911,11 @@
               </div>
             </details>
             <div class="page-action-bar" style="margin-top:10px">
-              <button type="button" id="btn-from-audio-create">建立正式音色</button>
+              <button type="button" class="primary" id="btn-from-audio-preview" data-job-type="clone_preview">克隆試聽</button>
+              <button type="button" id="btn-from-audio-create" disabled>完成建立</button>
               <span class="dim" id="from-audio-state"></span>
             </div>
+            <div id="from-audio-preview-result" class="production-takes" style="margin-top:10px"></div>
           </details>
           <div class="panel audition-main" id="voices-audition-zone">
             <h3>② 候選區 <span class="dim" style="font-weight:400">點「設為正式音色」一步定音</span></h3>
@@ -1372,7 +1381,7 @@ document.addEventListener("play", event => {
 /* ===== 全域任務面板 ===== */
 const JOB_LABELS = {
   voice_design: "音色設計", production: "正式台詞生成",
-  test_one_line: "單句冒煙測試", review: "重建靜態試聽頁",
+  clone_preview: "克隆試聽", test_one_line: "單句冒煙測試", review: "重建靜態試聽頁",
 };
 const ACTIVE_JOB_STATES = new Set(["running", "cancelling"]);
 let jobSnapshot = {
@@ -1467,6 +1476,7 @@ function acceptJobState(job) {
       wizardShowCandidates();
     }
     if (job.state === "done") {
+      if (job.type === "clone_preview") renderCompletedClonePreview(job);
       const nextStep = {
         voice_design: {label: "前往選音", run: () => {
           closeJobDrawer();
@@ -1483,6 +1493,14 @@ function acceptJobState(job) {
     }
     else if (job.state === "cancelled") toast("任務已取消。", "warn");
     else if (job.state === "failed") toast(`任務失敗：${job.error || "請查看日誌"}`, "err", 6500);
+    if (job.type === "clone_preview" && job.state !== "done") {
+      clonePreviewState.pendingProfile = null;
+      clonePreviewState.outputPath = "";
+      $("#btn-from-audio-create").disabled = true;
+      $("#from-audio-state").textContent = job.state === "cancelled"
+        ? "克隆試聽已取消。"
+        : "克隆試聽失敗；請查看任務日誌後重試。";
+    }
     refreshCheck();
     if (job.type === "voice_design") auditionState.loaded = false;
     if (job.type === "production") {
@@ -1535,20 +1553,22 @@ function connectJobWebSocket() {
   });
 }
 
-async function startWebJob(type) {
-  openJobDrawer();
+async function startWebJob(type, extra = {}, showDrawer = true) {
+  if (showDrawer) openJobDrawer();
   try {
     const response = await fetch("/api/jobs", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({type, server: configuredComfyServer || detectedComfyServer}),
+      body: JSON.stringify({...extra, type, server: configuredComfyServer || detectedComfyServer}),
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
     acceptJobState(payload);
+    return payload;
   } catch (error) {
     toast(`無法啟動任務：${error.message}`, "err", 6000);
     await syncCurrentJob();
+    return null;
   }
 }
 
@@ -2028,56 +2048,155 @@ async function loadAudioFileOptions() {
 
 $("#from-audio-path").addEventListener("focus", () => { loadAudioFileOptions(); });
 
-$("#btn-from-audio-create").addEventListener("click", async () => {
+const clonePreviewState = {pendingProfile: null, outputPath: ""};
+
+function invalidateClonePreview(message = "") {
+  // ref、逐字稿或試聽句變更後，舊預覽不能再作為本次 profile 的定案依據。
+  if (!clonePreviewState.outputPath && !clonePreviewState.pendingProfile) return;
+  clonePreviewState.pendingProfile = null;
+  clonePreviewState.outputPath = "";
+  $("#btn-from-audio-create").disabled = true;
+  $("#from-audio-preview-result").innerHTML = "";
+  if (message) $("#from-audio-state").textContent = message;
+}
+
+for (const id of [
+  "from-audio-upload", "from-audio-path", "from-audio-ref-text",
+  "from-audio-preview-text", "from-audio-profile-id", "from-audio-language",
+]) {
+  $("#" + id).addEventListener(id === "from-audio-upload" ? "change" : "input", () => {
+    invalidateClonePreview("內容已變更，請重新克隆試聽。");
+  });
+}
+
+async function uploadCloneReference(character) {
+  // 有選新檔才上傳；否則沿用白名單內既有路徑。
+  const file = $("#from-audio-upload").files?.[0];
+  if (!file) return $("#from-audio-path").value.trim();
+  const form = new FormData();
+  form.append("character", character);
+  form.append("file", file, file.name);
+  $("#from-audio-state").textContent = "上傳並正規化參考音檔中…";
+  const response = await fetch("/api/ref_audio/upload", {method: "POST", body: form});
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+  $("#from-audio-path").value = payload.path;
+  engineState.audioFiles = null;
+  if ((payload.warnings || []).length) {
+    $("#from-audio-state").textContent = payload.warnings.join("；");
+  }
+  return payload.path;
+}
+
+async function collectClonePreviewDraft() {
   const state = $("#from-audio-state");
   const character = currentAuditionCharacter()?.character_id || voicesState?.selected || "";
-  const path = $("#from-audio-path").value.trim();
   const refText = $("#from-audio-ref-text").value.trim();
-  if (!character) { state.textContent = "請先在左欄選擇角色。"; return; }
+  const text = $("#from-audio-preview-text").value.trim();
+  if (!character) throw new Error("請先在左欄選擇角色");
+  if (!refText) throw new Error("請填入與參考音檔一致的逐字內容");
+  if (!text) throw new Error("克隆試聽句不可為空");
+  const path = await uploadCloneReference(character);
   if (!path || !(path.startsWith("out/") || path.startsWith("data/"))) {
-    state.textContent = "音檔路徑必須在專案 out／data 內（例：out/production/A/xxx.wav）。";
+    throw new Error("請上傳音檔，或選擇專案 out／data 內的既有音檔");
+  }
+  state.textContent = "";
+  return {
+    character_id: character,
+    ref_path: path,
+    ref_text: refText,
+    text,
+    profile_id: $("#from-audio-profile-id").value.trim() || `${character}_PROFILE_001`,
+    language: $("#from-audio-language").value.trim() || "Chinese",
+  };
+}
+
+$("#btn-from-audio-preview").addEventListener("click", async () => {
+  const state = $("#from-audio-state");
+  invalidateClonePreview();
+  try {
+    const draft = await collectClonePreviewDraft();
+    clonePreviewState.pendingProfile = draft;
+    state.textContent = "克隆試聽生成中…可由頂部任務狀態查看進度。";
+    const started = await startWebJob("clone_preview", draft, false);
+    if (!started) {
+      clonePreviewState.pendingProfile = null;
+      state.textContent = "克隆試聽未啟動，請查看錯誤訊息。";
+    }
+  } catch (error) {
+    clonePreviewState.pendingProfile = null;
+    state.textContent = `無法試聽：${error.message}`;
+    toast(`無法克隆試聽：${error.message}`, "err", 6000);
+  }
+});
+
+function renderCompletedClonePreview(job) {
+  // 直接沿用全站共用 take 卡、播放器、seek 與波形元件。
+  const progress = job.progress || {};
+  const path = progress.output_path || "";
+  if (!path) {
+    $("#from-audio-state").textContent = "試聽已完成，但未收到輸出路徑；請查看任務日誌。";
     return;
   }
-  if (!refText) { state.textContent = "請填入音檔文字（克隆需要與音檔一致的文字）。"; return; }
-  const files = await loadAudioFileOptions();
-  if (files.length && !files.includes(path)) {
-    state.textContent = "找不到這個音檔；請從清單選擇既有檔案。";
+  const take = {
+    path,
+    name: progress.name || path.split("/").pop(),
+    duration: Number(progress.duration || 0),
+    sample_rate: Number(progress.sample_rate || 0),
+    channels: Number(progress.channels || 0),
+    frames: Number(progress.frames || 0),
+    sha256: progress.sha256 || "",
+    hash12: progress.hash12 || "",
+    take_number: 1,
+  };
+  registerAudioItems([take]);
+  clonePreviewState.outputPath = path;
+  $("#from-audio-preview-result").innerHTML = buildTakeCardHtml(take, {
+    label: "克隆試聽",
+    focusPath: path,
+    extraClass: "clone-preview-card",
+  });
+  observeAuditionWaveforms();
+  $("#btn-from-audio-create").disabled = !clonePreviewState.pendingProfile;
+  $("#from-audio-state").textContent = "試聽完成；滿意後按「完成建立」。";
+}
+
+$("#btn-from-audio-create").addEventListener("click", async () => {
+  const state = $("#from-audio-state");
+  const draft = clonePreviewState.pendingProfile;
+  if (!draft || !clonePreviewState.outputPath) {
+    state.textContent = "請先完成本次克隆試聽。";
     return;
   }
   const button = $("#btn-from-audio-create");
   button.disabled = true;
-  state.textContent = "建立中…";
+  state.textContent = "建立正式音色中…";
   try {
-    const response = await fetch("/api/csv/voice_profiles");
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
-    const rows = payload.rows || [];
-    const profile = {
-      character_id: character,
-      profile_id: $("#from-audio-profile-id").value.trim() || `${character}_PROFILE_001`,
-      ref_audio_path: path,
-      ref_text: refText,
-      language: $("#from-audio-language").value.trim() || "Chinese",
-      engine: engineState.active,
-    };
-    const index = rows.findIndex(row => (row.character_id || "").trim() === character);
-    if (index >= 0) rows[index] = profile; else rows.push(profile);
-    const saved = await fetch("/api/csv/voice_profiles", {
-      method: "PUT",
+    const response = await fetch("/api/profile/from_ref", {
+      method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({rows}),
+      body: JSON.stringify({
+        character: draft.character_id,
+        ref_path: draft.ref_path,
+        ref_text: draft.ref_text,
+        profile_id: draft.profile_id,
+        language: draft.language,
+      }),
     });
-    const savedPayload = await saved.json().catch(() => ({}));
-    if (!saved.ok) throw new Error(savedPayload.message || savedPayload.errors?.[0]?.message || `HTTP ${saved.status}`);
-    state.textContent = "";
-    toast(`已為「${character}」建立正式音色（${profile.profile_id}）。`, "ok", 5000, {label: "去寫台詞", run: () => switchTab("lines")});
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(payload.message || payload.errors?.[0]?.message || `HTTP ${response.status}`);
+    }
+    state.textContent = "正式音色已建立。";
+    toast(`已為「${draft.character_id}」建立正式音色（${payload.profile.profile_id}）。`, "ok", 5000, {
+      label: "去寫台詞", run: () => switchTab("lines"),
+    });
     auditionState.loaded = false;
     loadAudition();
     refreshCheck(true);
   } catch (error) {
     state.textContent = `建立失敗：${error.message}`;
     toast(`建立正式音色失敗：${error.message}`, "err", 6000);
-  } finally {
     button.disabled = false;
   }
 });
