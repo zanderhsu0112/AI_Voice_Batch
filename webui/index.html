@@ -840,8 +840,8 @@
       <div id="blocking-banner" hidden></div>
       <div id="config-hint" class="panel" hidden>
         <b>尚未建立機器設定檔</b>
-        <span class="dim">目前使用內建預設（本機 ComfyUI、自動偵測埠）。換電腦或連遠端 ComfyUI 時，到「連線與路徑」設定一次即可。</span>
-        <button type="button" id="btn-config-hint-open">前往連線與路徑</button>
+        <span class="dim">目前使用內建預設（本機 ComfyUI、自動偵測埠）。換電腦或連遠端 ComfyUI 時，到「連線與檢查」設定一次即可。</span>
+        <button type="button" id="btn-config-hint-open">前往連線與檢查</button>
         <button type="button" id="btn-config-hint-dismiss">不再提醒</button>
       </div>
       <div class="toolbar">
@@ -883,7 +883,6 @@
         <aside class="panel audition-sidebar">
           <h3>角色</h3>
           <div class="character-list" id="audition-characters"></div>
-          <button type="button" id="btn-add-character-side" style="margin-top:10px;width:100%">＋ 新增角色</button>
         </aside>
         <section class="voices-main-col">
           <div class="panel finalized-bar" id="finalized-bar" hidden></div>
@@ -898,7 +897,7 @@
             </div>
           </div>
           <details class="panel" id="from-audio-panel">
-            <summary id="from-audio-title">上傳參考音檔克隆 <span class="dim" style="font-weight:400">先試聽驗貨，再建立正式音色</span></summary>
+            <summary id="from-audio-title">上傳參考音檔克隆 <span class="dim" style="font-weight:400">角色驗貨：先克隆試聽，再建立正式音色</span></summary>
             <div class="setting-field" style="margin-top:10px">
               <label>上傳音檔（wav／flac／ogg；mp3／m4a 需 ffmpeg）<input id="from-audio-upload" type="file" accept=".wav,.flac,.ogg,.mp3,.m4a,audio/*"></label>
             </div>
@@ -1022,12 +1021,15 @@
       <div class="panel"><div id="script-editor"></div></div>
       <div class="panel">
         <h3>生成前預估 <button type="button" id="btn-refresh-production-plan" style="float:right">重新預估</button></h3>
-        <div class="plan-placeholder">
-          <div class="plan-stat"><b id="plan-total">—</b><span>總 take</span></div>
-          <div class="plan-stat"><b id="plan-skipped">—</b><span>已存在將略過</span></div>
-          <div class="plan-stat"><b id="plan-missing">—</b><span>未定音角色</span></div>
-        </div>
-        <div class="dim" id="production-plan-detail" style="margin-top:8px">載入預估中…</div>
+        <details id="production-plan-details">
+          <summary id="production-plan-summary">共 — take・略過 —・缺音色 —</summary>
+          <div class="plan-placeholder">
+            <div class="plan-stat"><b id="plan-total">—</b><span>總 take</span></div>
+            <div class="plan-stat"><b id="plan-skipped">—</b><span>已存在將略過</span></div>
+            <div class="plan-stat"><b id="plan-missing">—</b><span>未定音角色</span></div>
+          </div>
+          <div class="dim" id="production-plan-detail" style="margin-top:8px">載入預估中…</div>
+        </details>
       </div>
       <datalist id="profile-character-options"></datalist>
       </div>
@@ -1059,12 +1061,10 @@
     <button type="button" id="btn-close-tools-drawer" aria-label="關閉工具抽屜">✕</button>
   </div>
   <div class="tools-drawer-tabs" id="tools-drawer-tabs">
-    <button type="button" data-tools-section="connection" class="active">連線與路徑</button>
-    <button type="button" data-tools-section="check">完整檢查報告</button>
+    <button type="button" data-tools-section="connection" class="active">連線與檢查</button>
+    <button type="button" data-tools-section="engines">引擎</button>
     <button type="button" data-tools-section="logs">紀錄</button>
     <button type="button" data-tools-section="maintenance">維護</button>
-    <button type="button" data-tools-section="engines">引擎</button>
-    <button type="button" data-tools-section="constants">常數</button>
   </div>
   <div class="tools-drawer-body">
     <div class="tools-section active" data-tools-body="connection">
@@ -1102,9 +1102,10 @@
         </div>
         <div id="appcfg-test-result"></div>
       </div>
-    </div>
-    <div class="tools-section" data-tools-body="check">
-      <div id="check-sections"><div class="panel"><div class="dim">載入健康檢查中…</div></div></div>
+      <div class="panel" style="margin-top:16px">
+        <h3>完整檢查報告</h3>
+        <div id="check-sections"><div class="dim">載入健康檢查中…</div></div>
+      </div>
     </div>
     <div class="tools-section" data-tools-body="logs">
       <div class="panel">
@@ -1112,11 +1113,11 @@
         <div id="recent-errors"><div class="dim">載入中…</div></div>
       </div>
       <div class="panel">
-        <div class="log-tabs" id="log-tabs">
-          <button type="button" class="log-tab active" data-log-name="voice_design_manifest">voice_design_manifest</button>
-          <button type="button" class="log-tab" data-log-name="production_manifest">production_manifest</button>
-          <button type="button" class="log-tab" data-log-name="manifest">manifest（v1/v2 歷史）</button>
-          <button type="button" class="log-tab" data-log-name="errors">errors</button>
+        <div class="log-tabs chips" id="log-tabs" role="tablist" aria-label="紀錄類型">
+          <button type="button" class="log-tab active" role="tab" aria-selected="true" data-log-name="voice_design_manifest">音色設計</button>
+          <button type="button" class="log-tab" role="tab" aria-selected="false" data-log-name="production_manifest">正式生成</button>
+          <button type="button" class="log-tab" role="tab" aria-selected="false" data-log-name="manifest">v1／v2 歷史</button>
+          <button type="button" class="log-tab" role="tab" aria-selected="false" data-log-name="errors">錯誤</button>
         </div>
         <div class="log-filters">
           <label>角色<input id="log-character-filter" placeholder="character_id"></label>
@@ -1169,7 +1170,7 @@
         </div>
       </div>
       <div class="panel" style="margin-top:16px">
-        <h3>單句冒煙測試</h3>
+        <h3>單句冒煙測試 <span class="dim" style="font-weight:400">系統診斷：確認生成管線可用</span></h3>
         <button type="button" id="btn-smoke-job" data-job-type="test_one_line">開始冒煙測試</button>
         <span class="dim" style="margin-left:8px">任務完成後可直接播放 <span class="mono">out/test_one_line.wav</span>。</span>
         <div class="smoke-player" id="smoke-player" hidden>
@@ -1177,16 +1178,7 @@
           <audio id="smoke-audio" controls preload="metadata"></audio>
         </div>
       </div>
-    </div>
-    <div class="tools-section" data-tools-body="engines">
-      <div class="panel">
-        <h3>TTS 引擎</h3>
-        <p class="dim">全專案單一 active 引擎；換模型見 <span class="mono">docs/ADDING_ENGINES.md</span>（加一段 <span class="mono">config/engines.json</span> 設定＋一份 workflow，不改程式）。</p>
-        <div id="engines-list"><div class="dim">載入引擎清單中…</div></div>
-      </div>
-    </div>
-    <div class="tools-section" data-tools-body="constants">
-      <div class="panel">
+      <div class="panel" style="margin-top:16px">
         <h3>唯讀資訊</h3>
         <dl class="readonly-grid">
           <dt>專案根路徑</dt><dd id="info-project-root">—</dd>
@@ -1195,6 +1187,13 @@
           <dt>階段①音長上限</dt><dd id="info-design-duration">20s</dd>
           <dt>階段②音長上限</dt><dd id="info-production-duration">30s</dd>
         </dl>
+      </div>
+    </div>
+    <div class="tools-section" data-tools-body="engines">
+      <div class="panel">
+        <h3>TTS 引擎</h3>
+        <p class="dim">全專案單一 active 引擎；換模型見 <span class="mono">docs/ADDING_ENGINES.md</span>（加一段 <span class="mono">config/engines.json</span> 設定＋一份 workflow，不改程式）。</p>
+        <div id="engines-list"><div class="dim">載入引擎清單中…</div></div>
       </div>
     </div>
   </div>
@@ -2829,6 +2828,7 @@ function currentToolsSection() {
 }
 
 function switchToolsSection(section) {
+  section = ({check: "connection", constants: "maintenance"})[section] || section;
   document.querySelectorAll("#tools-drawer-tabs button").forEach(button =>
     button.classList.toggle("active", button.dataset.toolsSection === section)
   );
@@ -3342,9 +3342,9 @@ function renderLogTable() {
   const host = $("#log-table-wrap");
   const columns = logState.columns.filter(column => column !== "traceback");
   if (!logState.columns.length) {
-    host.innerHTML = '<div class="empty"><b>尚無這份紀錄</b>執行相關流程後會在此顯示。</div>';
+    host.innerHTML = '<div class="empty"><b>尚無這份紀錄</b>執行相關流程後會在此顯示。<br><button type="button" data-empty-log-refresh>重新整理紀錄</button></div>';
   } else if (!logState.rows.length) {
-    host.innerHTML = '<div class="empty"><b>沒有符合條件的紀錄</b>請清除篩選或換一個關鍵字。</div>';
+    host.innerHTML = '<div class="empty"><b>沒有符合條件的紀錄</b>請清除篩選或換一個關鍵字。<br><button type="button" data-empty-log-clear>清除紀錄篩選</button></div>';
   } else {
     const headers = columns.map(column => {
       const mark = logState.sortBy === column ? (logState.sortDir === "asc" ? " ▲" : " ▼") : "";
@@ -3413,7 +3413,11 @@ $("#log-tabs").addEventListener("click", event => {
   logState.name = button.dataset.logName;
   logState.sortBy = "";
   logState.sortDir = "asc";
-  $("#log-tabs").querySelectorAll(".log-tab").forEach(tab => tab.classList.toggle("active", tab === button));
+  $("#log-tabs").querySelectorAll(".log-tab").forEach(tab => {
+    const active = tab === button;
+    tab.classList.toggle("active", active);
+    tab.setAttribute("aria-selected", String(active));
+  });
   reloadLogsFromStart();
 });
 
@@ -3443,6 +3447,14 @@ $("#btn-log-next").addEventListener("click", () => {
   loadLogs(true);
 });
 $("#log-table-wrap").addEventListener("click", async event => {
+  if (event.target.closest("[data-empty-log-refresh]")) {
+    reloadLogsFromStart();
+    return;
+  }
+  if (event.target.closest("[data-empty-log-clear]")) {
+    $("#btn-log-clear").click();
+    return;
+  }
   const sortButton = event.target.closest("[data-log-sort]");
   if (sortButton) {
     const column = sortButton.dataset.logSort;
@@ -3882,6 +3894,7 @@ let productionPlanLoading = false;
 async function loadProductionPlan() {
   if (productionPlanLoading) return null;
   productionPlanLoading = true;
+  $("#production-plan-summary").textContent = "正在重新預估…";
   $("#production-plan-detail").textContent = "載入預估中…";
   try {
     const [response] = await Promise.all([
@@ -3894,6 +3907,7 @@ async function loadProductionPlan() {
     $("#plan-total").textContent = payload.total;
     $("#plan-skipped").textContent = payload.skipped_exists;
     $("#plan-missing").textContent = payload.missing_profile_count;
+    $("#production-plan-summary").textContent = `共 ${payload.total} take・略過 ${payload.skipped_exists}・缺音色 ${payload.missing_profile_count}`;
     const missing = payload.missing_profiles || [];
     $("#production-plan-detail").textContent = missing.length
       ? `待處理 ${payload.pending} take；尚未定音：${missing.join("、")}`
@@ -3908,6 +3922,7 @@ async function loadProductionPlan() {
     if (scriptEditor.columns.length) scriptEditor.refreshDerived();
     return payload;
   } catch (error) {
+    $("#production-plan-summary").textContent = "預估失敗；展開查看原因";
     $("#production-plan-detail").textContent = `預估失敗：${error.message}`;
     toast(`載入生成預估失敗：${error.message}`, "err");
     return null;
@@ -4180,7 +4195,7 @@ function renderProductionAudition() {
   $("#production-summary").textContent = `${payload.count || 0} take／${payload.duplicates || 0} 個重複 hash${payload.removed_count ? `・${payload.removed_count} 筆已移除歷史` : ""}`;
   const host = $("#production-groups");
   if (!payload.count && !payload.removed_count) {
-    host.innerHTML = '<div class="empty"><b>尚無正式成品</b>請先到「台詞生成」確認預估，再開始生成。</div>';
+    host.innerHTML = '<div class="empty"><b>尚無正式成品</b>請先回到台詞表格確認預估，再開始生成。<br><button type="button" data-empty-lines>回到台詞表格</button></div>';
     galleryState.rows = [];
     galleryState.order = [];
     return;
@@ -4190,7 +4205,7 @@ function renderProductionAudition() {
   galleryState.order = rows.flatMap(row => row.takes.filter(take => !take.removed_state).map(take => take.path));
   rows.forEach(row => registerAudioItems(row.takes.filter(take => !take.removed_state)));
   if (!rows.length) {
-    host.innerHTML = '<div class="empty"><b>沒有符合條件的成品</b>請清除角色、關鍵字、重複或未聽過篩選。</div>';
+    host.innerHTML = '<div class="empty"><b>沒有符合條件的成品</b>請清除角色、關鍵字、重複或未聽過篩選。<br><button type="button" data-empty-gallery-clear>清除畫廊篩選</button></div>';
     return;
   }
   if (!galleryState.order.includes(galleryState.focusPath)) galleryState.focusPath = galleryState.order[0] || "";
@@ -4287,6 +4302,18 @@ function galleryPin(slot, replace = false) {
 }
 
 $("#production-groups").addEventListener("click", event => {
+  if (event.target.closest("[data-empty-lines]")) {
+    $("#btn-view-table").click();
+    return;
+  }
+  if (event.target.closest("[data-empty-gallery-clear]")) {
+    $("#production-character-filter").value = "";
+    $("#production-query-filter").value = "";
+    $("#production-duplicate-filter").checked = false;
+    $("#production-unheard-filter").checked = false;
+    renderProductionAudition();
+    return;
+  }
   const windowButton = event.target.closest("[data-gallery-window]");
   if (windowButton) {
     const direction = windowButton.dataset.galleryWindow === "next" ? 1 : -1;
@@ -4671,12 +4698,14 @@ function voicesCharacterList() {
 }
 
 function renderVoicesCharacters(list) {
-  $("#audition-characters").innerHTML = list.length ? list.map(item => `
+  const host = $("#audition-characters");
+  host.innerHTML = list.length ? list.map(item => `
     <button type="button" class="character-button${item.name === voicesState.selected ? " active" : ""}" data-character-name="${escapeAttr(item.name)}">
       <span class="mono">${escapeHtml(item.name)}</span><span class="count">${item.candidates}</span>
       ${item.source ? `<span class="source-badge ${item.source === "upload" ? "upload" : ""}">${item.source === "upload" ? "克隆" : "設計"}</span>` : ""}
       <span class="selection-state${item.finalized ? " done" : ""}">${item.finalized ? "已定音 ✓" : (item.candidates ? "待選音" : "未設計")}</span>
-    </button>`).join("") : '<div class="dim">還沒有角色；按下方「＋ 新增角色」。</div>';
+    </button>`).join("") : '<div class="dim">還沒有角色。<button type="button" data-voices-overview>前往總覽</button></div>';
+  host.querySelector("[data-voices-overview]")?.addEventListener("click", () => { location.hash = "overview"; });
 }
 
 function selectVoicesCharacter(name) {
@@ -6442,7 +6471,6 @@ $("#wizard-body").addEventListener("focusin", event => {
 });
 
 $("#btn-add-character").addEventListener("click", openWizard);
-$("#btn-add-character-side").addEventListener("click", openWizard);
 
 switchTab(location.hash.replace("#", ""));
 loadSettings().then(() => refreshCheck());

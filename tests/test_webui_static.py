@@ -90,6 +90,7 @@ def test_csv_editor_features_are_embedded() -> None:
         'id="plan-skipped"',
         'id="plan-missing"',
         'id="production-plan-detail"',
+        'id="production-plan-summary"',
         'function loadProductionPlan',
         '"/api/production/plan"',
         '預估以磁碟上已儲存內容為準',
@@ -110,7 +111,7 @@ def test_csv_editor_features_are_embedded() -> None:
         'id="settings-server"',
         'id="btn-save-settings"',
         'id="btn-settings-redetect"',
-        '連線與路徑',
+        '連線與檢查',
         'data-tools-section="engines"',
         'id="engines-list"',
         '"/api/engines"',
@@ -208,7 +209,7 @@ def test_csv_editor_features_are_embedded() -> None:
         'Alt + 0',
         'id="tools-drawer"',
         'id="btn-tools-drawer"',
-        'data-tools-section="check"',
+        'data-tools-section="connection"',
         'data-tools-section="logs"',
         'const LEGACY_TABS',
         'const TAB_SHORTCUTS',
@@ -231,6 +232,21 @@ def test_destructive_actions_do_not_use_browser_confirm() -> None:
     assert 'data-trash-purge' in html
     assert 'id="trash-clear-dialog"' in html
     assert 'id="character-delete-dialog"' in html
+
+
+def test_s0_selected_information_architecture_is_applied() -> None:
+    '''S0：六組工具、重複新增入口與展開式預估依裁決完成收斂。'''
+    html = INDEX_HTML.read_text(encoding='utf-8')
+    tabs = html.split('id="tools-drawer-tabs"', 1)[1].split('</div>', 1)[0]
+
+    assert tabs.count('data-tools-section=') == 4
+    assert 'data-tools-section="check"' not in html
+    assert 'data-tools-section="constants"' not in html
+    assert 'btn-add-character-side' not in html
+    assert 'role="tablist" aria-label="紀錄類型"' in html
+    assert 'id="production-plan-details"' in html
+    assert '角色驗貨：先克隆試聽' in html
+    assert '系統診斷：確認生成管線可用' in html
 
 
 def test_webui_keeps_offline_resource_rule() -> None:
