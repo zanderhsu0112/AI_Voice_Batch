@@ -21,6 +21,7 @@ from urllib.request import Request, urlopen
 
 PROGRESS_PREFIX = '@@PROGRESS '
 ACTIVE_STATES = {'running', 'cancelling'}
+CHARACTER_BLOCKING_STATES = {'queued', *ACTIVE_STATES}
 JOB_TYPES = {'voice_design', 'production', 'test_one_line', 'review'}
 
 
@@ -72,6 +73,7 @@ class JobManager:
         return {
             'id': '',
             'type': '',
+            'character_id': '',
             'state': 'idle',
             'server': '',
             'started_at': '',
@@ -102,7 +104,12 @@ class JobManager:
             command.extend(['--server', server])
         return command
 
-    async def start(self, job_type: str, server: str = '') -> dict[str, Any]:
+    async def start(
+        self,
+        job_type: str,
+        server: str = '',
+        character_id: str = '',
+    ) -> dict[str, Any]:
         '''啟動白名單任務；已有活動任務時回報衝突。'''
         if job_type not in JOB_TYPES:
             raise UnknownJobTypeError(f'不支援的任務類型：{job_type}')
@@ -122,6 +129,7 @@ class JobManager:
             self._job = {
                 'id': uuid.uuid4().hex,
                 'type': job_type,
+                'character_id': str(character_id or '').strip(),
                 'state': 'running',
                 'server': server,
                 'started_at': datetime.now().isoformat(timespec='seconds'),
@@ -142,6 +150,48 @@ class JobManager:
         snapshot['progress'] = dict(self._job.get('progress') or {})
         snapshot['logs'] = list(self._logs)
         return snapshot
+
+    @staticmethod
+    def _csv_characters(path: Path, *, inherit_blank: bool = False) -> set[str]:
+        '''讀取任務輸入 CSV 的角色集合；voice_design 可展開留空沿用。'''
+        if not path.exists():
+            return set()
+        current = ''
+        characters: set[str] = set()
+        try:
+            with path.open('r', encoding='utf-8-sig', newline='') as file:
+                for row in csv.DictReader(file):
+                    value = str(row.get('character_id', '') or '').strip()
+                    if value:
+                        current = value
+                    effective = current if inherit_blank else value
+                    if effective:
+                        characters.add(effective)
+        except (OSError, csv.Error):
+            return set()
+        return characters
+
+    def involves_character(self, character_id: str) -> bool:
+        '''判斷排隊／執行中的生成任務是否會處理指定角色。'''
+        character = str(character_id or '').strip()
+        job = self.current()
+        if not character or job.get('state') not in CHARACTER_BLOCKING_STATES:
+            return False
+        explicit = str(job.get('character_id') or '').strip()
+        if explicit:
+            return explicit == character
+        progress_character = str((job.get('progress') or {}).get('character_id') or '').strip()
+        if progress_character == character:
+            return True
+        job_type = job.get('type')
+        if job_type == 'voice_design':
+            return character in self._csv_characters(
+                self.root_dir / 'data' / 'voice_design.csv',
+                inherit_blank=True,
+            )
+        if job_type == 'production':
+            return character in self._csv_characters(self.root_dir / 'data' / 'script.csv')
+        return False
 
     async def wait(self, timeout: float | None = None) -> dict[str, Any]:
         '''等待目前任務結束，主要供 API 協作與隔離測試使用。'''

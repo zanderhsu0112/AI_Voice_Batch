@@ -99,7 +99,7 @@
 |---|---|---|---|---|
 | v1.3 基線 | ✅ 完成 | Codex | 2026-07-17 | §1 現況適配完成；確認以 `audition-ux@117472c`（已含 platform-v1.2）為基底建立分支；任務書落盤，AGENTS 音訊回收站紅線與第 11 條生效；既有 dirty worktree 原樣保留且不納入提交 |
 | D0 | ✅ 完成 | Codex | 2026-07-17 | `trash.py` batch 基礎（UTC＋safe name、原路徑結構、SHA-256、CSV 快照、app version、同名序號、失敗搬回）、security 移入／還原路徑對與 trash 禁播、csv_store 依鍵刪列／原序回插（重複鍵略過）；D0 6 passed；完整回歸 108 passed＋1 既有 dirty `run_webui.bat` 契約失敗（未動該檔） |
-| D1 | ⏳ 待辦 |  |  | 角色影響預覽 API |
+| D1 | ✅ 完成 | Codex | 2026-07-17 | `GET /api/character/{name}/impact`：候選／成品與 take_selection／final 保護標記、active ref 來源、四 CSV 列數、append-only 歷史列數、Comfy input 疑似副本唯讀清單；jobs 依 active／queued 任務與角色 CSV 守門 409。D1＋scan/jobs/audio 19 passed；實料 AKI/LUNA/BOSS 皆與直接計數一致（0/3、0/3、0/3）；完整回歸 110 passed＋同一既有 dirty bat 失敗 |
 | D2 | ⏳ 待辦 |  |  | 角色整體刪除 |
 | D3 | ⏳ 待辦 |  |  | 試聽面單檔刪除 |
 | D4 | ⏳ 待辦 |  |  | 回收站面板與自動清理設定 |

@@ -356,6 +356,7 @@ def create_app(
     folder_opener: Callable[[Path], None] | None = None,
     machine_config_path: Path | None = None,
     engines_config_path: Path | None = None,
+    comfy_input_dir: Path | None = None,
 ) -> FastAPI:
     """組裝 FastAPI 應用：靜態頁與 API 路由。"""
     app = FastAPI(title="AI_Voice_Batch Web 控制台", docs_url=None, redoc_url=None)
@@ -510,6 +511,30 @@ def create_app(
                 content={'errors': [issue.as_dict() for issue in error.issues]},
             )
         return JSONResponse(build_production_plan(target_store.root_dir, script_rows, profile_rows))
+
+    @app.get('/api/character/{name}/impact')
+    def api_character_impact(name: str) -> JSONResponse:
+        '''回傳角色刪除前影響預覽；相關生成任務活動中時拒絕。'''
+        target_manager = manager or job_manager
+        if target_manager.involves_character(name):
+            return JSONResponse(
+                status_code=409,
+                content={'message': '此角色有進行中或排隊的生成任務，請先等待或取消任務'},
+            )
+        target_store = store or csv_store
+        target_scanner = scanner
+        if target_scanner is None:
+            target_scanner = (
+                audio_scanner
+                if target_store.root_dir == ROOT_DIR
+                else AudioScanner(target_store.root_dir)
+            )
+        configured_input = comfy_input_dir
+        if configured_input is None:
+            configured_input = Path(str(get_app_config().get('comfy.input_dir'))).expanduser()
+        return JSONResponse(
+            target_scanner.character_impact(name, comfy_input_dir=configured_input)
+        )
 
     @app.get('/api/logs/{name}')
     def api_logs(
@@ -694,8 +719,9 @@ def create_app(
         target_manager = manager or job_manager
         job_type = str(payload.get('type') or '').strip()
         server = str(payload.get('server') or '').strip()
+        character_id = str(payload.get('character_id') or '').strip()
         try:
-            snapshot = await target_manager.start(job_type, server)
+            snapshot = await target_manager.start(job_type, server, character_id)
         except UnknownJobTypeError as error:
             return JSONResponse(status_code=422, content={'message': str(error)})
         except (JobConflictError, ProtectedOutputExistsError) as error:

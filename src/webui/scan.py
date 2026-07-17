@@ -318,6 +318,224 @@ class AudioScanner:
             'groups': groups,
         }
 
+    def _normalized_project_path(self, value: str) -> str:
+        '''把相對或絕對路徑正規化成可比較的專案相對 key。'''
+        raw = str(value or '').strip()
+        if not raw:
+            return ''
+        path = Path(raw)
+        candidate = path if path.is_absolute() else self.root_dir / path
+        try:
+            resolved = candidate.resolve(strict=False)
+            if resolved.is_relative_to(self.root_dir):
+                return resolved.relative_to(self.root_dir).as_posix().casefold()
+        except OSError:
+            pass
+        return raw.replace('\\', '/').casefold()
+
+    @staticmethod
+    def _character_rows(
+        rows: list[dict[str, str]],
+        character_id: str,
+        *,
+        inherit_blank: bool = False,
+    ) -> list[dict[str, str]]:
+        '''依角色篩選 CSV；voice_design 可展開留空沿用的角色鍵。'''
+        current = ''
+        result: list[dict[str, str]] = []
+        for row in rows:
+            value = row.get('character_id', '').strip()
+            if value:
+                current = value
+            effective = current if inherit_blank else value
+            if effective == character_id:
+                result.append(row)
+        return result
+
+    def _manifest_character_count(self, filename: str, character_id: str) -> int:
+        '''計算 append-only 紀錄中指定角色的歷史列數。'''
+        rows = self._read_csv(self.root_dir / 'logs' / filename)
+        return sum(1 for row in rows if row.get('character_id', '').strip() == character_id)
+
+    def _suspected_comfy_copies(
+        self,
+        character_id: str,
+        profile_id: str,
+        comfy_input_dir: Path | None,
+    ) -> list[str]:
+        '''唯讀列出 ComfyUI input 中名稱疑似屬於角色或 profile 的音檔。'''
+        if comfy_input_dir is None:
+            return []
+        root = Path(comfy_input_dir).expanduser()
+        if not root.exists() or not root.is_dir():
+            return []
+        tokens = {
+            safe_filename_part(character_id).casefold(),
+            safe_filename_part(profile_id).casefold() if profile_id else '',
+        }
+        tokens.discard('')
+        results: list[str] = []
+        try:
+            for path in sorted(root.rglob('*')):
+                if len(results) >= 200:
+                    break
+                if not path.is_file() or path.suffix.lower() not in {'.wav', '.flac', '.ogg', '.mp3', '.m4a'}:
+                    continue
+                if any(token in path.name.casefold() for token in tokens):
+                    results.append(str(path.resolve()))
+        except OSError:
+            return results
+        return results
+
+    def character_impact(
+        self,
+        character_id: str,
+        *,
+        comfy_input_dir: Path | None = None,
+    ) -> dict[str, Any]:
+        '''彙整刪除角色前的音檔、CSV、歷史紀錄與外部唯讀提示。'''
+        character = str(character_id or '').strip()
+        candidate_items = [
+            item for item in self.scan_candidates(with_hash=False)['items']
+            if item.get('character_id') == character
+        ]
+        production_items = [
+            item for item in self.scan_production(with_hash=False)['items']
+            if item.get('character_id') == character
+        ]
+
+        take_selection_rows = self._read_csv(self.root_dir / 'data' / 'take_selection.csv')
+        selected_paths = {
+            self._normalized_project_path(
+                row.get('selected_take_path', '')
+                or row.get('selected_path', '')
+                or row.get('output_path', '')
+            )
+            for row in take_selection_rows
+            if row.get('character_id', '').strip() == character
+        }
+        selected_paths.discard('')
+
+        final_root = self.root_dir / 'out' / 'final'
+        final_relative_paths: set[str] = set()
+        final_names: set[str] = set()
+        if final_root.exists():
+            try:
+                for path in final_root.rglob('*.wav'):
+                    if not path.is_file():
+                        continue
+                    final_relative_paths.add(path.relative_to(final_root).as_posix().casefold())
+                    final_names.add(path.name.casefold())
+            except OSError:
+                pass
+        final_list_rows = self._read_csv(final_root / 'final_list.csv')
+        final_source_paths = {
+            self._normalized_project_path(
+                row.get('selected_take_path', '')
+                or row.get('source_path', '')
+                or row.get('output_path', '')
+            )
+            for row in final_list_rows
+            if not row.get('character_id', '').strip()
+            or row.get('character_id', '').strip() == character
+        }
+        final_source_paths.discard('')
+
+        protected_count = 0
+        production_details: list[dict[str, Any]] = []
+        for item in production_items:
+            path_key = self._normalized_project_path(item.get('path', ''))
+            try:
+                production_tail = Path(item['path']).relative_to('out/production').as_posix().casefold()
+            except (KeyError, ValueError):
+                production_tail = ''
+            selected = path_key in selected_paths
+            final_exported = (
+                path_key in final_source_paths
+                or production_tail in final_relative_paths
+                or str(item.get('name', '')).casefold() in final_names
+            )
+            protected = selected or final_exported
+            protected_count += int(protected)
+            production_details.append(
+                {
+                    'path': item.get('path', ''),
+                    'line_id': item.get('line_id', ''),
+                    'take_number': item.get('take_number', 0),
+                    'in_take_selection': selected,
+                    'exported_final': final_exported,
+                    'protected': protected,
+                }
+            )
+
+        design_rows = self._read_csv(self.root_dir / 'data' / 'voice_design.csv')
+        selection_rows = self._read_csv(self.root_dir / 'data' / 'voice_selection.csv')
+        profile_rows = self._read_csv(self.root_dir / 'data' / 'voice_profiles.csv')
+        script_rows = self._read_csv(self.root_dir / 'data' / 'script.csv')
+        character_profiles = self._character_rows(profile_rows, character)
+        profile = character_profiles[0] if character_profiles else {}
+        ref_path = profile.get('ref_audio_path', '').strip()
+        ref_candidate = Path(ref_path) if ref_path else Path()
+        ref_resolved = (
+            ref_candidate if ref_candidate.is_absolute() else self.root_dir / ref_candidate
+        ) if ref_path else None
+        ref_source = profile.get('ref_source', '').strip()
+        if not ref_source:
+            ref_source = (
+                'upload'
+                if self._normalized_project_path(ref_path).startswith('data/ref_audio/')
+                else 'candidate'
+            )
+
+        history = {
+            'voice_design_manifest': self._manifest_character_count(
+                'voice_design_manifest.csv', character
+            ),
+            'production_manifest': self._manifest_character_count(
+                'production_manifest.csv', character
+            ),
+            'legacy_manifest': self._manifest_character_count('manifest.csv', character),
+            'errors': self._manifest_character_count('errors.csv', character),
+        }
+        history['manifest_total'] = (
+            history['voice_design_manifest']
+            + history['production_manifest']
+            + history['legacy_manifest']
+        )
+
+        return {
+            'character_id': character,
+            'candidates': {
+                'count': len(candidate_items),
+                'paths': [item.get('path', '') for item in candidate_items],
+            },
+            'production': {
+                'count': len(production_items),
+                'protected_count': protected_count,
+                'items': production_details,
+            },
+            'ref_audio': {
+                'path': ref_path,
+                'source': ref_source,
+                'profile_id': profile.get('profile_id', '').strip(),
+                'exists': bool(ref_resolved and ref_resolved.is_file()),
+            },
+            'csv_rows': {
+                'voice_design': len(
+                    self._character_rows(design_rows, character, inherit_blank=True)
+                ),
+                'voice_selection': len(self._character_rows(selection_rows, character)),
+                'voice_profiles': len(character_profiles),
+                'script': len(self._character_rows(script_rows, character)),
+            },
+            'history': history,
+            'comfy_input_copies': self._suspected_comfy_copies(
+                character,
+                profile.get('profile_id', '').strip(),
+                comfy_input_dir,
+            ),
+        }
+
 
 # FastAPI 正式路由共用的掃描器。
 ROOT_DIR = Path(__file__).resolve().parents[2]
