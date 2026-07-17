@@ -71,6 +71,17 @@ class PathSecurity:
             raise UnsafePathError('只允許存取音訊檔案')
         return path
 
+    def resolve_ref_audio_destination(self, value: str, *, must_exist: bool = False) -> Path:
+        '''解析上傳參考音檔目的地，只允許 data/ref_audio 內的 wav。'''
+        path = self.resolve(value, allowed=('data',), must_exist=must_exist)
+        if not self._inside(path, self.ref_audio_root):
+            raise UnsafePathError('參考音檔目的地只允許 data/ref_audio')
+        if path.suffix.casefold() != '.wav':
+            raise UnsafePathError('正規化參考音檔必須是 wav')
+        if must_exist and not path.is_file():
+            raise UnsafePathError('參考音檔不存在')
+        return path
+
     def resolve_trash_source(self, value: str, *, must_exist: bool = True) -> Path:
         '''解析移入回收站的來源，只允許 out（排除 trash）與 data/ref_audio。'''
         path = self.resolve(value, allowed=('out', 'data'), must_exist=must_exist)

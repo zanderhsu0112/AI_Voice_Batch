@@ -16,6 +16,7 @@ def test_audio_runtime_modules_do_not_unlink_or_remove_files() -> None:
         ROOT_DIR / 'src' / 'engines' / 'stub_api_engine.py',
         ROOT_DIR / 'src' / 'test_one_line.py',
         ROOT_DIR / 'src' / 'webui' / 'jobs.py',
+        ROOT_DIR / 'src' / 'webui' / 'ref_audio.py',
     ]
 
     violations: list[str] = []

@@ -24,6 +24,13 @@ from webui.jobs import (
     UnknownJobTypeError,
     job_manager,
 )
+from webui.ref_audio import (
+    MAX_UPLOAD_BYTES,
+    RefAudioError,
+    RefAudioService,
+    parse_multipart_upload,
+    ref_audio_service,
+)
 from webui.scan import AudioScanner, audio_scanner
 from webui.security import AUDIO_SUFFIXES, PathSecurity, UnsafePathError, path_security
 from webui.settings import SettingsStore, SettingsValidationError, settings_store
@@ -510,6 +517,7 @@ def create_app(
     engines_config_path: Path | None = None,
     comfy_input_dir: Path | None = None,
     trash_store: TrashManager | None = None,
+    ref_audio_store: RefAudioService | None = None,
 ) -> FastAPI:
     """組裝 FastAPI 應用：靜態頁與 API 路由。"""
     def active_trash_manager() -> TrashManager:
@@ -520,6 +528,16 @@ def create_app(
             if target_store.root_dir == ROOT_DIR
             else TrashManager(target_store.root_dir)
         )
+
+    def active_ref_audio_service() -> RefAudioService:
+        '''依目前專案根目錄取得參考音檔上傳服務。'''
+        target_store = store or csv_store
+        if ref_audio_store is not None:
+            return ref_audio_store
+        if target_store.root_dir == ROOT_DIR and path_guard is None:
+            return ref_audio_service
+        guard = path_guard or PathSecurity(target_store.root_dir)
+        return RefAudioService(target_store.root_dir, path_guard=guard)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -1047,6 +1065,35 @@ def create_app(
                 break
             files.append(path.relative_to(target_store.root_dir).as_posix())
         return JSONResponse({'files': files, 'truncated': truncated})
+
+    @app.post('/api/ref_audio/upload')
+    async def api_ref_audio_upload(request: Request) -> JSONResponse:
+        '''接收 multipart 參考音檔並回傳正規化 wav 的本機白名單路徑。'''
+        content_length = request.headers.get('content-length', '')
+        if content_length.isdigit() and int(content_length) > MAX_UPLOAD_BYTES:
+            return JSONResponse(status_code=413, content={'message': '參考音檔上傳大小不可超過 100 MB'})
+        try:
+            character, filename, audio_bytes = parse_multipart_upload(
+                request.headers.get('content-type', ''),
+                await request.body(),
+            )
+            target_config = config_store or settings_store
+            trim_silence = bool(target_config.read().get('ref_audio_trim_silence', True))
+            result = active_ref_audio_service().upload(
+                character,
+                filename,
+                audio_bytes,
+                trim_silence=trim_silence,
+            )
+        except RefAudioError as error:
+            return JSONResponse(status_code=error.status_code, content={'message': str(error)})
+        except SettingsValidationError as error:
+            return JSONResponse(status_code=500, content={'message': str(error)})
+        except OSError as error:
+            message = f'參考音檔落地失敗：{error}'
+            (manager or job_manager).write_webui_error(message)
+            return JSONResponse(status_code=500, content={'message': message})
+        return JSONResponse(result)
 
     @app.get('/api/app-config')
     def api_get_app_config() -> JSONResponse:

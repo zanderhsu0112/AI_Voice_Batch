@@ -39,6 +39,7 @@ def test_settings_first_read_and_update_are_persistent(tmp_path: Path) -> None:
         'expert_mode': False,
         'last_defaults': {'audition_count': 10, 'take_count': 3, 'emotions': []},
         'trash_auto_cleanup': {'enabled': False, 'days': 30},
+        'ref_audio_trim_silence': True,
     }
 
     saved = client.put('/api/settings', json={'server': '127.0.0.1:8188'})
@@ -58,6 +59,7 @@ def test_settings_v11_fields_roundtrip_and_legacy_file(tmp_path: Path) -> None:
     assert legacy['expert_mode'] is False
     assert legacy['last_defaults'] == {'audition_count': 10, 'take_count': 3, 'emotions': []}
     assert legacy['trash_auto_cleanup'] == {'enabled': False, 'days': 30}
+    assert legacy['ref_audio_trim_silence'] is True
 
     saved = client.put('/api/settings', json={
         'server': '',
@@ -76,9 +78,14 @@ def test_settings_v11_fields_roundtrip_and_legacy_file(tmp_path: Path) -> None:
     assert cleanup.status_code == 200
     assert cleanup.json()['trash_auto_cleanup'] == {'enabled': True, 'days': 45}
 
+    trim = client.put('/api/settings', json={'ref_audio_trim_silence': False})
+    assert trim.status_code == 200
+    assert trim.json()['ref_audio_trim_silence'] is False
+
     assert client.put('/api/settings', json={'last_defaults': {'audition_count': 0}}).status_code == 422
     assert client.put('/api/settings', json={'expert_mode': 'yes'}).status_code == 422
     assert client.put('/api/settings', json={'trash_auto_cleanup': {'enabled': True, 'days': 0}}).status_code == 422
+    assert client.put('/api/settings', json={'ref_audio_trim_silence': 'no'}).status_code == 422
 
 
 def test_settings_reject_invalid_server_type(tmp_path: Path) -> None:

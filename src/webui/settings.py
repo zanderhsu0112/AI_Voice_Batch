@@ -16,6 +16,7 @@ DEFAULT_SETTINGS = {
     'expert_mode': False,
     'last_defaults': DEFAULT_LAST_DEFAULTS,
     'trash_auto_cleanup': DEFAULT_TRASH_AUTO_CLEANUP,
+    'ref_audio_trim_silence': True,
 }
 
 # 常用情緒清單的保護上限，避免設定檔被塞爆。
@@ -97,6 +98,9 @@ class SettingsStore:
             or not 1 <= cleanup_days <= 3650
         ):
             raise SettingsValidationError('trash_auto_cleanup.days 必須是 1～3650 的整數')
+        trim_silence = payload.get('ref_audio_trim_silence', True)
+        if not isinstance(trim_silence, bool):
+            raise SettingsValidationError('ref_audio_trim_silence 必須是布林值')
         return {
             'server': self._validate_server(payload),
             'expert_mode': expert_mode,
@@ -105,6 +109,7 @@ class SettingsStore:
                 'enabled': cleanup_enabled,
                 'days': cleanup_days,
             },
+            'ref_audio_trim_silence': trim_silence,
         }
 
     def write(self, payload: Any) -> dict[str, Any]:

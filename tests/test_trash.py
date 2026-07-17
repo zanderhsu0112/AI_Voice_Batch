@@ -109,6 +109,8 @@ def test_trash_path_pairs_reject_outside_and_non_ref_data(tmp_path: Path) -> Non
     trash_audio.write_bytes(b'x')
 
     assert guard.resolve_trash_source(str(valid_out)) == valid_out.resolve()
+    ref_destination = tmp_path / 'data' / 'ref_audio' / 'new.wav'
+    assert guard.resolve_ref_audio_destination(str(ref_destination)) == ref_destination.resolve()
     with pytest.raises(UnsafePathError):
         guard.resolve_trash_source(str(outside))
     with pytest.raises(UnsafePathError):
@@ -119,6 +121,10 @@ def test_trash_path_pairs_reject_outside_and_non_ref_data(tmp_path: Path) -> Non
         guard.resolve_restore_destination(str(tmp_path / 'data' / 'not-ref' / 'x.wav'))
     with pytest.raises(UnsafePathError):
         guard.resolve_audio(str(trash_audio))
+    with pytest.raises(UnsafePathError):
+        guard.resolve_ref_audio_destination(str(tmp_path / 'data' / 'new.wav'))
+    with pytest.raises(UnsafePathError):
+        guard.resolve_ref_audio_destination(str(tmp_path / 'data' / 'ref_audio' / 'new.flac'))
 
 
 def test_delete_and_restore_rows_keep_snapshot_and_backups(tmp_path: Path) -> None:
