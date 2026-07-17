@@ -149,6 +149,33 @@ def test_job_streams_progress_keeps_ring_and_rejects_concurrency(tmp_path: Path)
     assert messages[-1]['job']['state'] == 'done'
 
 
+def test_job_forces_utf8_for_unicode_progress(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    '''即使主程序環境為 CP950，中文 progress 路徑仍須完整保留。'''
+    source = (
+        "import json\n"
+        "payload={'event':'item_done','index':1,'total':1,'status':'generated',"
+        "'output_path':'out/clone_preview/精靈.wav'}\n"
+        "print('@@PROGRESS '+json.dumps(payload,ensure_ascii=False),flush=True)\n"
+    )
+    monkeypatch.setenv('PYTHONIOENCODING', 'cp950')
+    manager = JobManager(
+        tmp_path,
+        command_builder=lambda job_type, server: _python_command(source),
+    )
+
+    async def scenario() -> dict:
+        await manager.start('review')
+        return await manager.wait(timeout=5)
+
+    result = asyncio.run(scenario())
+
+    assert result['state'] == 'done'
+    assert result['progress']['output_path'] == 'out/clone_preview/精靈.wav'
+
+
 def test_progress_snapshot_accumulates_for_reconnect(tmp_path: Path) -> None:
     '''逐項事件需累積成 REST 可還原的 index 與三種統計。'''
     manager = JobManager(tmp_path)

@@ -335,6 +335,10 @@ class JobManager:
         '''啟動行程、逐行解析輸出，最後統一收斂任務狀態。'''
         try:
             creationflags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == 'nt' else 0
+            # Windows 的 Python 子程序在 pipe 模式可能沿用 CP950；父程序固定以 UTF-8
+            # 解析 progress JSON，因此啟動時也要強制子程序以 UTF-8 輸出中文路徑。
+            environment = os.environ.copy()
+            environment['PYTHONIOENCODING'] = 'utf-8'
             process = subprocess.Popen(
                 command,
                 cwd=self.root_dir,
@@ -346,6 +350,7 @@ class JobManager:
                 errors='replace',
                 bufsize=1,
                 creationflags=creationflags,
+                env=environment,
             )
             self._process = process
             if self._cancel_requested and process.poll() is None:
