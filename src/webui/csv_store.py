@@ -158,6 +158,14 @@ SCHEMAS: dict[str, CsvSchema] = {
     ),
 }
 
+# 回插時用穩定識別欄判斷原位是否已有同一筆資料；script 以 line_id 為列鍵。
+CSV_IDENTITY_COLUMNS: dict[str, str] = {
+    'voice_design': 'character_id',
+    'voice_selection': 'character_id',
+    'voice_profiles': 'character_id',
+    'script': 'line_id',
+}
+
 
 class CsvStore:
     '''管理指定專案根目錄下的 Web UI CSV 資料。'''
@@ -242,6 +250,129 @@ class CsvStore:
             if temporary.exists():
                 temporary.unlink()
         return clean_rows
+
+    @staticmethod
+    def _effective_values(
+        rows: Sequence[Mapping[str, str]],
+        column: str,
+        *,
+        inherit_blank: bool,
+    ) -> list[str]:
+        '''依需求展開留空沿用欄，供角色群組刪除與重複判斷使用。'''
+        current = ''
+        values: list[str] = []
+        for row in rows:
+            value = str(row.get(column, '') or '').strip()
+            if value:
+                current = value
+            values.append(current if inherit_blank else value)
+        return values
+
+    def delete_rows_by_key(
+        self,
+        name: str,
+        key_column: str,
+        key_value: str,
+        *,
+        inherit_blank: bool = False,
+    ) -> list[dict[str, Any]]:
+        '''依鍵刪除列並回傳可寫入 trash manifest 的完整快照。
+
+        無命中時不寫檔也不建立備份；voice_design 可用 inherit_blank=True
+        連同角色首列後的留空沿用列一起刪除。
+        '''
+        schema = self.schema(name)
+        if key_column not in schema.columns:
+            raise KeyError(f'{name} 沒有欄位：{key_column}')
+        target = str(key_value).strip()
+        rows = self.read(name)
+        effective_keys = self._effective_values(rows, key_column, inherit_blank=inherit_blank)
+        identity_column = CSV_IDENTITY_COLUMNS[name]
+        identity_inherits = name == 'voice_design' and identity_column == 'character_id'
+        effective_identities = self._effective_values(
+            rows,
+            identity_column,
+            inherit_blank=identity_inherits,
+        )
+
+        kept: list[dict[str, str]] = []
+        snapshots: list[dict[str, Any]] = []
+        for index, (row, effective_key, identity_value) in enumerate(
+            zip(rows, effective_keys, effective_identities, strict=True)
+        ):
+            if effective_key != target:
+                kept.append(row)
+                continue
+            snapshots.append(
+                {
+                    'source_csv': f'data/{name}.csv',
+                    'table': name,
+                    'row_index': index,
+                    'match_key': {'column': key_column, 'value': target},
+                    'identity_key': {'column': identity_column, 'value': identity_value},
+                    'row': dict(row),
+                }
+            )
+
+        if snapshots:
+            self.write(name, kept)
+        return snapshots
+
+    def restore_rows(
+        self,
+        name: str,
+        snapshots: Sequence[Mapping[str, Any]],
+    ) -> dict[str, list[dict[str, Any]]]:
+        '''依原列序回插 trash 快照；原表已有相同識別鍵時整組略過且不覆蓋。'''
+        self.schema(name)
+        expected_source = f'data/{name}.csv'
+        normalized: list[dict[str, Any]] = []
+        for snapshot in snapshots:
+            if snapshot.get('table') != name or snapshot.get('source_csv') != expected_source:
+                raise ValueError(f'CSV 快照來源不符：預期 {expected_source}')
+            row = snapshot.get('row')
+            identity = snapshot.get('identity_key')
+            if not isinstance(row, Mapping) or not isinstance(identity, Mapping):
+                raise ValueError('CSV 快照缺少 row 或 identity_key')
+            normalized.append(dict(snapshot))
+
+        current = self.read(name)
+        identity_column = CSV_IDENTITY_COLUMNS[name]
+        identity_inherits = name == 'voice_design' and identity_column == 'character_id'
+        existing_identities = set(
+            self._effective_values(
+                current,
+                identity_column,
+                inherit_blank=identity_inherits,
+            )
+        )
+        existing_identities.discard('')
+
+        groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
+        for snapshot in normalized:
+            identity = snapshot['identity_key']
+            identity_pair = (str(identity.get('column', '')), str(identity.get('value', '')).strip())
+            if identity_pair[0] != identity_column or not identity_pair[1]:
+                raise ValueError('CSV 快照的 identity_key 無效')
+            groups.setdefault(identity_pair, []).append(snapshot)
+
+        inserted: list[dict[str, Any]] = []
+        skipped: list[dict[str, Any]] = []
+        for (_, identity_value), group in groups.items():
+            if identity_value in existing_identities:
+                skipped.extend(
+                    {'snapshot': item, 'reason': f'{identity_column} 已存在：{identity_value}'}
+                    for item in group
+                )
+                continue
+            inserted.extend(group)
+
+        for snapshot in sorted(inserted, key=lambda item: int(item.get('row_index', 0))):
+            index = max(0, min(int(snapshot.get('row_index', len(current))), len(current)))
+            current.insert(index, dict(snapshot['row']))
+        if inserted:
+            self.write(name, current)
+        return {'inserted': inserted, 'skipped': skipped}
 
     def _backup(self, name: str, csv_path: Path) -> Path:
         '''建立不覆寫的時間戳備份，並清除超過上限的舊檔。'''

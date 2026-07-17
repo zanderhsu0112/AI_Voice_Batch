@@ -98,7 +98,7 @@
 | Task | 狀態 | 執行者 | 日期 | 備註 |
 |---|---|---|---|---|
 | v1.3 基線 | ✅ 完成 | Codex | 2026-07-17 | §1 現況適配完成；確認以 `audition-ux@117472c`（已含 platform-v1.2）為基底建立分支；任務書落盤，AGENTS 音訊回收站紅線與第 11 條生效；既有 dirty worktree 原樣保留且不納入提交 |
-| D0 | ⏳ 待辦 |  |  | 回收站基礎建設 |
+| D0 | ✅ 完成 | Codex | 2026-07-17 | `trash.py` batch 基礎（UTC＋safe name、原路徑結構、SHA-256、CSV 快照、app version、同名序號、失敗搬回）、security 移入／還原路徑對與 trash 禁播、csv_store 依鍵刪列／原序回插（重複鍵略過）；D0 6 passed；完整回歸 108 passed＋1 既有 dirty `run_webui.bat` 契約失敗（未動該檔） |
 | D1 | ⏳ 待辦 |  |  | 角色影響預覽 API |
 | D2 | ⏳ 待辦 |  |  | 角色整體刪除 |
 | D3 | ⏳ 待辦 |  |  | 試聽面單檔刪除 |

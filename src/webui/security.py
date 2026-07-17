@@ -22,6 +22,13 @@ class PathSecurity:
             name: (self.root_dir / name).resolve()
             for name in ('out', 'data', 'logs')
         }
+        self.trash_root = (self.root_dir / 'out' / 'trash').resolve()
+        self.ref_audio_root = (self.root_dir / 'data' / 'ref_audio').resolve()
+
+    @staticmethod
+    def _inside(path: Path, root: Path) -> bool:
+        '''判斷解析後路徑是否等於或位於指定根目錄內。'''
+        return path == root or path.is_relative_to(root)
 
     def resolve(
         self,
@@ -58,8 +65,49 @@ class PathSecurity:
         path = self.resolve(value)
         if not path.is_file():
             raise UnsafePathError('指定路徑不是檔案')
+        if self._inside(path, self.trash_root):
+            raise UnsafePathError('回收站內音檔不提供試聽')
         if path.suffix.lower() not in AUDIO_SUFFIXES:
             raise UnsafePathError('只允許存取音訊檔案')
+        return path
+
+    def resolve_trash_source(self, value: str, *, must_exist: bool = True) -> Path:
+        '''解析移入回收站的來源，只允許 out（排除 trash）與 data/ref_audio。'''
+        path = self.resolve(value, allowed=('out', 'data'), must_exist=must_exist)
+        in_out = self._inside(path, self.allowed_roots['out'])
+        in_ref_audio = self._inside(path, self.ref_audio_root)
+        if self._inside(path, self.trash_root):
+            raise UnsafePathError('回收站內的檔案不可再次移入回收站')
+        if not (in_out or in_ref_audio):
+            raise UnsafePathError('移入回收站的來源只允許 out 或 data/ref_audio')
+        if must_exist and not path.is_file():
+            raise UnsafePathError('移入回收站的來源必須是檔案')
+        return path
+
+    def resolve_trash_destination(self, value: str, *, must_exist: bool = False) -> Path:
+        '''解析回收站目的地，並限制在 out/trash 內。'''
+        path = self.resolve(value, allowed=('out',), must_exist=must_exist)
+        if not self._inside(path, self.trash_root):
+            raise UnsafePathError('回收站目的地只能位於 out/trash')
+        return path
+
+    def resolve_restore_source(self, value: str) -> Path:
+        '''解析還原來源，只接受回收站內已存在的檔案。'''
+        path = self.resolve_trash_destination(value, must_exist=True)
+        if not path.is_file():
+            raise UnsafePathError('還原來源必須是檔案')
+        return path
+
+    def resolve_restore_destination(self, value: str) -> Path:
+        '''解析還原目的地，只允許 out（排除 trash）與 data/ref_audio。'''
+        path = self.resolve(value, allowed=('out', 'data'), must_exist=False)
+        if self._inside(path, self.trash_root):
+            raise UnsafePathError('還原目的地不可位於回收站內')
+        if not (
+            self._inside(path, self.allowed_roots['out'])
+            or self._inside(path, self.ref_audio_root)
+        ):
+            raise UnsafePathError('還原目的地只允許 out 或 data/ref_audio')
         return path
 
 
