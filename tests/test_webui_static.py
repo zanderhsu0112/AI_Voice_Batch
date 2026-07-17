@@ -217,6 +217,12 @@ def test_csv_editor_features_are_embedded() -> None:
         'function openGlobalShortcuts',
         'event.key === "Escape"',
         'location.hash = TAB_SHORTCUTS',
+        'function setCharacterWallFocus',
+        'function moveCharacterWallFocus',
+        'event.key === "Delete"',
+        'event.key === "ContextMenu"',
+        'Shift + F10',
+        '精靈 B 路',
     )
     for marker in expected_markers:
         assert marker in html

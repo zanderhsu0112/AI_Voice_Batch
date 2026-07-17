@@ -1317,15 +1317,18 @@
   <div class="shortcut-grid">
     <kbd>?</kbd><span>從任何工作區開啟本快捷鍵總表</span>
     <kbd>Alt + 1～3</kbd><span>切換 總覽／音色／台詞 工作區</span>
-    <kbd>Alt + 0</kbd><span>開關工具抽屜（連線、檢查、紀錄、維護）</span>
+    <kbd>Alt + 0</kbd><span>開關工具抽屜（連線與檢查、引擎、紀錄、維護）</span>
     <kbd>Ctrl + S</kbd><span>儲存目前畫面的資料表</span>
     <kbd>Esc</kbd><span>關閉浮層、工具抽屜或任務面板</span>
     <kbd>Space</kbd><span>試聽選音：播放／暫停目前候選</span>
-    <kbd>← / →</kbd><span>試聽選音：切換候選</span>
-    <kbd>↑ / ↓</kbd><span>試聽選音：切換 sample 群</span>
-    <kbd>Enter</kbd><span>試聽選音：開啟定音確認框；紀錄頁：套用目前篩選</span>
+    <kbd>← / →</kbd><span>總覽角色卡：左右移動；試聽選音：切換候選</span>
+    <kbd>↑ / ↓</kbd><span>總覽角色卡：上下移動；試聽選音：切換 sample 群</span>
+    <kbd>Enter</kbd><span>總覽角色卡：執行下一步；試聽選音：開啟定音表單</span>
+    <kbd>Enter / Space</kbd><span>焦點在 ⋯ 按鈕時開啟角色動作選單；方向鍵選擇、Esc 關閉</span>
+    <kbd>Shift + F10</kbd><span>焦點在角色卡時開啟 ⋯ 動作選單</span>
     <kbd>A / B</kbd><span>試聽選音：釘選或播放兩張比較卡</span>
-    <kbd>Del</kbd><span>試聽卡：把目前音檔移至回收站</span>
+    <kbd>Del</kbd><span>總覽角色卡：開啟刪除角色流程；試聽卡：把目前音檔移至回收站</span>
+    <kbd>精靈 B 路</kbd><span>總覽「新增角色」→「B 上傳音檔克隆」</span>
   </div>
   <p class="dim">在輸入框、文字區或下拉選單內輸入時，單鍵快捷鍵不會攔截文字。</p>
   <div style="text-align:right;margin-top:16px"><button type="button" id="btn-close-global-shortcuts">關閉</button></div>
@@ -3019,6 +3022,38 @@ function characterCardModel(item) {
   };
 }
 
+let characterWallFocus = "";
+
+function setCharacterWallFocus(card, moveFocus = false) {
+  if (!card) return;
+  const wall = card.closest(".char-wall");
+  if (!wall) return;
+  characterWallFocus = card.dataset.character || "";
+  wall.querySelectorAll(".char-card").forEach(item => {
+    const active = item === card;
+    item.tabIndex = active ? 0 : -1;
+    item.querySelectorAll("[data-char-menu-trigger], [data-next-target]").forEach(button => {
+      button.tabIndex = active ? 0 : -1;
+    });
+    item.querySelectorAll("[role=menuitem]").forEach(button => { button.tabIndex = -1; });
+  });
+  if (moveFocus) {
+    card.focus();
+    card.scrollIntoView({block: "nearest", inline: "nearest"});
+  }
+}
+
+function moveCharacterWallFocus(card, key) {
+  const wall = card.closest(".char-wall");
+  const cards = Array.from(wall?.querySelectorAll(".char-card") || []);
+  const index = cards.indexOf(card);
+  if (index < 0) return;
+  const columns = Math.max(1, String(getComputedStyle(wall).gridTemplateColumns || "").split(/\s+/).filter(Boolean).length);
+  const offsets = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns};
+  const nextIndex = Math.max(0, Math.min(cards.length - 1, index + (offsets[key] || 0)));
+  if (nextIndex !== index) setCharacterWallFocus(cards[nextIndex], true);
+}
+
 function renderCharacterWall(flow) {
   const host = $("#character-wall");
   if (!flow.length) {
@@ -3036,6 +3071,9 @@ function renderCharacterWall(flow) {
   const cards = flow
     .map(item => ({item, model: characterCardModel(item)}))
     .sort((a, b) => a.model.weight - b.model.weight);
+  const focusedCharacter = cards.some(({item}) => item.character_id === characterWallFocus)
+    ? characterWallFocus
+    : cards[0].item.character_id;
   host.innerHTML = `<div class="char-wall">${cards.map(({item, model}) => {
     const refPath = item.profile_ref_exists ? (profileRefPaths.get(item.character_id) || "") : "";
     const source = item.ref_source || profileSources.get(item.character_id) || "";
@@ -3043,7 +3081,7 @@ function renderCharacterWall(flow) {
     const folderPath = item.production_takes > 0
       ? `out/production/${item.character_id}`
       : (item.candidates > 0 ? `out/voice_design_candidates/${item.character_id}` : (source === "upload" ? "data/ref_audio" : "out"));
-    return `<article class="char-card${model.weight === 0 ? " needs-action" : ""}" data-character="${escapeAttr(item.character_id)}">
+    return `<article class="char-card${model.weight === 0 ? " needs-action" : ""}" data-character="${escapeAttr(item.character_id)}" tabindex="${item.character_id === focusedCharacter ? "0" : "-1"}" aria-label="角色 ${escapeAttr(item.character_id)}；${escapeAttr(model.badge)}；下一步：${escapeAttr(model.next.label)}">
       <div class="char-card-head">
         <b title="${escapeAttr(item.character_id)}">${escapeHtml(item.character_id)}</b>
         <span class="char-badge ${model.badgeClass}">${escapeHtml(model.badge)}</span>
@@ -3062,6 +3100,35 @@ function renderCharacterWall(flow) {
       <button type="button" class="char-next" data-next-target="${escapeAttr(model.next.target)}" data-character="${escapeAttr(item.character_id)}">${escapeHtml(model.next.label)}</button>
     </article>`;
   }).join("")}</div>`;
+  const initialCard = host.querySelector(`.char-card[data-character="${CSS.escape(focusedCharacter)}"]`);
+  setCharacterWallFocus(initialCard);
+  host.querySelector(".char-wall").addEventListener("focusin", event => {
+    const card = event.target.closest(".char-card");
+    if (card) setCharacterWallFocus(card);
+  });
+  host.querySelector(".char-wall").addEventListener("keydown", event => {
+    const card = event.target.closest(".char-card");
+    if (!card || event.target !== card || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
+      event.preventDefault();
+      moveCharacterWallFocus(card, event.key);
+      return;
+    }
+    if (event.key === "Enter") {
+      event.preventDefault();
+      card.querySelector("[data-next-target]")?.click();
+      return;
+    }
+    if (event.key === "Delete") {
+      event.preventDefault();
+      openCharacterDelete(card.dataset.character);
+      return;
+    }
+    if ((event.shiftKey && event.key === "F10") || event.key === "ContextMenu") {
+      event.preventDefault();
+      card.querySelector("[data-char-menu-trigger]")?.click();
+    }
+  });
   host.querySelectorAll("[data-next-target]").forEach(button => {
     button.addEventListener("click", () => gotoFlowTarget(button.dataset.nextTarget, button.dataset.character));
   });
@@ -3098,6 +3165,7 @@ function renderCharacterWall(flow) {
         items[nextIndex]?.focus();
       } else if (event.key === "Escape") {
         event.preventDefault();
+        event.stopPropagation();
         menu.hidden = true;
         const trigger = menu.closest(".char-card").querySelector("[data-char-menu-trigger]");
         trigger.setAttribute("aria-expanded", "false");
