@@ -4615,6 +4615,8 @@ const CANDIDATE_VIRTUAL_THRESHOLD = 200;
 const CANDIDATE_WINDOW_SIZE = 60;
 const auditionPlayer = new Audio();
 auditionPlayer.preload = "metadata";
+let sharedAudioLoadedPath = "";
+let sharedAudioObjectUrl = "";
 // 聽過標記（§2.6）：本次瀏覽聽過的候選加小圓點。
 const auditionHeard = new Set();
 
@@ -5299,6 +5301,44 @@ function focusAuditionPath(path) {
   });
 }
 
+function resetSharedAudioSource(path, source) {
+  // 換來源時明確 load()，清掉瀏覽器可能保留的舊 MediaError。
+  auditionPlayer.pause();
+  auditionPlayer.removeAttribute("src");
+  auditionPlayer.load();
+  if (sharedAudioObjectUrl) {
+    URL.revokeObjectURL(sharedAudioObjectUrl);
+    sharedAudioObjectUrl = "";
+  }
+  auditionPlayer.src = source;
+  auditionPlayer.load();
+  sharedAudioLoadedPath = path;
+}
+
+async function playSharedBlobFallback(path, source) {
+  // 少數瀏覽器對 Range／Unicode URL 會誤判格式；同源完整 Blob 作為一次性備援。
+  const response = await fetch(source, {cache: "no-store"});
+  const contentType = String(response.headers.get("content-type") || "").split(";", 1)[0];
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    throw new Error(payload.message || `音訊端點回應 HTTP ${response.status}`);
+  }
+  if (contentType && !contentType.startsWith("audio/")) {
+    throw new Error(`音訊端點回傳了不支援的格式 ${contentType}`);
+  }
+  const blob = await response.blob();
+  if (!blob.size) throw new Error("音訊端點回傳空檔案");
+  if (sharedAudioObjectUrl) URL.revokeObjectURL(sharedAudioObjectUrl);
+  sharedAudioObjectUrl = URL.createObjectURL(blob);
+  auditionPlayer.pause();
+  auditionPlayer.removeAttribute("src");
+  auditionPlayer.load();
+  auditionPlayer.src = sharedAudioObjectUrl;
+  auditionPlayer.load();
+  sharedAudioLoadedPath = path;
+  await auditionPlayer.play();
+}
+
 async function playSharedPath(path) {
   // 共用播放核心：全站唯一 Audio；同 path 再按一次＝暫停（四個試聽場景共用）。
   if (!path) return;
@@ -5309,16 +5349,25 @@ async function playSharedPath(path) {
     updateAuditionPlaybackClasses();
     return;
   }
-  if (auditionPlayer.src !== new URL(source, location.href).href) auditionPlayer.src = source;
+  if (sharedAudioLoadedPath !== path || auditionPlayer.error) {
+    resetSharedAudioSource(path, source);
+  }
   auditionState.audioPath = path;
   auditionState.playingPath = path;
   updateAuditionPlaybackClasses();
   try {
     await auditionPlayer.play();
   } catch (error) {
-    auditionState.playingPath = "";
-    updateAuditionPlaybackClasses();
-    toast(`播放失敗：${error.message}`, "err");
+    try {
+      if (error.name !== "NotSupportedError") throw error;
+      await playSharedBlobFallback(path, source);
+      updateAuditionPlaybackClasses();
+    } catch (fallbackError) {
+      auditionState.playingPath = "";
+      sharedAudioLoadedPath = "";
+      updateAuditionPlaybackClasses();
+      toast(`播放失敗：${fallbackError.message}；請重新整理後再試。`, "err", 6500);
+    }
   }
 }
 

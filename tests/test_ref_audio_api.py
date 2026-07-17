@@ -109,6 +109,7 @@ def test_direct_formats_normalize_to_pcm16_mono_and_support_range(
         headers={'Range': 'bytes=0-31'},
     )
     assert ranged.status_code == 206
+    assert ranged.headers['content-type'].startswith('audio/wav')
     assert len(ranged.content) == 32
 
 
