@@ -15,6 +15,7 @@ from typing import Any
 import soundfile
 
 from pipeline_common import safe_filename_part
+from webui.trash import TrashManager
 
 
 class AudioScanner:
@@ -275,9 +276,76 @@ class AudioScanner:
             )
         )
         self._mark_duplicates(items)
-        groups = self._group_production(items)
+        removed_items = self._removed_production_items(
+            {self._normalized_project_path(item.get('path', '')) for item in items}
+        )
+        display_items = sorted(
+            [*items, *removed_items],
+            key=lambda item: (
+                item['character_id'].casefold(),
+                item['line_id'].casefold(),
+                item['take_number'],
+            ),
+        )
+        groups = self._group_production(display_items)
         self._save_hash_cache()
-        return self._result(items, groups)
+        result = self._result(items, groups)
+        result['removed_count'] = len(removed_items)
+        return result
+
+    def _removed_production_items(self, existing_paths: set[str]) -> list[dict[str, Any]]:
+        '''把 production manifest 中已移除的成品補成不可播放的畫廊狀態卡。'''
+        rows = self._read_csv(self.root_dir / 'logs' / 'production_manifest.csv')
+        latest: dict[str, dict[str, str]] = {}
+        raw_by_key: dict[str, str] = {}
+        for row in rows:
+            status = str(row.get('status') or '').strip().casefold()
+            raw_path = str(row.get('output_path') or '').strip()
+            key = self._normalized_project_path(raw_path)
+            if (
+                not raw_path
+                or not key
+                or key in existing_paths
+                or ('generated' not in status and not status.startswith('skipped'))
+            ):
+                continue
+            latest[key] = row
+            raw_by_key[key] = raw_path
+        states = TrashManager(self.root_dir).file_states(list(raw_by_key.values()))
+        items: list[dict[str, Any]] = []
+        for key, row in latest.items():
+            raw_path = raw_by_key[key]
+            state = states.get(raw_path, 'cleared')
+            if state == 'available':
+                continue
+            try:
+                take_number = int(str(row.get('take') or '0'))
+            except ValueError:
+                take_number = 0
+            items.append(
+                {
+                    'path': raw_path,
+                    'name': Path(raw_path).name,
+                    'duration': 0,
+                    'sample_rate': 0,
+                    'channels': 0,
+                    'frames': 0,
+                    'sha256': '',
+                    'hash12': '',
+                    'duplicate': False,
+                    'duplicate_count': 0,
+                    'character_id': str(row.get('character_id') or '').strip(),
+                    'line_id': str(row.get('line_id') or '').strip(),
+                    'text': str(row.get('text') or '').strip(),
+                    'emotion': str(row.get('emotion') or '').strip(),
+                    'take_number': take_number,
+                    'removed_state': state,
+                    'removed_label': (
+                        '已移除（回收站）' if state == 'trash' else '已移除（已清空）'
+                    ),
+                }
+            )
+        return items
 
     @staticmethod
     def _group_production(items: list[dict[str, Any]]) -> list[dict[str, Any]]:

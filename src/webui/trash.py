@@ -381,6 +381,49 @@ class TrashManager:
             released += int(result['released_size'])
         return {'removed_batches': removed, 'released_size': released}
 
+    def file_states(self, source_paths: Sequence[str]) -> dict[str, str]:
+        '''判斷原路徑目前可用、仍在回收站，或已不在回收站。'''
+        keys: dict[str, str] = {}
+        states: dict[str, str] = {}
+        for raw in source_paths:
+            value = str(raw or '').strip()
+            if not value:
+                continue
+            candidate = Path(value)
+            resolved = (
+                candidate if candidate.is_absolute() else self.root_dir / candidate
+            ).resolve(strict=False)
+            try:
+                key = resolved.relative_to(self.root_dir).as_posix().casefold()
+            except ValueError:
+                key = resolved.as_posix().casefold()
+            keys[value] = key
+            states[value] = 'available' if resolved.is_file() else 'cleared'
+
+        missing_keys = {key for raw, key in keys.items() if states[raw] == 'cleared'}
+        if not missing_keys or not self.trash_root.exists():
+            return states
+        for directory in self.trash_root.iterdir():
+            if not directory.is_dir():
+                continue
+            try:
+                payload = self._read_manifest(directory)
+            except TrashError:
+                continue
+            for entry in payload.get('files', []):
+                source_key = str(entry.get('source_relative_path') or '').casefold()
+                if source_key not in missing_keys:
+                    continue
+                trash_path = self.trash_root / str(entry.get('trash_relative_path') or '')
+                if trash_path.is_file():
+                    for raw, key in keys.items():
+                        if key == source_key and states[raw] == 'cleared':
+                            states[raw] = 'trash'
+                    missing_keys.discard(source_key)
+            if not missing_keys:
+                break
+        return states
+
     @staticmethod
     def _snapshot_key(snapshot: Mapping[str, Any]) -> tuple[str, int, str, str]:
         '''建立 CSV 快照在 manifest 內的穩定識別鍵。'''

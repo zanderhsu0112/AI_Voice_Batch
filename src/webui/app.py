@@ -42,6 +42,8 @@ LOG_FILES = {
     'errors': 'errors.csv',
 }
 
+LOG_AUDIO_PATH_COLUMNS = ('output_path', 'output_wav', 'wav_path')
+
 CHARACTER_DELETE_SCOPES = (
     'candidates',
     'production',
@@ -232,10 +234,38 @@ def query_log_rows(
             reverse=sort_dir.casefold() == 'desc',
         )
     total = len(rows)
+    page_rows = rows[offset:offset + limit]
+    if name != 'errors':
+        row_paths = [
+            next(
+                (
+                    str(row.get(column) or '').strip()
+                    for column in LOG_AUDIO_PATH_COLUMNS
+                    if str(row.get(column) or '').strip()
+                ),
+                '',
+            )
+            for row in page_rows
+        ]
+        states = TrashManager(Path(root_dir)).file_states(
+            [path for path in row_paths if path]
+        )
+        for row, audio_path in zip(page_rows, row_paths):
+            if not audio_path:
+                continue
+            state = states.get(audio_path, 'cleared')
+            row['_file_state'] = state
+            row['_file_status'] = (
+                '可播放'
+                if state == 'available'
+                else '已移除（回收站）'
+                if state == 'trash'
+                else '已移除（已清空）'
+            )
     return {
         'name': name,
         'columns': columns,
-        'rows': rows[offset:offset + limit],
+        'rows': page_rows,
         'offset': offset,
         'limit': limit,
         'total': total,

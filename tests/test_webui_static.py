@@ -320,3 +320,19 @@ def test_d4_trash_panel_has_safe_restore_purge_clear_and_cleanup_controls() -> N
         'if (section === "maintenance") loadTrash()',
     ):
         assert marker in html
+
+
+def test_d5_removed_audio_uses_status_labels_without_trash_playback() -> None:
+    '''D5 紀錄與畫廊以不可播放狀態卡呈現回收站／已清空歷史。'''
+    html = INDEX_HTML.read_text(encoding='utf-8')
+
+    for marker in (
+        'take.removed_state',
+        'class="candidate-card take-card removed-audio-card"',
+        'escapeHtml(take.removed_label)',
+        'row._file_state !== "available"',
+        'escapeHtml(row._file_status)',
+        'payload.removed_count',
+        'take => !take.removed_state',
+    ):
+        assert marker in html
