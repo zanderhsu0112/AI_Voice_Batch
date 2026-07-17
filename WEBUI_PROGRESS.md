@@ -104,7 +104,7 @@
 | D3 | ✅ 自動部分完成 | Codex | 2026-07-17 | `POST /api/audio/trash`：profile ref 一律 409 阻擋、take_selection 先回警告再由 toast 明確續行；同日單檔彙整同一 files batch，指定路徑 undo 不會連帶還原同 batch 其他檔。候選／畫廊／行內／精靈共用 ⋯ 選單與 Del（輸入欄位不攔截），刪除與復原後重掃並保留聽過標記。針對測試 24 passed、node check OK；完整回歸 118 passed＋同一既有 dirty bat 失敗。[人工] 全鍵盤與波形即時回復留待 Phase D 驗收 |
 | D4 | ✅ 自動部分完成 | Codex | 2026-07-17 | 工具抽屜「回收站」顯示總容量、batch 時間／動作／角色／筆數／大小與檔案明細；整批還原沿用逐項衝突報告，單 batch 永久刪除採 0.7 秒防連點後再按一次並由 API 驗證「永久刪除」，清空需輸入「清空」。`webui_config.json` 新增預設關閉的 `trash_auto_cleanup`（1～3650 天），FastAPI lifespan 啟動時尊重設定。D4 針對測試 27 passed、node check OK；完整回歸 122 passed＋同一既有 dirty bat 失敗。[人工] 實際磁碟空間與面板操作留待 Phase D 驗收 |
 | D5 | ✅ 自動部分完成 | Codex | 2026-07-17 | 四類紀錄的音檔欄由後端比對原位與 trash manifest，標示「已移除（回收站）」／「已移除（已清空）」且不回傳 trash 播放路徑；production 畫廊從 append-only manifest 補不可播放的歷史 placeholder，實體 count／統計不納入 placeholder，刪角色後仍可檢視生成史。D5 針對測試 27 passed、node check OK；完整回歸 125 passed＋同一既有 dirty bat 失敗。[人工] 紀錄四頁籤／畫廊 console 零錯誤留待 Phase D 驗收 |
-| D Gate | ⚠️ 等待確認 | Codex | 2026-07-17 | 自動項完成：127 passed；唯一失敗為使用者既有 dirty `run_webui.bat` 契約差異。六個 run_pipeline action 與兩支批次腳本 `--help` 皆 exit 0，CLI `check` exit 0，ComfyUI queue 0/0；還原衝突、profile ref 阻擋、AKI/LUNA/BOSS impact 計數、manifest 不變皆有自動測試。待使用者完成 D 的 [人工] 走查並裁決 D-A01 後，才進 Phase R。 |
+| D Gate | ✅ 人工功能通過／待紅線裁決 | Codex＋使用者 | 2026-07-17 | 自動項完成：127 passed；唯一失敗為使用者既有 dirty `run_webui.bat` 契約差異。六個 run_pipeline action 與兩支批次腳本 `--help` 皆 exit 0，CLI `check` exit 0，ComfyUI queue 0/0；還原衝突、profile ref 阻擋、AKI/LUNA/BOSS impact 計數、manifest 不變皆有自動測試。使用者已回報角色刪除、單檔 undo、回收站與已移除狀態皆正常；D2 繼承欄錨點修正後重測通過。僅餘 D-A01 暫存音訊 unlink 的範圍裁決。 |
 | R1 | ⏳ 待辦 |  |  | 參考音檔上傳與驗證 API |
 | R2 | ⏳ 待辦 |  |  | 從參考音檔建立／更新 profile |
 | R3 | ⏳ 待辦 |  |  | 克隆試聽腳本、任務與 UI；實際生成前需使用者同意 |
