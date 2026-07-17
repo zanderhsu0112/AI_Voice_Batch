@@ -110,7 +110,7 @@
 | R3 | ✅ 完成 | Codex | 2026-07-17 | 新增 `clone_preview.py`：正式 profile／未落檔 ref 兩路、active 引擎、穩定 seed、UTC 檔名、不覆寫、30 秒上限、`preview_log.csv` 隔離、失敗寫 errors；jobs 增 `clone_preview` 單一併發／串流／取消與欄位驗證。音色工作區改為「上傳或選檔→填逐字稿→克隆試聽→完成建立」，完成前不寫 profile，播放卡沿用共用波形／seek。mock、Range、production 隔離、六指令 `--help` 與紅線測試通過；完整回歸 176 passed，唯一失敗仍為使用者既有 dirty `run_webui.bat` 契約差異。經使用者同意，以「美人魚夏日賽蓮」實機生成 5.04 秒／24 kHz／mono 試聽；Range 206、preview_log 1 列、production manifest 零命中、無活動 tmp、ComfyUI 佇列歸零。 |
 | R4 | ✅ 自動完成 | Codex | 2026-07-17 | 新增角色精靈第 2 步分 A「文字描述設計」／B「上傳音檔克隆」；A 預設且原生成→候選→定音路徑不變，B 共用 upload／clone_preview／profile-from-ref API，只有試聽滿意按「完成建立」才落 profile，完成 CTA 直達台詞。音色工作區保留第二入口；總覽卡、左欄與定音列顯示 `設計／克隆` 來源徽章，flow 與 `ref_source` 一致；角色 ⋯ 補「更換參考音檔／克隆試聽」。R4 針對測試 20 passed、Node 語法通過；完整回歸 177 passed，唯一失敗仍為使用者既有 dirty `run_webui.bat` 契約差異。[人工] B 路到第一個 production take 納入 S5 E2E。 |
 | R5 | ✅ 完成 | Codex | 2026-07-17 | 經使用者授權 `run_pipeline.py` 最小例外：原六大健康面向順序不減，環境區新增 `data/ref_audio/` 存在／可寫 probe 與 ffmpeg pass／warn（缺少只影響 mp3/m4a）；profile 缺 ref 訊息區分 candidate／upload 並給對應下一步；Outputs 新增 clone preview wav／preview_log 筆數。追蹤 `data/ref_audio/.gitkeep` 確保新 clone 目錄存在。R5 針對測試 30 passed；實際 CLI 與 Web 同步顯示目錄可寫、ffmpeg 可用、preview 1 wav／1 log；完整回歸 182 passed，唯一失敗仍為使用者既有 dirty `run_webui.bat` 契約差異。 |
-| S0 | ⏳ Gate |  |  | 精簡裁決清單；使用者勾選後才進 S1–S5 |
+| S0 | ✅ 完成 | Codex＋使用者 | 2026-07-17 | 使用者裁決「照建議」：執行紀錄 chips 單頁、預估摘要收合、移除音色左欄重複新增角色、抽屜六組整併四組、冒煙／克隆副標；Phase C 舊網址相容映射與歷史 manifest 不動。完整勾選表已寫入 `CHARACTER_LIFECYCLE_TASKS.md` §10。 |
 | S1 | ⏳ 待辦 |  |  | 角色卡動作整併 |
 | S2 | ⏳ 待辦 |  |  | 對話框最少化與 undo 一致化 |
 | S3 | ⏳ 待辦 |  |  | 文案、空狀態與術語一致化 |
