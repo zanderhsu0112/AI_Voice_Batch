@@ -7,6 +7,7 @@ import html
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import uuid
@@ -32,12 +33,15 @@ VOICE_DESIGN_CSV = DATA_DIR / "voice_design.csv"
 VOICE_SELECTION_CSV = DATA_DIR / "voice_selection.csv"
 VOICE_PROFILES_CSV = DATA_DIR / "voice_profiles.csv"
 SCRIPT_CSV = DATA_DIR / "script.csv"
+REF_AUDIO_DIR = DATA_DIR / "ref_audio"
 
 VOICE_DESIGN_WORKFLOW = WORKFLOW_DIR / "qwen_tts_voice_design_api.json"
 REFERENCE_WORKFLOW = WORKFLOW_DIR / "qwen_tts_reference_voice_api.json"
 
 VOICE_DESIGN_OUT = OUT_DIR / "voice_design_candidates"
 PRODUCTION_OUT = OUT_DIR / "production"
+CLONE_PREVIEW_OUT = OUT_DIR / "clone_preview"
+CLONE_PREVIEW_LOG = CLONE_PREVIEW_OUT / "preview_log.csv"
 
 VOICE_DESIGN_MANIFEST = LOG_DIR / "voice_design_manifest.csv"
 PRODUCTION_MANIFEST = LOG_DIR / "production_manifest.csv"
@@ -161,12 +165,19 @@ def check_profiles() -> list[str]:
     for row in read_csv_rows(VOICE_PROFILES_CSV):
         character_id = row.get("character_id", "")
         ref_audio_path = row.get("ref_audio_path", "").strip()
+        ref_source = row.get('ref_source', '').strip()
+        if not ref_source:
+            normalized = ref_audio_path.replace('\\', '/').casefold()
+            ref_source = 'upload' if normalized.startswith('data/ref_audio/') else 'candidate'
+        source_label = 'upload' if ref_source == 'upload' else 'candidate'
         path = Path(ref_audio_path)
         resolved_path = path if path.is_absolute() else ROOT_DIR / path
         if not ref_audio_path:
-            messages.append(f"[缺 ref_audio_path] {character_id}")
+            messages.append(f"[缺 ref_audio_path] {character_id}（{source_label}）")
         elif not resolved_path.exists():
-            messages.append(f"[找不到 reference wav] {character_id}: {resolved_path}")
+            messages.append(
+                f"[找不到 {source_label} reference wav] {character_id}: {resolved_path}"
+            )
     return messages
 
 
@@ -317,12 +328,17 @@ def collect_csv_section() -> dict[str, Any]:
             )
 
     for message in check_profiles():
+        upload_source = 'upload reference wav' in message
         items.append(
             _check_item(
                 "warn",
                 message,
                 message,
-                "到「試聽選音」重新選音後套用，或到「角色檔案」修正 ref_audio_path。",
+                (
+                    "到音色工作區重新上傳參考音檔，或修正 ref_audio_path。"
+                    if upload_source
+                    else "到「試聽選音」重新選音後套用，或到「角色檔案」修正 ref_audio_path。"
+                ),
             )
         )
     return {"id": "csv", "title": "CSV", "items": items}
@@ -332,6 +348,18 @@ def collect_outputs_section() -> dict[str, Any]:
     """蒐集輸出 wav 數量與 manifest / errors 統計。"""
     voice_design_count = len(list(VOICE_DESIGN_OUT.rglob("*.wav"))) if VOICE_DESIGN_OUT.exists() else 0
     production_count = len(list(PRODUCTION_OUT.rglob("*.wav"))) if PRODUCTION_OUT.exists() else 0
+    clone_preview_count = (
+        len(
+            [
+                path
+                for path in CLONE_PREVIEW_OUT.rglob('*.wav')
+                if '__comfy_tmp' not in path.name
+            ]
+        )
+        if CLONE_PREVIEW_OUT.exists()
+        else 0
+    )
+    clone_preview_log_count = len(read_csv_rows(CLONE_PREVIEW_LOG))
     voice_manifest = dict(count_manifest_status(VOICE_DESIGN_MANIFEST))
     production_manifest = dict(count_manifest_status(PRODUCTION_MANIFEST))
     error_count = len(read_csv_rows(ERRORS_CSV))
@@ -339,6 +367,8 @@ def collect_outputs_section() -> dict[str, Any]:
     items = [
         _check_item("pass", f"voice design wav: {voice_design_count}"),
         _check_item("pass", f"production wav: {production_count}"),
+        _check_item("pass", f"clone preview wav: {clone_preview_count}"),
+        _check_item("pass", f"clone preview log: {clone_preview_log_count}"),
         _check_item("pass", f"voice manifest: {voice_manifest}"),
         _check_item("pass", f"production manifest: {production_manifest}"),
         _check_item("pass", f"errors: {error_count}"),
@@ -350,6 +380,8 @@ def collect_outputs_section() -> dict[str, Any]:
         "stats": {
             "voice_design_wav": voice_design_count,
             "production_wav": production_count,
+            "clone_preview_wav": clone_preview_count,
+            "clone_preview_log": clone_preview_log_count,
             "voice_design_manifest": voice_manifest,
             "production_manifest": production_manifest,
             "errors": error_count,
@@ -361,6 +393,51 @@ def collect_environment_section() -> dict[str, Any]:
     """蒐集執行環境：Python／conda、必要與選用依賴、config 檔存在性（P4 doctor）。"""
     items: list[dict[str, str]] = []
     items.append(_check_item("pass", f"[OK] Python {sys.version.split()[0]}：{sys.executable}"))
+
+    # v1.3 R5：上傳目錄是克隆入口的必要本機資源；用非音訊 probe 驗證可寫後立即清理。
+    if not REF_AUDIO_DIR.exists():
+        items.append(
+            _check_item(
+                'fail',
+                f'[缺目錄] 參考音檔上傳目錄不存在：{REF_AUDIO_DIR}',
+                fix='請建立 data/ref_audio/，並確認目前使用者可寫入。',
+            )
+        )
+    elif not REF_AUDIO_DIR.is_dir():
+        items.append(
+            _check_item(
+                'fail',
+                f'[失敗] 參考音檔上傳路徑不是資料夾：{REF_AUDIO_DIR}',
+                fix='請移開同名檔案並建立 data/ref_audio/ 資料夾。',
+            )
+        )
+    else:
+        probe_path = REF_AUDIO_DIR / f'.avb_write_probe_{uuid.uuid4().hex}.tmp'
+        try:
+            probe_path.write_bytes(b'probe')
+            probe_path.unlink()
+            items.append(_check_item('pass', f'[OK] 參考音檔上傳目錄可寫：{REF_AUDIO_DIR}'))
+        except OSError as error:
+            items.append(
+                _check_item(
+                    'fail',
+                    f'[失敗] 參考音檔上傳目錄不可寫：{error}',
+                    fix='請檢查 data/ref_audio/ 的檔案系統權限。',
+                )
+            )
+
+    # ffmpeg 只擴充 mp3/m4a；缺少時是明確降級，不阻斷 wav/flac/ogg 主流程。
+    ffmpeg_path = shutil.which('ffmpeg')
+    if ffmpeg_path:
+        items.append(_check_item('pass', f'[OK] ffmpeg：{ffmpeg_path}（可上傳 mp3／m4a）'))
+    else:
+        items.append(
+            _check_item(
+                'warn',
+                '[未偵測] ffmpeg（mp3／m4a 上傳停用；wav／flac／ogg 仍可用）',
+                fix='需要 mp3／m4a 時請安裝 ffmpeg 並加入 PATH。',
+            )
+        )
 
     conda_env = os.environ.get("CONDA_DEFAULT_ENV", "")
     if conda_env:

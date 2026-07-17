@@ -77,6 +77,7 @@ D:\AI_Voice_Batch\
 │   ├── voice_selection.csv        # 【階段①→② 橋接】選音表（voice-design 後自動產生/更新）
 │   ├── voice_profiles.csv         # 【階段② 輸入】角色 reference voice 定案表
 │   ├── script.csv                 # 【階段② 輸入】正式台詞表
+│   ├── ref_audio\                 # v1.3 使用者上傳並正規化的克隆參考音檔
 │   └── backups\                   # CSV 寫入前備份（每表保留 30 份）
 │
 ├── workflows\                     # ComfyUI 匯出的 API 格式 workflow JSON（見 §6）
@@ -387,6 +388,8 @@ v1.1 依 `docs/archive/WEBUI_UX_TASKS.md` 完成 UX 簡化：角色為中心、�
 v1.1 新增式後端擴充（CSV 格式與 CLI 相容性零改動）：`/api/selection/apply` 接受可選 `character_id`（一步定音只套用單一角色；`run_pipeline.apply_selection` 支援 `character_ids` 子集，CLI 全表行為不變）；`/api/production/plan` 回應含 `lines[]` 逐列彙總（exists／pending／missing_profile，供台詞狀態欄）；`/api/logs/{name}` 支援 `line_id`／`voice_id` 篩選（errors.csv 的 line_id 欄同時承載 voice_design 的 voice_id）；`webui_config.json` 增 `expert_mode` 與 `last_defaults`（候選數、take 數、常用情緒）。
 
 v1.3 R1～R3 新增式後端擴充：`POST /api/ref_audio/upload` 把 wav／flac／ogg（有 ffmpeg 時另含 mp3／m4a）正規化至 `data/ref_audio/`；`POST /api/profile/from_ref` 以白名單音檔＋必填逐字稿 upsert `voice_profiles.csv`，寫入 active `engine` 與 `ref_source`。更換 ref 只改 profile 指標，舊上傳檔保留並列於角色 impact。`clone_preview` 可用既有 profile，或在正式 profile 尚未寫入前接收暫存 ref 參數；輸出可經共用 Range 播放／波形／seek 元件試聽，但不納入 production 統計、畫廊或 manifest。
+
+v1.3 R5 doctor 沿用原六大面向並同步供 CLI `check` 與 Web 卡片：環境區檢查 `data/ref_audio/` 存在且可寫、ffmpeg 有無（缺少只 warn，影響 mp3／m4a）；CSV 區的缺 ref 訊息區分 `candidate`／`upload` 並提供對應下一步；Outputs 增 `clone preview wav` 與 `clone preview log` 統計。
 
 ### 11.4 安全與效能
 
