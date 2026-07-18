@@ -121,9 +121,9 @@
 | Task | 狀態 | 執行者 | 日期 | 備註 |
 |---|---|---|---|---|
 | v1.4 基線 | ✅ 完成 | Claude Code | 2026-07-18 | §1 現況適配完成；確認以 `lifecycle-v1.3`（61 ahead／0 behind master，已含 Phase D 回收站＋Phase R 克隆/參考音）為基底建立 `storage-v1.4`。依賴全備：`trash.py`／`security.py` 回收站白名單、`ref_audio.py`／`clone_preview.py`／`data/ref_audio`／`out/clone_preview` 均在，A + B0–B4 皆不需待接，僅 B5 選配須另行同意。任務書落盤 `STORAGE_TASKS.md`，AGENTS.md 增補第 12 條。既有 dirty worktree（data/logs CSV、run_webui.bat、未追蹤 scripts/）原樣保留不納入提交。 |
-| A0 | ⏳ 待辦 | — | — | 安全框架與依賴聲明：A 系列保證唯讀（只 stat／walk），對音訊零 unlink／move；保護清單同 §2 |
-| A1 | ⏳ 待辦 | — | — | `GET /api/storage/report` 用量掃描＋「儲存空間」面板；使用中 vs 未選用以 CSV 交叉比對；兩個醒目數字（可立即釋放／掃描後可回收） |
-| A2 | ⏳ 待辦 | — | — | 外部模型快取偵測（HuggingFace／ModelScope／ComfyUI models）唯讀報告，無刪除入口 |
+| A0 | ✅ 完成 | Claude Code | 2026-07-18 | `src/webui/storage.py` 全程唯讀（只 stat／os.walk），紅線稽核：新增碼零 unlink／remove／rmtree／move／rename／寫檔（唯一匹配為描述「不做什麼」的 docstring）。保護清單同 §2，保護類只計大小不列入可回收。 |
+| A1 | ✅ 完成 | Claude Code | 2026-07-18 | `GET /api/storage/report`（StorageReporter，重用 AudioScanner 的 CSV 讀取與路徑正規化）＋維護分組「儲存空間」面板：兩個醒目數字（可立即釋放／掃描後可回收）、9 類分類表（大小・可回收・回收方式 chip）、前端快取只由「重新掃描」刷新。實料驗證與 du 一致：trash 6.16MB/36、candidates 16.92MB/104、clone_preview 2.08MB、production 22.55MB。使用中 vs 未選用交叉比對正確：使用中 1（受保護）、已定音角色未選用 40（可回收）、未定音角色 63（pending 不列入）。即時釋放 7.71MB／移入回收站可回收 6.28MB。node --check OK、實伺服器端到端 200＋UTF-8 正確。[人工] 面板視覺與 du 目測納入 E2E。 |
+| A2 | ✅ 完成 | Claude Code | 2026-07-18 | 外部模型快取偵測（HF_HOME/HF_HUB_CACHE→~/.cache/huggingface/hub、MODELSCOPE_CACHE→~/.cache/modelscope、comfy.input_dir 父層/models 及常見位置）唯讀報告，面板底部「外部資產（不由本工具管理）」區塊，全程無刪除入口。註記：家用機可攜版 ComfyUI 在 D:，因 app_config.json 未設定 comfy.input_dir 故未自動偵測到 models 目錄；使用者可設定該路徑或於 ComfyUI 端自行管理。 |
 | B0 | ⏳ 待辦 | — | — | 快取與可再生檔清理（__pycache__／*.pyc／.hash_cache.json／webui_test.log／node_modules），非音訊、單確認 |
 | B1 | ⏳ 待辦 | — | — | 回收站清空的儲存整合（複用 D4）；單 batch 選擇性永久刪＋每 batch 大小顯示（若尚缺） |
 | B2 | ⏳ 待辦 | — | — | `POST /api/storage/reclaim/candidates` 未選用候選移入 trash，逐角色預覽；保護選用者＋profile ref。先單角色驗證再開放全部 |
