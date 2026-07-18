@@ -33,6 +33,7 @@ from webui.ref_audio import (
     ref_audio_service,
 )
 from webui.scan import AudioScanner, audio_scanner
+from webui.storage import StorageReporter, storage_reporter
 from webui.security import AUDIO_SUFFIXES, PathSecurity, UnsafePathError, path_security
 from webui.settings import SettingsStore, SettingsValidationError, settings_store
 from webui.trash import TrashError, TrashManager, trash_manager
@@ -1356,6 +1357,64 @@ def create_app(
         '''掃描正式成品；with_hash 會補算尚未快取的 sha256。'''
         target_scanner = scanner or audio_scanner
         return JSONResponse(target_scanner.scan_production(with_hash=with_hash))
+
+    @app.get('/api/storage/report')
+    def api_storage_report() -> JSONResponse:
+        '''儲存空間盤點（唯讀）：各消耗點大小、可回收量、外部快取；不刪除任何檔案。'''
+        target_scanner = scanner or audio_scanner
+        reporter = (
+            storage_reporter
+            if target_scanner is audio_scanner
+            else StorageReporter(target_scanner.root_dir, scanner=target_scanner)
+        )
+        return JSONResponse(reporter.report())
+
+    def active_storage_reporter() -> StorageReporter:
+        '''依測試注入或正式根目錄取得盤點器（重用同一掃描器）。'''
+        target_scanner = scanner or audio_scanner
+        if target_scanner is audio_scanner:
+            return storage_reporter
+        return StorageReporter(target_scanner.root_dir, scanner=target_scanner)
+
+    @app.post('/api/storage/reclaim/caches')
+    def api_storage_reclaim_caches() -> JSONResponse:
+        '''B0：清可再生快取（非音訊，直接刪）；下次掃描自動重建。'''
+        try:
+            result = active_storage_reporter().clear_caches()
+        except OSError as error:
+            return JSONResponse(status_code=500, content={'message': f'清理快取失敗：{error}'})
+        return JSONResponse(result)
+
+    @app.post('/api/storage/reclaim/candidates')
+    def api_storage_reclaim_candidates(payload: dict[str, Any] | None = None) -> JSONResponse:
+        '''B2：把未選用候選逐角色移入回收站；使用中候選保護、未定音角色略過、忙碌角色跳過。'''
+        character_ids: list[str] | None = None
+        if payload is not None and payload.get('character_ids') is not None:
+            raw = payload.get('character_ids')
+            if not isinstance(raw, list) or not all(isinstance(item, str) for item in raw):
+                return JSONResponse(
+                    status_code=422, content={'message': 'character_ids 必須是字串陣列'}
+                )
+            character_ids = raw
+        target_manager = manager or job_manager
+        try:
+            result = active_storage_reporter().reclaim_candidates(
+                active_trash_manager(),
+                character_ids=character_ids,
+                is_busy=target_manager.involves_character,
+            )
+        except (TrashError, UnsafePathError, OSError) as error:
+            return JSONResponse(status_code=500, content={'message': f'回收候選失敗：{error}'})
+        return JSONResponse(result)
+
+    @app.post('/api/storage/reclaim/clone-previews')
+    def api_storage_reclaim_clone_previews() -> JSONResponse:
+        '''B3：把克隆試聽暫存 wav 移入回收站；preview_log.csv 保留。'''
+        try:
+            result = active_storage_reporter().reclaim_clone_previews(active_trash_manager())
+        except (TrashError, UnsafePathError, OSError) as error:
+            return JSONResponse(status_code=500, content={'message': f'回收克隆試聽失敗：{error}'})
+        return JSONResponse(result)
 
     @app.get('/api/audio')
     def api_audio(request: Request, path: str = Query(...)) -> Response:

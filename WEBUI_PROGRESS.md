@@ -124,11 +124,11 @@
 | A0 | ✅ 完成 | Claude Code | 2026-07-18 | `src/webui/storage.py` 全程唯讀（只 stat／os.walk），紅線稽核：新增碼零 unlink／remove／rmtree／move／rename／寫檔（唯一匹配為描述「不做什麼」的 docstring）。保護清單同 §2，保護類只計大小不列入可回收。 |
 | A1 | ✅ 完成 | Claude Code | 2026-07-18 | `GET /api/storage/report`（StorageReporter，重用 AudioScanner 的 CSV 讀取與路徑正規化）＋維護分組「儲存空間」面板：兩個醒目數字（可立即釋放／掃描後可回收）、9 類分類表（大小・可回收・回收方式 chip）、前端快取只由「重新掃描」刷新。實料驗證與 du 一致：trash 6.16MB/36、candidates 16.92MB/104、clone_preview 2.08MB、production 22.55MB。使用中 vs 未選用交叉比對正確：使用中 1（受保護）、已定音角色未選用 40（可回收）、未定音角色 63（pending 不列入）。即時釋放 7.71MB／移入回收站可回收 6.28MB。node --check OK、實伺服器端到端 200＋UTF-8 正確。[人工] 面板視覺與 du 目測納入 E2E。 |
 | A2 | ✅ 完成 | Claude Code | 2026-07-18 | 外部模型快取偵測（HF_HOME/HF_HUB_CACHE→~/.cache/huggingface/hub、MODELSCOPE_CACHE→~/.cache/modelscope、comfy.input_dir 父層/models 及常見位置）唯讀報告，面板底部「外部資產（不由本工具管理）」區塊，全程無刪除入口。註記：家用機可攜版 ComfyUI 在 D:，因 app_config.json 未設定 comfy.input_dir 故未自動偵測到 models 目錄；使用者可設定該路徑或於 ComfyUI 端自行管理。 |
-| B0 | ⏳ 待辦 | — | — | 快取與可再生檔清理（__pycache__／*.pyc／.hash_cache.json／webui_test.log／node_modules），非音訊、單確認 |
-| B1 | ⏳ 待辦 | — | — | 回收站清空的儲存整合（複用 D4）；單 batch 選擇性永久刪＋每 batch 大小顯示（若尚缺） |
-| B2 | ⏳ 待辦 | — | — | `POST /api/storage/reclaim/candidates` 未選用候選移入 trash，逐角色預覽；保護選用者＋profile ref。先單角色驗證再開放全部 |
-| B3 | ⏳ 待辦 | — | — | `POST /api/storage/reclaim/clone-previews` 克隆試聽暫存移入 trash；自動清理設定預設關閉 |
-| B4 | ⏳ 待辦 | — | — | `POST /api/storage/reclaim/orphan-refs` 孤兒參考音檔移入 trash；被引用者一律保護 |
+| B0 | ✅ 完成 | Claude Code | 2026-07-18 | `POST /api/storage/reclaim/caches`＋面板「清理快取」按鈕（一次確認）：刪 __pycache__／*.pyc／.hash_cache.json／webui_test.log，副檔名防呆絕不碰音訊、rmtree 前再 walk 確認無音訊。實測釋放 1.56MB／85 檔、零錯誤，下次掃描自動重建。node_modules 目前不存在故不出現。 |
+| B1 | ✅ 完成（整合） | Claude Code | 2026-07-18 | 儲存面板↔回收站互通：trash 列以 empty_trash 呈現「清空即釋放」＋「前往回收站」按鈕捲動至回收站面板；單 batch 選擇性永久刪與每 batch 大小顯示 D4 已具備，清空沿用「輸入清空」守門（唯一不可逆點、使用者親自觸發）。 |
+| B2 | ✅ 完成 | Claude Code | 2026-07-18 | `POST /api/storage/reclaim/candidates`（storage.py 計算、呼叫 trash.py 移動）＋面板「回收未選用」逐角色預覽對話框＋undo toast。守門：使用中候選＋profile ref 保護、未定音角色略過（not_finalized）、忙碌角色 involves_character 跳過（busy）。實料 E2E：美人魚夏日賽蓮 40 未選用移入 trash、選用 1 保留（41→1）、回收站可見、整批復原 conflicts 0／missing 0、候選回復 41、trash 淨零。 |
+| B3 | ✅ 完成（自動清理設定待接） | Claude Code | 2026-07-18 | `POST /api/storage/reclaim/clone-previews`＋面板「回收」按鈕＋undo toast：out/clone_preview 的 9 個 wav 移入 trash、preview_log.csv 保留、復原後回復 10。實料 E2E round-trip conflicts 0／missing 0。[待接] 「超過 N 天自動移入回收站」設定：暫緩，避免在無 pytest 的家用機動 settings.py 驗證；手動「回收」按鈕已達成回收目的，自動排程可日後補。 |
+| B4 | ⏳ 未選（目前無孤兒） | — | 2026-07-18 | 使用者本輪未選 B4；且 data/ref_audio 目前無任何孤兒上傳（報告不出現此列）。日後有「更換參考音檔」殘留時再實作 `POST /api/storage/reclaim/orphan-refs`。 |
 | B5 | ⏸ 選配 | — | — | 紀錄歷史歸檔輪替；預設不啟用，須使用者明確同意，且以 D5 走查為硬關卡 |
 
 ## v1.1 修正紀錄
