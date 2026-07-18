@@ -117,6 +117,20 @@
 | S4 | ✅ 完成 | Codex | 2026-07-17 | `?` 總表補 Del 的角色／音檔雙語意、⋯ 的 Enter／Space／Shift+F10 與精靈 B 路入口。總覽角色卡牆新增 roving focus：一次只有目前卡及其主操作進入 Tab 順序，方向鍵依實際網格欄數移動，Enter 執行唯一下一步，Del 開刪除角色影響預覽，輸入控制不攔截；⋯ 選單維持方向鍵／Home／End／Esc。前端語法、角色刪除與單檔回收站回歸 21 passed。人工走查先後回報 `The element has no supported sources` 與中文輸出路徑變成 `���F`：實料確認 upload／preview 均為 PCM16 WAV，且正確中文 URL 回 206 `audio/wav`；共用播放器換來源時強制 `load()` 並以同源 Blob 備援，Web 任務子程序另強制 UTF-8，避免 Windows CP950 progress JSON 破壞中文檔名；相關回歸 51 passed，使用者重啟 WebUI 後確認中文克隆試聽播放正常。[人工] 全鍵盤 B 路→1 take→試聽→刪除→undo 納入 S5。 |
 | S5 | ✅ 完成 | Codex | 2026-07-17 | PROJECT_OVERVIEW §14.3 已完成 v1.2→v1.3 逐項功能保全對照，§11.2 同步現行四工作區／工具資訊架構，§14.4 記錄走查。收尾完整回歸 185 passed；唯一失敗仍為使用者既有 dirty `run_webui.bat` 字串契約差異，未納入本任務修改。實際 CLI check exit 0（Comfy 8000／queue 0／ref upload／ffmpeg／clone preview 統計正常；AKI、LUNA 另有 candidate ref 缺檔警告）；實料 impact 與直接計數一致：AKI 0/3、LUNA 0/3、BOSS 0/0。還原衝突、ref 阻擋、manifest 不動、Range、六指令 help、progress 協議與音訊刪除稽核均通過。人工已驗：上傳 ref → 克隆試聽 → 完成建立 → 台詞工作區生成 3 takes，播放正常且音色與參考一致；畫廊以鍵盤完成單 take `Del → 復原 → 再 Del`，回收站正確顯示該檔；角色預設全選刪除後卡片／統計即時更新、紀錄顯示「已移除」且無 404，還原後角色卡、CSV 與音檔完整回復；回收站輸入「清空」後列表與占用空間歸零。斷外網重整因遠端操作未執行，由使用者接受此限制並同意結案；S0 新位置沿用自動回歸與功能保全對照驗收。 |
 
+## v1.4 儲存空間縮減・盤點與安全回收（規格：STORAGE_TASKS.md；分支 storage-v1.4）
+| Task | 狀態 | 執行者 | 日期 | 備註 |
+|---|---|---|---|---|
+| v1.4 基線 | ✅ 完成 | Claude Code | 2026-07-18 | §1 現況適配完成；確認以 `lifecycle-v1.3`（61 ahead／0 behind master，已含 Phase D 回收站＋Phase R 克隆/參考音）為基底建立 `storage-v1.4`。依賴全備：`trash.py`／`security.py` 回收站白名單、`ref_audio.py`／`clone_preview.py`／`data/ref_audio`／`out/clone_preview` 均在，A + B0–B4 皆不需待接，僅 B5 選配須另行同意。任務書落盤 `STORAGE_TASKS.md`，AGENTS.md 增補第 12 條。既有 dirty worktree（data/logs CSV、run_webui.bat、未追蹤 scripts/）原樣保留不納入提交。 |
+| A0 | ⏳ 待辦 | — | — | 安全框架與依賴聲明：A 系列保證唯讀（只 stat／walk），對音訊零 unlink／move；保護清單同 §2 |
+| A1 | ⏳ 待辦 | — | — | `GET /api/storage/report` 用量掃描＋「儲存空間」面板；使用中 vs 未選用以 CSV 交叉比對；兩個醒目數字（可立即釋放／掃描後可回收） |
+| A2 | ⏳ 待辦 | — | — | 外部模型快取偵測（HuggingFace／ModelScope／ComfyUI models）唯讀報告，無刪除入口 |
+| B0 | ⏳ 待辦 | — | — | 快取與可再生檔清理（__pycache__／*.pyc／.hash_cache.json／webui_test.log／node_modules），非音訊、單確認 |
+| B1 | ⏳ 待辦 | — | — | 回收站清空的儲存整合（複用 D4）；單 batch 選擇性永久刪＋每 batch 大小顯示（若尚缺） |
+| B2 | ⏳ 待辦 | — | — | `POST /api/storage/reclaim/candidates` 未選用候選移入 trash，逐角色預覽；保護選用者＋profile ref。先單角色驗證再開放全部 |
+| B3 | ⏳ 待辦 | — | — | `POST /api/storage/reclaim/clone-previews` 克隆試聽暫存移入 trash；自動清理設定預設關閉 |
+| B4 | ⏳ 待辦 | — | — | `POST /api/storage/reclaim/orphan-refs` 孤兒參考音檔移入 trash；被引用者一律保護 |
+| B5 | ⏸ 選配 | — | — | 紀錄歷史歸檔輪替；預設不啟用，須使用者明確同意，且以 D5 走查為硬關卡 |
+
 ## v1.1 修正紀錄
 | 編號 | 位置 | 描述 | 處置 |
 |---|---|---|---|

@@ -35,3 +35,4 @@ python src/test_one_line.py
 9. 進度、偏差與交接紀錄一律更新 `WEBUI_PROGRESS.md`；每個 Task 完成即 commit（訊息格式 `[T1.4] 摘要`）。
 10. 平台化（清理／可攜性／多引擎）任務以 `PLATFORM_TASKS.md` 為準。
 11. 角色刪除、參考音檔克隆、UX 精煉任務以 `CHARACTER_LIFECYCLE_TASKS.md` 為準。
+12. 儲存空間盤點與安全回收任務以 `STORAGE_TASKS.md` 為準；音訊回收一律複用 Phase D 回收站（移入 `out/trash/`），不新增任何直接刪除音訊的路徑。
