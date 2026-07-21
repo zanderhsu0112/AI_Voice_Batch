@@ -409,7 +409,8 @@
   }
   .wizard-candidates { display: grid; grid-template-columns: repeat(auto-fill, minmax(430px, 1fr)); gap: 8px; margin-top: 10px; max-height: 320px; overflow-y: auto; }
   .take-card .pick { flex: none; padding: 5px 9px; font-size: 11px; white-space: nowrap; }
-  #btn-continuous-play.active { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+  #btn-continuous-play.active, #btn-audition-continuous-play.active { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+  .continuous-line { display: flex; align-items: center; gap: 8px; margin-top: 9px; }
   .wizard-candidate {
     padding: 9px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg);
   }
@@ -994,6 +995,12 @@
               <button type="button" class="ab-slot" id="audition-pin-a">A：尚未釘選</button>
               <button type="button" class="ab-slot" id="audition-pin-b">B：尚未釘選</button>
             </div>
+            <!-- UX5.1：候選區原本只有 C 鍵可切連續播放、卻沒有任何狀態顯示；補上與畫廊同一組指示。 -->
+            <div class="continuous-line">
+              <button type="button" id="btn-audition-continuous-play"
+                title="連續播放（C）：目前 take 播畢自動接下一個，列尾接下一列">連續播放：關</button>
+              <span class="dim mono" id="audition-continuous-status"></span>
+            </div>
           </div>
         </section>
         <aside class="panel audition-final">
@@ -1101,7 +1108,7 @@
         <label>關鍵字<input id="production-query-filter" placeholder="line_id、台詞、emotion、檔名"></label>
         <label style="align-self:center"><input type="checkbox" id="production-duplicate-filter" style="display:inline;min-width:0;width:auto;margin-right:5px">只看含重複 hash 的 line</label>
         <label style="align-self:center"><input type="checkbox" id="production-unheard-filter" style="display:inline;min-width:0;width:auto;margin-right:5px">只看未聽過</label>
-        <button type="button" id="btn-continuous-play" title="連續播放（C）：目前 take 播畢自動接下一個">連續播放：關</button>
+        <button type="button" id="btn-continuous-play" title="連續播放（C）：目前 take 播畢自動接下一個，列尾接下一列">連續播放：關</button>
         <button type="button" id="btn-production-refresh">重新整理</button>
         <span class="dim" id="production-summary">尚未掃描</span>
         <span class="dim mono" id="continuous-status"></span>
@@ -1323,14 +1330,14 @@
   <h2>試聽快捷鍵（候選區與畫廊通用）</h2>
   <div class="shortcut-grid">
     <kbd>Space</kbd><span>播放或暫停目前焦點 take</span>
-    <kbd>← / →</kbd><span>上一個／下一個 take（列尾自動接下一列）</span>
-    <kbd>↑ / ↓</kbd><span>上一列／下一列（sample 群／台詞列）</span>
+    <kbd>← / →</kbd><span>上一個／下一個 take：列尾接下一列，到清單頭尾停住不回捲</span>
+    <kbd>↑ / ↓</kbd><span>上一列／下一列（sample 群／台詞列）；到頭尾同樣停住</span>
     <kbd>Shift+← / →</kbd><span>目前音檔內快退／快進 3 秒</span>
     <kbd>0–9</kbd><span>跳至目前音檔 0%–90% 處</span>
     <kbd>Enter</kbd><span>候選區＝開「設為正式音色」確認框；畫廊＝展開中繼資料</span>
     <kbd>i</kbd><span>展開／收合中繼資料（路徑、取樣率、聲道、hash）</span>
     <kbd>A / B</kbd><span>釘選比對；再次按下播放釘選的那個</span>
-    <kbd>C</kbd><span>連續播放開關（播畢自動接下一個）</span>
+    <kbd>C</kbd><span>連續播放開關：在目前清單範圍內依序播放，列尾接下一列，聽到末尾停止</span>
     <kbd>Del</kbd><span>把目前音檔移至回收站；輸入欄位聚焦時不攔截</span>
     <kbd>Esc</kbd><span>停止播放、清除釘選（開著說明時先關說明）</span>
     <kbd>?</kbd><span>開啟本說明</span>
@@ -5600,6 +5607,7 @@ $("#production-query-filter").addEventListener("input", renderProductionAudition
 $("#production-duplicate-filter").addEventListener("change", renderProductionAudition);
 $("#production-unheard-filter").addEventListener("change", renderProductionAudition);
 $("#btn-continuous-play").addEventListener("click", () => toggleContinuousPlayback());
+$("#btn-audition-continuous-play").addEventListener("click", () => toggleContinuousPlayback());
 $("#btn-production-refresh").addEventListener("click", () => loadProductionAudition(true));
 
 /* ===== 試聽選音分頁 ===== */
@@ -6317,19 +6325,24 @@ async function confirmFinalize() {
 $("#btn-finalize-confirm").addEventListener("click", confirmFinalize);
 $("#btn-finalize-cancel").addEventListener("click", () => $("#finalize-dialog").close());
 
+// UX5.1：↑↓ 換列與畫廊 moveGalleryRow 對齊——到頭尾停住，不回捲。
 function moveAuditionSample(delta) {
   const samples = auditionSamples();
   if (!samples.length) return;
-  auditionState.sampleIndex = (auditionState.sampleIndex + delta + samples.length) % samples.length;
+  auditionState.sampleIndex = Math.min(samples.length - 1, Math.max(0, auditionState.sampleIndex + delta));
   auditionState.candidateIndex = 0;
   renderAudition();
   document.querySelector(".candidate-card.focused")?.scrollIntoView({block: "nearest"});
 }
 
+// UX5.1：←→ 換 take 與畫廊 moveGalleryFocus 對齊——在目前清單範圍內依序移動，
+// 列（sample）尾接下一列，到清單頭尾停住不回捲；原本只在同一 sample 內迴繞。
 function moveAuditionCandidate(delta) {
-  const candidates = currentAuditionSample()?.candidates || [];
-  if (!candidates.length) return;
-  auditionState.candidateIndex = (auditionState.candidateIndex + delta + candidates.length) % candidates.length;
+  const order = scenePathOrder("candidates");
+  if (!order.length) return;
+  const index = Math.max(0, order.indexOf(currentAuditionCandidate()?.path || ""));
+  const next = Math.min(order.length - 1, Math.max(0, index + delta));
+  focusAuditionPath(order[next]);
   renderAudition();
   document.querySelector(".candidate-card.focused")?.scrollIntoView({block: "nearest"});
 }
@@ -6490,25 +6503,31 @@ function scenePathOrder(scene = activeAuditionScene()) {
 
 function toggleContinuousPlayback(force = null) {
   continuousState.enabled = force === null ? !continuousState.enabled : force;
-  const button = $("#btn-continuous-play");
-  if (button) {
+  // UX5.1：候選區與畫廊共用同一個開關狀態，兩邊按鈕同步。
+  [$("#btn-continuous-play"), $("#btn-audition-continuous-play")].filter(Boolean).forEach(button => {
     button.textContent = `連續播放：${continuousState.enabled ? "開" : "關"}`;
     button.classList.toggle("active", continuousState.enabled);
-  }
+  });
   updateContinuousStatus();
-  toast(`連續播放已${continuousState.enabled ? "開啟：目前 take 播畢會自動接下一個" : "關閉"}。`, "ok");
+  toast(
+    continuousState.enabled
+      ? "連續播放已開啟：播畢自動接下一個，列尾接下一列，聽到清單末尾停止。"
+      : "連續播放已關閉。",
+    "ok",
+  );
 }
 
+// UX5.1：位置指示改用「目前場景的清單範圍」，候選區與畫廊同一套語意（原本只在畫廊顯示）。
 function updateContinuousStatus() {
-  const status = $("#continuous-status");
-  if (!status) return;
-  if (!continuousState.enabled || activeAuditionScene() !== "gallery" || !auditionState.audioPath) {
-    status.textContent = "";
-    return;
-  }
-  const order = scenePathOrder("gallery");
-  const index = order.indexOf(auditionState.audioPath);
-  status.textContent = index >= 0 ? `第 ${index + 1}／${order.length} 個 take` : "";
+  const scene = activeAuditionScene();
+  const hosts = [$("#continuous-status"), $("#audition-continuous-status")].filter(Boolean);
+  const text = (() => {
+    if (!continuousState.enabled || !scene || !auditionState.audioPath) return "";
+    const order = scenePathOrder(scene);
+    const index = order.indexOf(auditionState.audioPath);
+    return index >= 0 ? `第 ${index + 1}／${order.length} 個 take` : "";
+  })();
+  hosts.forEach(host => { host.textContent = text; });
 }
 
 function preloadNextInQueue() {
