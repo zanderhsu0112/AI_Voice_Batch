@@ -479,6 +479,11 @@
   .job-meter span { flex: 1; height: 8px; border-radius: 1px; background: var(--line); }
   .job-meter span.on { background: var(--accent); box-shadow: 0 0 4px rgba(240,166,60,.4); }
   .job-progress-label { display: flex; justify-content: space-between; color: var(--ink-dim); font: 11px var(--font-mono); }
+  /* UX3.1：首載等待提示——中性說明，不承諾 ETA（模型載入時間無法預估）。 */
+  .job-warmup {
+    margin: 8px 0 0; padding: 7px 9px; border-left: 3px solid var(--accent);
+    background: rgba(240,166,60,.06); color: var(--ink-dim); font-size: 11px; line-height: 1.5;
+  }
   .job-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin: 12px 0; }
   .job-stat { padding: 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
   .job-stat b { display: block; font: 18px var(--font-mono); }
@@ -1295,7 +1300,9 @@
     <span class="mono dim" id="job-state-label">idle</span>
   </div>
   <div class="job-meter" id="job-meter"></div>
-  <div class="job-progress-label"><span id="job-progress-count">0 / 0</span><span id="job-progress-percent">0%</span></div>
+  <div class="job-progress-label"><span id="job-progress-count">0 / 0</span><span id="job-elapsed"></span><span id="job-progress-percent">0%</span></div>
+  <!-- UX3.1：模型首載可能要數分鐘，第一筆進度到達前先給等待預期，避免被當成當機。 -->
+  <div class="job-warmup" id="job-warmup" hidden>首次載入模型較久，請稍候；開始逐項生成後這裡會顯示進度。</div>
   <div class="job-stats">
     <div class="job-stat generated"><b id="job-stat-generated">0</b><span>已生成</span></div>
     <div class="job-stat skipped"><b id="job-stat-skipped">0</b><span>已略過</span></div>
@@ -1509,6 +1516,57 @@ function mergeLiveJobProgress(payload) {
   jobSnapshot.progress = progress;
 }
 
+// UX3.1：需要載模型的任務——第一筆進度前顯示首載提示；review 這類純整理不列入。
+const MODEL_WARMUP_JOBS = new Set(["voice_design", "production", "clone_preview", "test_one_line"]);
+let jobElapsedTimer = 0;
+
+// 用後端既有的 started_at 換算經過時間，重整頁面後仍然正確（不新增任何 API 欄位）。
+function jobElapsedSeconds() {
+  const started = Date.parse(jobSnapshot.started_at || "");
+  if (!Number.isFinite(started)) return null;
+  return Math.max(0, Math.round((Date.now() - started) / 1000));
+}
+
+function formatElapsed(seconds) {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+// 只更新會逐秒變動的部分，避免整個面板每秒重繪。
+function updateJobElapsed() {
+  const active = ACTIVE_JOB_STATES.has(jobSnapshot.state);
+  const seconds = jobElapsedSeconds();
+  const host = $("#job-elapsed");
+  if (host) host.textContent = active && seconds !== null ? `已經過 ${formatElapsed(seconds)}` : "";
+  // 尚未收到第一筆進度＝多半還在載模型；有進度後提示自動收起。
+  const progress = jobSnapshot.progress || {};
+  const warmingUp = active
+    && MODEL_WARMUP_JOBS.has(jobSnapshot.type)
+    && !progress.event
+    && !Number(progress.total || 0);
+  const warmup = $("#job-warmup");
+  if (warmup) warmup.hidden = !warmingUp;
+  const wizardProgress = $("#wizard-progress-label");
+  if (wizardProgress && warmingUp) {
+    wizardProgress.textContent = `首次載入模型較久，請稍候…（已經過 ${formatElapsed(seconds || 0)}）`;
+  }
+  // 膠囊在「還沒有任何進度可顯示」的那段沉默期改秀經過時間，讓人看得出系統仍在動。
+  const pillText = $("#pill-job-text");
+  if (pillText && warmingUp) {
+    pillText.textContent = `${JOB_LABELS[jobSnapshot.type] || jobSnapshot.type} ${formatElapsed(seconds || 0)}`;
+  }
+  return warmingUp;
+}
+
+function syncJobElapsedTimer() {
+  const active = ACTIVE_JOB_STATES.has(jobSnapshot.state);
+  if (active && !jobElapsedTimer) jobElapsedTimer = setInterval(updateJobElapsed, 1000);
+  else if (!active && jobElapsedTimer) {
+    clearInterval(jobElapsedTimer);
+    jobElapsedTimer = 0;
+  }
+  updateJobElapsed();
+}
+
 function renderJobPanel() {
   const progress = jobSnapshot.progress || {};
   const total = Number(progress.total || 0);
@@ -1548,6 +1606,9 @@ function renderJobPanel() {
   $("#pill-job-text").textContent = active
     ? `${JOB_LABELS[jobSnapshot.type] || jobSnapshot.type} ${total ? percent + "%" : "執行中"}`
     : ({done: "完成", failed: "失敗", cancelled: "已取消"}[jobSnapshot.state] || "閒置");
+
+  // UX3.1：最後才跑，讓經過時間與首載提示能覆蓋上面的預設文案。
+  syncJobElapsedTimer();
 }
 
 function acceptJobState(job) {
