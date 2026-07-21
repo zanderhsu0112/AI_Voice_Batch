@@ -442,6 +442,9 @@
     color: var(--err); border-color: rgba(229,72,77,.5);
   }
   .line-error-button:hover { border-color: var(--err); }
+  /* UX4.1：上傳前就講清楚「現在」能傳什麼——內容依 doctor 的 ffmpeg 偵測結果而變。 */
+  .upload-formats { color: var(--ink-dim); font-weight: 400; font-size: 11px; }
+  .upload-formats.degraded { color: var(--warn); }
   /* UX2.1：缺音色屬「還沒準備好」而非錯誤，用 VU 琥珀警示色與生成失敗的紅色區隔。 */
   .line-error-button.warn { color: var(--warn); border-color: rgba(217,160,54,.55); }
   .line-error-button.warn:hover { border-color: var(--warn); }
@@ -955,7 +958,7 @@
           <details class="panel" id="from-audio-panel">
             <summary id="from-audio-title">上傳參考音檔克隆 <span class="dim" style="font-weight:400">角色驗貨：先克隆試聽，再建立正式音色</span></summary>
             <div class="setting-field" style="margin-top:10px">
-              <label>上傳音檔（wav／flac／ogg；mp3／m4a 需 ffmpeg）<input id="from-audio-upload" type="file" accept=".wav,.flac,.ogg,.mp3,.m4a,audio/*"></label>
+              <label>上傳音檔 <span class="upload-formats" data-upload-formats>可用格式偵測中…</span><input id="from-audio-upload" type="file" accept=".wav,.flac,.ogg,.mp3,.m4a,audio/*"></label>
             </div>
             <div class="setting-field" style="margin-top:10px">
               <label>或選擇既有音檔（限專案 out／data 內）<input class="mono" id="from-audio-path" list="from-audio-files" placeholder="out/production/…/xxx.wav" autocomplete="off"><datalist id="from-audio-files"></datalist></label>
@@ -2465,7 +2468,7 @@ async function uploadCloneReference(character) {
   $("#from-audio-state").textContent = "上傳並正規化參考音檔中…";
   const response = await fetch("/api/ref_audio/upload", {method: "POST", body: form});
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+  if (!response.ok) throw refAudioUploadError(payload, response);
   $("#from-audio-path").value = payload.path;
   engineState.audioFiles = null;
   if ((payload.warnings || []).length) {
@@ -2512,8 +2515,9 @@ $("#btn-from-audio-preview").addEventListener("click", async () => {
     }
   } catch (error) {
     clonePreviewState.pendingProfile = null;
-    state.textContent = `無法試聽：${error.message}`;
-    toast(`無法克隆試聽：${error.message}`, "err", 6000);
+    // UX4.1：上傳這一步就被擋下時，訊息已自帶原因與下一步，不再套「無法試聽」前綴混淆階段。
+    state.textContent = error.uploadRejected ? error.message : `無法試聽：${error.message}`;
+    toast(error.uploadRejected ? error.message : `無法克隆試聽：${error.message}`, "err", 8000);
   }
 });
 
@@ -3313,8 +3317,59 @@ document.addEventListener("keydown", event => {
 /* ===== 健康檢查 ===== */
 const SECTION_TITLES = { comfyui: "ComfyUI 連線", workflows: "Workflows", csv: "CSV 資料表", outputs: "輸出統計", environment: "環境與依賴", settings: "設定（生效值與來源層）" };
 
+// UX4.1：ffmpeg 只擴充 mp3／m4a，缺少時是明確降級；上傳面板據此列出「現在」可用的格式。
+let ffmpegAvailable = null;
+
+function renderUploadFormatHints() {
+  const degraded = ffmpegAvailable === false;
+  const text = ffmpegAvailable === null
+    ? "可用格式偵測中…"
+    : (degraded
+      ? "目前可用：wav／flac／ogg（未偵測到 ffmpeg，mp3／m4a 暫時不能上傳）"
+      : "可用格式：wav／flac／ogg／mp3／m4a");
+  document.querySelectorAll("[data-upload-formats]").forEach(host => {
+    host.textContent = text;
+    host.classList.toggle("degraded", degraded);
+  });
+}
+
+// UX4.1：每個「被拒絕」的原因對應單一明確下一步；後端驗證規則與訊息一律不動，只補「接下來做什麼」。
+// 注意：立體聲與非 PCM16 由後端自動混單聲道＋重新編碼（屬 warnings 不是拒絕），
+// 所以這裡刻意不給「請自行轉單聲道／PCM16」——那會叫使用者做系統已經代勞的事。
+function refAudioNextStep(message) {
+  const text = String(message || "");
+  if (text.includes("ffmpeg")) {
+    return ffmpegAvailable === false
+      ? "下一步：安裝 ffmpeg 並加入 PATH，或改用 wav／flac／ogg。"
+      : "下一步：改用 wav／flac／ogg 再試一次。";
+  }
+  if (text.includes("不支援此格式")) return "下一步：改用 wav／flac／ogg；安裝 ffmpeg 後才能用 mp3／m4a。";
+  if (text.includes("不可超過 60 秒")) return "下一步：把錄音裁切到 2–60 秒（建議 5–15 秒）再上傳。";
+  if (text.includes("至少需要 2 秒")) return "下一步：換一段長一點的錄音（建議 5–15 秒）。";
+  if (text.includes("大小不可超過")) return "下一步：檔案太大，請先裁切或壓縮後再上傳。";
+  if (text.includes("無法讀取") || text.includes("無效的取樣值") || text.includes("沒有可用的聲音資料")) {
+    return "下一步：這個檔案可能已損毀，請改用另一個音檔。";
+  }
+  return "";
+}
+
+// 讓錯誤自己說清楚是「上傳這一步」失敗，而不是後面的克隆試聽失敗。
+function refAudioUploadError(payload, response) {
+  const reason = payload.message || `HTTP ${response.status}`;
+  const nextStep = refAudioNextStep(reason);
+  const error = new Error(`上傳參考音檔失敗：${reason}${nextStep ? `　${nextStep}` : ""}`);
+  error.uploadRejected = true;
+  return error;
+}
+
 function renderCheck(report) {
   $("#check-time").textContent = `檢查時間：${report.generated_at}`;
+  // 由既有 check 報告推得 ffmpeg 有無，不新增 API。
+  const ffmpegItem = (report.sections || [])
+    .flatMap(section => section.items || [])
+    .find(item => String(item.message || "").includes("ffmpeg"));
+  ffmpegAvailable = ffmpegItem ? ffmpegItem.status === "pass" : null;
+  renderUploadFormatHints();
 
   // 頂部 ComfyUI 膠囊
   const comfy = report.sections.find(s => s.id === "comfyui");
@@ -7173,7 +7228,7 @@ function renderWizard() {
       </div>`).join("")}
     </div>
     <button type="button" id="btn-wizard-add-sentence" style="font-size:11px;padding:3px 9px">＋ 再加一句</button>` : `<div class="final-fields">
-      <label>上傳參考音檔（wav／flac／ogg；mp3／m4a 需 ffmpeg）
+      <label>上傳參考音檔 <span class="upload-formats" data-upload-formats>可用格式偵測中…</span>
         <input id="wizard-clone-file" type="file" accept=".wav,.flac,.ogg,.mp3,.m4a,audio/*">
         ${wizardState.cloneFile ? `<span class="dim">已選：${escapeHtml(wizardState.cloneFile.name)}</span>` : ""}
       </label>
@@ -7225,6 +7280,8 @@ function renderWizard() {
       正式音色已寫入角色檔案，現在可直接到台詞工作區生成任意台詞。
     </div>`;
   }
+  // UX4.1：精靈每次重繪都會重建上傳欄位，重新填入依 ffmpeg 偵測結果而定的可用格式。
+  renderUploadFormatHints();
 }
 
 function wizardCandidateEntries() {
@@ -7298,7 +7355,7 @@ async function wizardUploadCloneReference() {
   form.append("file", wizardState.cloneFile, wizardState.cloneFile.name);
   const response = await fetch("/api/ref_audio/upload", {method: "POST", body: form});
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+  if (!response.ok) throw refAudioUploadError(payload, response);
   wizardState.cloneRefPath = payload.path;
   engineState.audioFiles = null;
   if ((payload.warnings || []).length) toast(payload.warnings.join("；"), "warn", 6500);
@@ -7475,7 +7532,11 @@ $("#btn-wizard-next").addEventListener("click", async () => {
       try {
         await wizardStartClonePreview();
       } catch (error) {
-        toast(`無法克隆試聽：${error.message}`, "err", 6500);
+        // UX4.1：上傳被拒的訊息已自帶原因與下一步，不再套「無法克隆試聽」前綴混淆階段。
+        const message = error.uploadRejected ? error.message : `無法克隆試聽：${error.message}`;
+        wizardState.cloneError = message;
+        renderWizard();
+        toast(message, "err", 8000);
       } finally {
         next.disabled = false;
       }
