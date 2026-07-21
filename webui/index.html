@@ -775,6 +775,11 @@
   .candidate-duration { flex: none; min-width: 44px; text-align: right; color: var(--ink-dim); font: 10px var(--font-mono); }
   .play-button { flex: none; width: 32px; height: 30px; padding: 0; color: var(--accent); font-size: 15px; }
   .meta-toggle { flex: none; width: 26px; height: 26px; padding: 0; font: italic 12px var(--font-mono); }
+  /* UX6.1：收藏標記——與 A/B 釘選、聽過圓點、重複徽章並存，不搶主 CTA 的琥珀。 */
+  .favourite-toggle { flex: none; width: 26px; height: 26px; padding: 0; color: var(--ink-dim); font-size: 13px; }
+  .favourite-toggle.on { color: var(--accent); border-color: rgba(240,166,60,.55); }
+  .favourite-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 12px; }
+  .favourite-bar label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
   .meta-toggle.open { color: var(--bg); background: var(--accent); border-color: var(--accent); }
   .audio-download-button { flex: none; min-width: 48px; height: 28px; padding: 0 8px; font-size: 11px; white-space: nowrap; }
   .audio-download-button:disabled { cursor: wait; }
@@ -998,6 +1003,11 @@
             <div id="audition-none" class="dim" hidden>這個角色還沒有候選音檔；請在上方設計區按「生成候選」。</div>
             <div class="sample-tabs" id="audition-samples"></div>
             <div class="audition-text" id="audition-text"></div>
+            <!-- UX6.1：多候選時先用標記收斂，再從已標記中定音。 -->
+            <div class="favourite-bar" id="audition-favourite-bar" hidden>
+              <label><input type="checkbox" id="audition-favourites-only"> 只看已標記</label>
+              <span class="dim" id="audition-favourite-count"></span>
+            </div>
             <div class="candidate-grid" id="audition-candidates"></div>
             <div class="ab-panel">
               <button type="button" class="ab-slot" id="audition-pin-a">A：尚未釘選</button>
@@ -1350,6 +1360,7 @@
     <kbd>Enter</kbd><span>候選區＝開「設為正式音色」確認框；畫廊＝展開中繼資料</span>
     <kbd>i</kbd><span>展開／收合中繼資料（路徑、取樣率、聲道、hash）</span>
     <kbd>A / B</kbd><span>釘選比對；再次按下播放釘選的那個</span>
+    <kbd>F</kbd><span>候選區：標記／取消標記這個候選（配合「只看已標記」先收斂再定音）</span>
     <kbd>C</kbd><span>連續播放開關：在目前清單範圍內依序播放，列尾接下一列，聽到末尾停止</span>
     <kbd>Del</kbd><span>把目前音檔移至回收站；輸入欄位聚焦時不攔截</span>
     <kbd>Esc</kbd><span>停止播放、清除釘選（開著說明時先關說明）</span>
@@ -5679,6 +5690,11 @@ $("#production-duplicate-filter").addEventListener("change", renderProductionAud
 $("#production-unheard-filter").addEventListener("change", renderProductionAudition);
 $("#btn-continuous-play").addEventListener("click", () => toggleContinuousPlayback());
 $("#btn-audition-continuous-play").addEventListener("click", () => toggleContinuousPlayback());
+// UX6.1：切換篩選後，焦點候選可能已不在清單內——交給 renderAudition 依目前清單重新定位。
+$("#audition-favourites-only").addEventListener("change", event => {
+  favouritesOnly = event.target.checked;
+  renderAudition();
+});
 $("#btn-production-refresh").addEventListener("click", () => loadProductionAudition(true));
 
 /* ===== 試聽選音分頁 ===== */
@@ -5695,6 +5711,38 @@ auditionPlayer.preload = "metadata";
 let sharedAudioLoadedPath = "";
 let sharedAudioObjectUrl = "";
 // 聽過標記（§2.6）：本次瀏覽聽過的候選加小圓點。
+// UX6.1：候選收藏標記。存在 localStorage（非 webui_config.json）——標記是逐檔案、數量可成長到數百，
+// 而 settings store 明確走「小而受驗證」的路線（連情緒清單都設上限），不宜塞入無界路徑清單；
+// 且此處只是挑選過程的暫記，不影響生成、選音或 apply。
+const FAVOURITE_STORAGE_KEY = "avbCandidateFavourites";
+const auditionFavourites = new Set(readStoredFavourites());
+let favouritesOnly = false;
+
+function readStoredFavourites() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(FAVOURITE_STORAGE_KEY) || "[]");
+    return Array.isArray(raw) ? raw.filter(item => typeof item === "string") : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+function persistFavourites() {
+  try {
+    localStorage.setItem(FAVOURITE_STORAGE_KEY, JSON.stringify(Array.from(auditionFavourites)));
+  } catch (error) {
+    // 收藏記憶失敗不影響挑選流程，靜默略過。
+  }
+}
+
+function toggleCandidateFavourite(path) {
+  if (!path) return;
+  if (auditionFavourites.has(path)) auditionFavourites.delete(path);
+  else auditionFavourites.add(path);
+  persistFavourites();
+  renderAudition();
+}
+
 const auditionHeard = new Set();
 
 function markCandidateHeard(path) {
@@ -6162,11 +6210,18 @@ function onExpertToggleChange(event) {
 $("#expert-mode-toggle").addEventListener("change", onExpertToggleChange);
 $("#expert-mode-toggle-lines").addEventListener("change", onExpertToggleChange);
 
-function auditionCandidateWindow(candidates) {
+// UX6.1：目前該顯示哪些候選——「只看已標記」是純呈現層的收斂手段，不動任何資料。
+function visibleCandidates(sample) {
+  const candidates = sample?.candidates || [];
+  if (!favouritesOnly) return candidates;
+  return candidates.filter(candidate => auditionFavourites.has(candidate.path));
+}
+
+function auditionCandidateWindow(candidates, focusIndex = auditionState.candidateIndex) {
   if (candidates.length <= CANDIDATE_VIRTUAL_THRESHOLD) {
     return {start: 0, end: candidates.length, virtual: false};
   }
-  const start = Math.floor(auditionState.candidateIndex / CANDIDATE_WINDOW_SIZE) * CANDIDATE_WINDOW_SIZE;
+  const start = Math.floor(Math.max(0, focusIndex) / CANDIDATE_WINDOW_SIZE) * CANDIDATE_WINDOW_SIZE;
   return {
     start,
     end: Math.min(candidates.length, start + CANDIDATE_WINDOW_SIZE),
@@ -6202,15 +6257,28 @@ function renderAudition() {
       ${escapeHtml(item.voice_id)} / sample${String(item.sample_number).padStart(2, "0")}
     </button>`).join("");
   $("#audition-text").textContent = sample?.audition_text || "此 sample 沒有可用的 audition_text。";
-  const candidates = sample?.candidates || [];
-  const candidateWindow = auditionCandidateWindow(candidates);
+  // UX6.1：candidateIndex 仍是「未篩選陣列」的索引（focusAuditionPath／點擊處理都靠它），
+  // 篩選只影響「顯示哪些卡」與虛擬視窗的定位，避免動到既有索引語意。
+  const allCandidates = sample?.candidates || [];
+  const candidates = visibleCandidates(sample);
+  const focusedPath = allCandidates[auditionState.candidateIndex]?.path || "";
+  const focusInList = Math.max(0, candidates.findIndex(candidate => candidate.path === focusedPath));
+  renderFavouriteFilterBar(allCandidates, candidates);
+  const candidateWindow = auditionCandidateWindow(candidates, focusInList);
   const windowBar = candidateWindow.virtual ? `<div class="candidate-window-bar">
     <button type="button" data-candidate-window="prev" ${candidateWindow.start === 0 ? "disabled" : ""}>上一窗</button>
     <span>虛擬清單：${candidateWindow.start + 1}–${candidateWindow.end} / ${candidates.length}</span>
     <button type="button" data-candidate-window="next" ${candidateWindow.end >= candidates.length ? "disabled" : ""}>下一窗</button>
   </div>` : "";
-  $("#audition-candidates").innerHTML = windowBar + candidates.slice(candidateWindow.start, candidateWindow.end).map((candidate, localIndex) => {
-    const index = candidateWindow.start + localIndex;
+  if (!candidates.length) {
+    $("#audition-candidates").innerHTML =
+      '<div class="dim">目前沒有已標記的候選；取消「只看已標記」即可看到全部。</div>';
+    renderAuditionFinal(group.character_id);
+    renderAuditionPins();
+    return;
+  }
+  $("#audition-candidates").innerHTML = windowBar + candidates.slice(candidateWindow.start, candidateWindow.end).map(candidate => {
+    const index = allCandidates.indexOf(candidate);
     const pinNames = Object.entries(auditionState.pins).filter(([, path]) => path === candidate.path).map(([name]) => name);
     return `<article class="candidate-card${index === auditionState.candidateIndex ? " focused" : ""}${candidate.path === selectedPath ? " selected" : ""}${candidate.path === auditionState.playingPath ? " playing" : ""}${auditionHeard.has(candidate.path) ? " heard" : ""}"
         data-candidate-index="${index}" data-candidate-path="${escapeAttr(candidate.path)}" tabindex="0" aria-label="候選 ${candidate.candidate_number}">
@@ -6223,6 +6291,10 @@ function renderAudition() {
         <span class="waveform-playhead"></span><span class="waveform-time">0:00 / ${formatAuditionTime(candidate.duration)}</span>
       </div>
       <span class="candidate-duration">${Number(candidate.duration).toFixed(2)}s</span>
+      <button type="button" class="favourite-toggle${auditionFavourites.has(candidate.path) ? " on" : ""}"
+        data-favourite-path="${escapeAttr(candidate.path)}" title="標記／取消標記（F）"
+        aria-pressed="${auditionFavourites.has(candidate.path) ? "true" : "false"}"
+        aria-label="標記這個候選">${auditionFavourites.has(candidate.path) ? "★" : "☆"}</button>
       <button type="button" class="meta-toggle" data-meta-toggle title="展開中繼資料（i）" aria-label="展開中繼資料">i</button>
       ${audioTrashMenuHtml(candidate.path)}
       <button type="button" class="finalize-button${candidate.path === selectedPath ? " current" : ""}" data-finalize-path="${escapeAttr(candidate.path)}">
@@ -6250,6 +6322,19 @@ function formatAuditionTime(seconds) {
   const value = Number.isFinite(Number(seconds)) ? Math.max(0, Number(seconds)) : 0;
   const minutes = Math.floor(value / 60);
   return `${minutes}:${String(Math.floor(value % 60)).padStart(2, "0")}`;
+}
+
+// UX6.1：只看已標記的切換列；沒有任何標記時不佔版面（守極簡）。
+function renderFavouriteFilterBar(allCandidates, visible) {
+  const host = $("#audition-favourite-bar");
+  if (!host) return;
+  const marked = allCandidates.filter(candidate => auditionFavourites.has(candidate.path)).length;
+  host.hidden = marked === 0 && !favouritesOnly;
+  if (host.hidden) return;
+  $("#audition-favourite-count").textContent = favouritesOnly
+    ? `顯示 ${visible.length} 個已標記候選`
+    : `本 sample 已標記 ${marked} 個`;
+  $("#audition-favourites-only").checked = favouritesOnly;
 }
 
 function renderAuditionFinal(characterId) {
@@ -6565,8 +6650,11 @@ function activeAuditionScene() {
 
 function scenePathOrder(scene = activeAuditionScene()) {
   // 回傳該場景目前顯示順序的 path 清單（跨列接續靠它）。
+  // UX6.1：開著「只看已標記」時，清單範圍就是已標記的候選——
+  // ←→ 與連續播放的「目前清單範圍」語意（UX5.1）因此自動跟著篩選走。
   if (scene === "candidates") {
-    return auditionSamples().flatMap(sample => sample.candidates.map(candidate => candidate.path));
+    return auditionSamples()
+      .flatMap(sample => visibleCandidates(sample).map(candidate => candidate.path));
   }
   if (scene === "gallery") return galleryState.order.slice();
   return [];
@@ -6891,6 +6979,11 @@ $("#audition-candidates").addEventListener("click", event => {
   const card = event.target.closest("[data-candidate-index]");
   if (!card) return;
   auditionState.candidateIndex = Number(card.dataset.candidateIndex);
+  const favouriteButton = event.target.closest("[data-favourite-path]");
+  if (favouriteButton) {
+    toggleCandidateFavourite(favouriteButton.dataset.favouritePath);
+    return;
+  }
   if (event.target.closest("[data-audio-menu-trigger], .audio-card-menu")) return;
   if (event.target.closest(".card-meta-pop")) return;
   if (event.target.closest("[data-meta-toggle]")) {
@@ -7061,7 +7154,7 @@ document.addEventListener("keydown", event => {
     nudgeSharedPlayback(key === "arrowright" ? 3 : -3);
     return;
   }
-  if (event.key === " " || ["arrowleft", "arrowright", "arrowup", "arrowdown", "enter", "a", "b", "i", "c", "escape", "delete"].includes(key) || /^[0-9]$/.test(key)) {
+  if (event.key === " " || ["arrowleft", "arrowright", "arrowup", "arrowdown", "enter", "a", "b", "f", "i", "c", "escape", "delete"].includes(key) || /^[0-9]$/.test(key)) {
     event.preventDefault();
   }
   if (event.key === " ") playAuditionCandidate();
@@ -7071,6 +7164,7 @@ document.addEventListener("keydown", event => {
   else if (key === "arrowdown") moveAuditionSample(1);
   else if (key === "enter") openFinalizeDialog();
   else if (key === "a" || key === "b") auditionPin(key.toUpperCase(), event.shiftKey);
+  else if (key === "f") toggleCandidateFavourite(currentAuditionCandidate()?.path || "");
   else if (key === "i") toggleCardMeta(document.querySelector(".candidate-card.focused"));
   else if (key === "c") toggleContinuousPlayback();
   else if (key === "delete") trashAudioPath(currentAuditionCandidate()?.path || "");
