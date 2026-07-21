@@ -549,8 +549,10 @@
   .row-actions { display: flex; gap: 4px; white-space: nowrap; }
   .row-actions button { padding: 4px 7px; font-size: 11px; }
   .csv-empty-row { padding: 28px !important; color: var(--ink-dim); text-align: center; }
-  .page-action-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  /* UX1.1：常駐預估文字長度會變（含「缺音色 K」），窄視窗時整列改換行，且不讓「重試失敗／生成」被壓縮到截字。 */
+  .page-action-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
   .page-action-bar .spacer { flex: 1; }
+  .page-action-bar > button { flex: none; }
   .csv-table .row-number[draggable="true"] { cursor: grab; }
   .csv-table tr.dragging { opacity: .45; }
   .csv-table tr.drag-over td { border-top: 2px solid var(--accent); }
@@ -723,15 +725,16 @@
     border-left: 3px solid var(--accent); background: rgba(240,166,60,.05);
   }
   /* v1.1.1 G1：緊湊卡片——固定高、一行排開、波形即進度條；中繼資料改按需展開浮層。 */
-  .candidate-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(430px, 1fr)); gap: 8px; }
+  /* UX1.1：軌道下限用 min(…, 100%)，窄視窗時軌道不會反而撐得比容器寬；470px 讓整列（含「設為正式音色」）在最窄一欄仍排得下。 */
+  .candidate-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(470px, 100%), 1fr)); gap: 8px; }
   .candidate-window-bar {
     grid-column: 1 / -1; display: flex; align-items: center; justify-content: center;
     gap: 8px; padding: 6px; color: var(--ink-dim); font: 11px var(--font-mono);
     border: 1px dashed var(--line); border-radius: var(--radius);
   }
   .candidate-card {
-    position: relative; min-width: 0; height: 72px; padding: 0 10px;
-    display: flex; align-items: center; gap: 8px;
+    position: relative; min-width: 0; min-height: 72px; padding: 8px 10px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
     border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg);
     cursor: pointer; transition: border-color 120ms, background 120ms;
   }
@@ -745,8 +748,9 @@
     content: "●"; margin-left: 6px; vertical-align: middle;
     color: var(--accent); opacity: .55; font-size: 8px;
   }
-  .candidate-card .name { flex: none; max-width: 118px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
-  .candidate-card .waveform-shell { flex: 1; min-width: 90px; }
+  /* UX1.1：檔名屬次要資訊，空間不足時先讓它縮排截斷，優先保住主 CTA 與波形（留下限避免「聽過」圓點被截掉）。 */
+  .candidate-card .name { flex: 0 1 auto; min-width: 64px; max-width: 118px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+  .candidate-card .waveform-shell { flex: 1 1 90px; min-width: 90px; }
   .candidate-duration { flex: none; min-width: 44px; text-align: right; color: var(--ink-dim); font: 10px var(--font-mono); }
   .play-button { flex: none; width: 32px; height: 30px; padding: 0; color: var(--accent); font-size: 15px; }
   .meta-toggle { flex: none; width: 26px; height: 26px; padding: 0; font: italic 12px var(--font-mono); }
@@ -762,7 +766,11 @@
   .audio-card-menu[hidden] { display: none; }
   .audio-card-menu button { width: 100%; border: 0; text-align: left; background: transparent; }
   .audio-card-menu button:hover, .audio-card-menu button:focus-visible { background: rgba(255,255,255,.06); }
-  .candidate-card .finalize-button { flex: none; padding: 5px 9px; font-size: 11px; white-space: nowrap; }
+  /* UX1.1：主 CTA 尺寸一律由「文字＋padding」決定，絕不硬套寬高，才不會被裁切或撐出工具列。 */
+  .candidate-card .finalize-button {
+    flex: none; width: auto; max-width: 100%; margin-top: 0;
+    padding: 5px 9px; font-size: 11px; white-space: nowrap;
+  }
   .duplicate-badge, .pin-badge {
     display: inline-block; flex: none; padding: 1px 6px; border: 1px solid rgba(217,160,54,.5);
     border-radius: 999px; color: var(--warn); font-size: 10px; white-space: nowrap;
@@ -829,7 +837,8 @@
   dialog::backdrop { background: rgba(0,0,0,.72); }
   .shortcut-grid { display: grid; grid-template-columns: 80px 1fr; gap: 7px 14px; }
   .shortcut-grid kbd { color: var(--accent); font-family: var(--font-mono); }
-  .finalize-button { width: 100%; margin-top: 8px; }
+  /* UX1.1：舊版直式候選卡遺留的 width:100%／margin-top 已移除——v1.1.1 改為 72px 橫排卡後，
+     這條會讓「設為正式音色」撐成整張卡寬並下移，正是溢框主因；尺寸統一由上面 .candidate-card .finalize-button 決定。 */
   .finalize-button.current { color: var(--ok); border-color: rgba(70,179,126,.5); }
   .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
   #finalize-dialog { width: min(520px, 92vw); }
