@@ -403,6 +403,12 @@ v1.3 R5 doctor 沿用原六大面向並同步供 CLI `check` 與 Web 卡片：�
 - 候選與成品掃描結果保留於前端頁面快取，只由「重新掃描／重新整理」強制刷新。
 - UI 使用系統字體、完整鍵盤焦點框與 `prefers-reduced-motion`，斷網仍可完整載入。
 
+#### 11.4.1 台詞畫廊單檔下載
+
+台詞工作區的畫廊卡片，以及狀態欄 `✓ N takes` 展開後的每一個行內 take，都提供相同的「下載」按鈕，單次只處理該卡對應的正式成品。兩個入口共用同一 take 物件、事件委派、檔名解析與下載流程；行內重新展開不會累積 listener，下載也不會改變播放、聽過、A/B 或連播狀態。支援 File System Access API 的本機 Chrome／Edge 會直接開啟儲存檔案選擇器，預填原始檔名；使用者取消視為正常操作。其他瀏覽器會退回 Blob URL 與 `<a download>` 的一般下載，實際儲存位置取決於瀏覽器的下載設定（啟用「每次下載前詢問位置」時仍可選擇位置）。
+
+後端使用唯讀 `GET /api/audio/download?path=...`；只接受掃描器提供的專案相對路徑，解析後必須仍在 `out/production/`，並拒絕完整磁碟路徑、`..` 穿越、離開根目錄的符號連結、回收站項目、非一般檔案與非音訊副檔名。回應以 attachment 傳輸，Unicode 檔名使用 RFC 5987，下載不移動、覆寫或刪除原始音檔，也不改變畫廊狀態。端點白名單為 `.wav`、`.flac`、`.mp3`、`.ogg`、`.m4a`、`.aac`；現行階段②與 production 掃描器實際產生／列出的格式仍以 WAV 為主。已知限制是 File System Access API 的可用性受瀏覽器與安全來源政策影響，fallback 的目的地則受瀏覽器設定控制。
+
 ### 11.5 驗收狀態（2026-07-16）
 
 v1.0 Phase 0～5 已完成並通過 §8 E2E（62 項自動測試）。v1.1 UX 改版（`docs/archive/WEBUI_UX_TASKS.md` U1.1～U2.5）已完成：自動測試 66 項通過（新增 apply 子集、logs 篩選、plan lines[]、settings v1.1 欄位）、CLI `check`／`apply-selection` 回歸不變；`docs/archive/WEBUI_UX_TASKS.md` §5 的 E2E v1.1 腳本中涉及實際生成與瀏覽器操作的項目待人工執行。Phase 6 成品定案屬選配，目前未實作。

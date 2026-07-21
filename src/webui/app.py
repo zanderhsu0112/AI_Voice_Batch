@@ -5,8 +5,9 @@ import csv
 import json
 import mimetypes
 import os
+import stat
 from contextlib import asynccontextmanager
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any, Callable, Iterator
 
 from fastapi import FastAPI, Query, Request, WebSocket, WebSocketDisconnect
@@ -549,6 +550,20 @@ def create_app(
             return ref_audio_service
         guard = path_guard or PathSecurity(target_store.root_dir)
         return RefAudioService(target_store.root_dir, path_guard=guard)
+
+    def download_error(status_code: int, message: str, *, detail: str = '') -> JSONResponse:
+        '''回傳不洩漏磁碟路徑的下載錯誤，並依專案紀律寫入 errors.csv。'''
+        target_store = store or csv_store
+        target_root = path_guard.root_dir if path_guard is not None else target_store.root_dir
+        target_manager = manager or (
+            job_manager
+            if target_root == ROOT_DIR
+            else JobManager(target_root)
+        )
+        target_manager.write_webui_error(
+            f'台詞畫廊下載失敗：{detail or message}'
+        )
+        return JSONResponse(status_code=status_code, content={'message': message})
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -1474,6 +1489,76 @@ def create_app(
             status_code=status_code,
             media_type=media_type,
             headers=headers,
+        )
+
+    @app.get('/api/audio/download')
+    def api_audio_download(path: str = Query(default='')) -> Response:
+        '''唯讀下載單一正式台詞音檔，不接受完整磁碟路徑或畫廊外檔案。'''
+        raw_path = str(path or '').strip()
+        if not raw_path:
+            return download_error(400, '下載參數缺少音訊檔案識別資訊')
+
+        # 完整 Windows／POSIX 路徑與任何 .. 段都不是畫廊產生的受控相對路徑。
+        normalized = raw_path.replace('\\', '/')
+        if (
+            Path(normalized).is_absolute()
+            or PureWindowsPath(raw_path).is_absolute()
+            or bool(PureWindowsPath(raw_path).drive)
+            or '..' in Path(normalized).parts
+        ):
+            return download_error(400, '下載參數不是有效的畫廊相對路徑')
+
+        guard = path_guard or path_security
+        try:
+            audio_path = guard.resolve_production_audio(normalized, must_exist=False)
+        except UnsafePathError as error:
+            return download_error(403, str(error))
+
+        try:
+            stat_result = audio_path.stat()
+            if not stat.S_ISREG(stat_result.st_mode):
+                return download_error(409, '指定的音訊項目目前不允許下載')
+            # 先確認讀取權限，避免 FileResponse 開始送標頭後才發生權限錯誤。
+            with audio_path.open('rb'):
+                pass
+        except FileNotFoundError:
+            try:
+                target_trash = trash_store or (
+                    trash_manager
+                    if guard.root_dir == ROOT_DIR
+                    else TrashManager(guard.root_dir, path_guard=guard)
+                )
+                state = target_trash.file_states([normalized]).get(
+                    normalized,
+                    'cleared',
+                )
+            except (TrashError, UnsafePathError, OSError) as error:
+                return download_error(
+                    500,
+                    '伺服器無法確認音訊檔案狀態，請查看錯誤紀錄',
+                    detail=str(error),
+                )
+            if state == 'trash':
+                return download_error(409, '音訊檔案已移至回收站，無法下載')
+            return download_error(404, '音訊檔案已不存在')
+        except PermissionError as error:
+            return download_error(403, '沒有權限讀取這個音訊檔案', detail=str(error))
+        except OSError as error:
+            return download_error(
+                500,
+                '伺服器準備下載時發生未預期錯誤，請查看錯誤紀錄',
+                detail=str(error),
+            )
+
+        # filename 僅取受控相對路徑的末段；Starlette 會以 RFC 5987 編碼非 ASCII 檔名。
+        filename = Path(normalized).name
+        media_type = mimetypes.guess_type(filename)[0] or 'application/octet-stream'
+        return FileResponse(
+            audio_path,
+            media_type=media_type,
+            filename=filename,
+            stat_result=stat_result,
+            content_disposition_type='attachment',
         )
 
     return app

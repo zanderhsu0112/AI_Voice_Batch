@@ -132,6 +132,12 @@
 | B4 | ⏳ 未選（目前無孤兒） | — | 2026-07-18 | 使用者本輪未選 B4；且 data/ref_audio 目前無任何孤兒上傳（報告不出現此列）。日後有「更換參考音檔」殘留時再實作 `POST /api/storage/reclaim/orphan-refs`。 |
 | B5 | ⏸ 選配 | — | — | 紀錄歷史歸檔輪替；預設不啟用，須使用者明確同意，且以 D5 走查為硬關卡 |
 
+## 台詞畫廊單檔下載增補
+| Task | 狀態 | 執行者 | 日期 | 備註 |
+|---|---|---|---|---|
+| DL1 | ✅ 自動完成 | Codex | 2026-07-21 | 畫廊正式 take 卡新增「下載」；Chrome／Edge 優先 `showSaveFilePicker`，取消不請求且不報錯，其他瀏覽器走 Blob URL＋`a[download]` fallback。`GET /api/audio/download` 只允許 `out/production` 受控相對路徑，防完整路徑／穿越／symlink 逸出／非音訊，區分 400／403／404／409／500，Unicode attachment 檔名與 Content-Length 正確且原檔 bytes／mtime 不變；失敗寫 errors.csv。新增 API＋Node 行為測試：22 passed、1 symlink 權限 skip；播放／Range／回收站針對回歸 13 passed；完整回歸 205 passed、1 skip，另有 2 個任務前既存失敗（dirty `run_webui.bat` 契約、HEAD 內 D4 靜態 marker 已過期）。[人工] Chrome／Edge 儲存對話框、Firefox fallback 與大型實檔 UI 流暢度待實機走查。 |
+| DL2 | ✅ 自動完成／⏳ 人工待驗 | Codex | 2026-07-21 | 台詞狀態欄 `✓ N takes` 的行內展開改以 `buildTakeCardHtml(take, {download: true})` 啟用 DL1 同一下載按鈕、事件委派、production path、picker／fallback、loading 與錯誤訊息；未新增 API。下載 click 與鍵盤守門排除播放／中繼資料，已移除 take 不 render 下載。1／3 takes、穩定 path、重繪、audio item 不變、回收狀態與後端／Range／回收站針對回歸 48 passed、1 symlink 權限 skip；完整 `tests/` 223 passed、2 skips，唯一失敗是任務前既有 dirty `run_webui.bat` 契約。[人工] 7 項真實瀏覽器情境待驗。 |
+
 ## v1.1 修正紀錄
 | 編號 | 位置 | 描述 | 處置 |
 |---|---|---|---|

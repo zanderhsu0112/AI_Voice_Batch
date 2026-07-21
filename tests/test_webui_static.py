@@ -363,6 +363,230 @@ def test_d3_single_audio_trash_actions_are_shared_and_keyboard_safe() -> None:
         assert marker in html
 
 
+def test_production_gallery_has_single_file_download_with_safe_fallback() -> None:
+    '''台詞畫廊下載需具備儲存選擇器、一般下載、取消與防連點標記。'''
+    html = INDEX_HTML.read_text(encoding='utf-8')
+
+    for marker in (
+        'function audioDownloadButtonHtml',
+        'data-audio-download-path=',
+        'title="下載 ${escapeAttr(name)}"',
+        'aria-label="下載 ${escapeAttr(name)}"',
+        'download: true',
+        'async function downloadAudioPath',
+        'window.showSaveFilePicker',
+        'error?.name === "AbortError"',
+        'fetch(`/api/audio/download?path=${encodeURIComponent(path)}`)',
+        'URL.createObjectURL(blob)',
+        'URL.revokeObjectURL(objectUrl)',
+        'if (!path || downloadInFlight.has(path)) return',
+        'button.textContent = "準備下載…"',
+        'event.stopPropagation()',
+        'event.target.closest("[data-audio-download-path]")',
+    ):
+        assert marker in html
+
+
+def test_production_gallery_download_browser_behaviors() -> None:
+    '''以 Node 模擬取消、fallback、儲存寫入與同檔防連點，不需真的開瀏覽器。'''
+    html = INDEX_HTML.read_text(encoding='utf-8')
+    download_source = 'const AUDIO_DOWNLOAD_TYPES' + html.split(
+        'const AUDIO_DOWNLOAD_TYPES',
+        1,
+    )[1].split('async function refreshAudioSurfaces', 1)[0]
+    checks = r'''
+let pickerCalls = 0;
+let fetchCalls = 0;
+let anchorClicks = 0;
+let revoked = 0;
+let writtenBlob = null;
+const toastEvents = [];
+global.toast = (...args) => toastEvents.push(args);
+const response = {
+  ok: true,
+  status: 200,
+  headers: {get: name => name === "content-disposition" ? "attachment; filename*=utf-8''%E4%B8%AD%E6%96%87.wav" : ""},
+  blob: async () => ({kind: "blob"}),
+  json: async () => ({}),
+};
+global.fetch = async () => { fetchCalls += 1; return response; };
+global.document = {
+  createElement: () => ({download: "", hidden: false, click: () => { anchorClicks += 1; }, remove: () => {}}),
+  body: {append: () => {}},
+};
+global.window = {
+  URL: {
+    createObjectURL: () => "blob:test",
+    revokeObjectURL: () => { revoked += 1; },
+  },
+  setTimeout: callback => callback(),
+};
+global.URL = window.URL;
+const button = () => ({
+  textContent: "下載",
+  disabled: false,
+  setAttribute: () => {},
+  removeAttribute: () => {},
+});
+
+(async () => {
+  if (safeDownloadFilename("資料夾/日本語 (A)_01.flac") !== "日本語 (A)_01.flac") throw new Error("Unicode 檔名未保留");
+  if (safeDownloadFilename("CON.wav") !== "_CON.wav") throw new Error("Windows 保留名未處理");
+  if (safeDownloadFilename("bad:name") !== "bad_name.wav") throw new Error("不合法字元或缺副檔名未處理");
+  if (Array.from(safeDownloadFilename("長".repeat(220) + ".wav")).length > 180) throw new Error("過長檔名未截短");
+
+  window.showSaveFilePicker = async () => {
+    pickerCalls += 1;
+    const error = new Error("cancel");
+    error.name = "AbortError";
+    throw error;
+  };
+  const cancelButton = button();
+  await downloadAudioPath("out/production/A/cancel.wav", "cancel.wav", cancelButton);
+  if (fetchCalls !== 0 || toastEvents.length !== 0 || cancelButton.disabled) throw new Error("取消不應請求、報錯或留下停用狀態");
+
+  delete window.showSaveFilePicker;
+  const fallbackButton = button();
+  await downloadAudioPath("out/production/A/fallback.wav", "fallback.wav", fallbackButton);
+  if (fetchCalls !== 1 || anchorClicks !== 1 || revoked !== 1) throw new Error("一般下載 fallback 未完成或未釋放 URL");
+  if (!toastEvents.at(-1)?.[0].includes("中文.wav")) throw new Error("fallback 未採用後端原始檔名");
+
+  window.showSaveFilePicker = async () => ({
+    name: "picked.wav",
+    createWritable: async () => ({
+      write: async blob => { writtenBlob = blob; },
+      close: async () => {},
+      abort: async () => {},
+    }),
+  });
+  await downloadAudioPath("out/production/A/picked.wav", "picked.wav", button());
+  if (fetchCalls !== 2 || writtenBlob?.kind !== "blob") throw new Error("選定位置後未寫入 Blob");
+
+  let rejectPicker;
+  pickerCalls = 0;
+  window.showSaveFilePicker = () => {
+    pickerCalls += 1;
+    return new Promise((_resolve, reject) => { rejectPicker = reject; });
+  };
+  const first = downloadAudioPath("out/production/A/rapid.wav", "rapid.wav", button());
+  const second = downloadAudioPath("out/production/A/rapid.wav", "rapid.wav", button());
+  await Promise.resolve();
+  if (pickerCalls !== 1) throw new Error("快速連點產生重複請求");
+  const abort = new Error("cancel");
+  abort.name = "AbortError";
+  rejectPicker(abort);
+  await Promise.all([first, second]);
+
+  delete window.showSaveFilePicker;
+  global.fetch = async () => { throw new Error("offline"); };
+  await downloadAudioPath("out/production/A/offline.wav", "offline.wav", button());
+  if (!toastEvents.at(-1)?.[0].includes("無法連線至下載服務")) throw new Error("後端離線未轉成可理解訊息");
+
+  global.fetch = async () => ({...response, blob: async () => { throw new Error("blob failed"); }});
+  await downloadAudioPath("out/production/A/blob.wav", "blob.wav", button());
+  if (!toastEvents.at(-1)?.[0].includes("無法讀取下載內容")) throw new Error("Blob 失敗未轉成可理解訊息");
+
+  for (const [status, expected] of [
+    [403, "此檔案不在允許的成品目錄內"],
+    [404, "這個 take 已不存在，請重新整理成品"],
+    [409, "這個 take 已移至回收站，無法下載"],
+  ]) {
+    global.fetch = async () => ({ok: false, status, json: async () => ({message: "D:\\\\secret\\\\server.wav"})});
+    await downloadAudioPath(`out/production/A/error-${status}.wav`, `error-${status}.wav`, button());
+    if (!toastEvents.at(-1)?.[0].includes(expected)) throw new Error(`${status} 未轉成一致的安全訊息`);
+    if (toastEvents.at(-1)?.[0].includes("secret")) throw new Error(`${status} 洩漏後端路徑`);
+  }
+})().catch(error => {
+  console.error(error.stack || error.message);
+  process.exitCode = 1;
+});
+'''
+    result = subprocess.run(
+        ['node', '-'],
+        input=f'{download_source}\n{checks}'.encode('utf-8'),
+        capture_output=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr.decode('utf-8', errors='replace')
+
+
+def test_inline_takes_reuse_gallery_download_render_and_delegation() -> None:
+    '''行內 take 必須啟用同一張下載卡，且全頁只能有一個下載事件委派。'''
+    html = INDEX_HTML.read_text(encoding='utf-8')
+    inline_source = 'async function toggleInlineTakes' + html.split(
+        'async function toggleInlineTakes',
+        1,
+    )[1].split('// 常駐預估', 1)[0]
+
+    assert 'takes.map(take => buildTakeCardHtml(take, {download: true}))' in inline_source
+    assert html.count(
+        'const downloadButton = event.target.closest("[data-audio-download-path]");'
+    ) == 1
+    assert 'event.preventDefault();\n    event.stopPropagation();' in html
+    assert html.count(
+        'event.target.closest("[data-audio-download-path], [data-audio-menu-trigger], .audio-card-menu")'
+    ) >= 2
+    assert 'if (event.target.closest("[data-audio-download-path]")) return;' in html
+    download_source = 'async function downloadAudioPath' + html.split(
+        'async function downloadAudioPath',
+        1,
+    )[1].split('async function refreshAudioSurfaces', 1)[0]
+    for forbidden in ('playSharedPath(', 'auditionHeard.add(', 'galleryState.', 'continuousState.'):
+        assert forbidden not in download_source
+
+
+def test_inline_take_download_buttons_keep_stable_paths_across_renders() -> None:
+    '''一筆／多筆行內卡都應依 take.path 產生按鈕，重繪不累積狀態且已移除卡不下載。'''
+    html = INDEX_HTML.read_text(encoding='utf-8')
+    card_source = 'function buildTakeCardHtml' + html.split(
+        'function buildTakeCardHtml',
+        1,
+    )[1].split('function filteredGalleryRows', 1)[0]
+    checks = r'''
+global.escapeAttr = value => String(value);
+global.escapeHtml = value => String(value);
+global.formatAuditionTime = value => String(value);
+global.auditionState = {playingPath: ""};
+global.auditionHeard = new Set();
+
+const takes = [1, 2, 3].map(number => ({
+  line_id: "L001",
+  character_id: "角色甲",
+  take_number: number,
+  path: `out/production/角色甲/L001_take${number}.wav`,
+  name: `L001_take${number}.wav`,
+  duration: number,
+  sample_rate: 24000,
+  channels: 1,
+  frames: 24000 * number,
+  sha256: `hash-${number}`,
+  hash12: `hash-${number}`,
+}));
+const snapshot = JSON.stringify(takes);
+const render = items => items.map(item => buildTakeCardHtml(item, {download: true})).join("");
+const one = render(takes.slice(0, 1));
+if ((one.match(/data-audio-download-path=/g) || []).length !== 1) throw new Error("單一 take 下載按鈕數錯誤");
+const three = render(takes);
+if ((three.match(/data-audio-download-path=/g) || []).length !== 3) throw new Error("三個 takes 未各自產生下載按鈕");
+for (const take of takes) {
+  if (!three.includes(`data-audio-download-path="${take.path}"`)) throw new Error(`path 對應錯誤：${take.path}`);
+}
+if (render(takes) !== three) throw new Error("重新 render 結果不穩定");
+if (JSON.stringify(takes) !== snapshot) throw new Error("render 修改了 audio item");
+const removed = buildTakeCardHtml({...takes[0], removed_state: "trash", removed_label: "已移除（回收站）"}, {download: true});
+if (removed.includes("data-audio-download-path")) throw new Error("已移除 take 仍顯示下載按鈕");
+'''
+    result = subprocess.run(
+        ['node', '-'],
+        input=f'{card_source}\n{checks}'.encode('utf-8'),
+        capture_output=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr.decode('utf-8', errors='replace')
+
+
 def test_d4_trash_panel_has_safe_restore_purge_clear_and_cleanup_controls() -> None:
     '''D4 面板需完整呈現容量、明細、還原、雙確認永久刪除與自動清理設定。'''
     html = INDEX_HTML.read_text(encoding='utf-8')

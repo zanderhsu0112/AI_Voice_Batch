@@ -751,6 +751,8 @@
   .play-button { flex: none; width: 32px; height: 30px; padding: 0; color: var(--accent); font-size: 15px; }
   .meta-toggle { flex: none; width: 26px; height: 26px; padding: 0; font: italic 12px var(--font-mono); }
   .meta-toggle.open { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+  .audio-download-button { flex: none; min-width: 48px; height: 28px; padding: 0 8px; font-size: 11px; white-space: nowrap; }
+  .audio-download-button:disabled { cursor: wait; }
   .audio-menu-trigger { flex: none; width: 28px; height: 26px; padding: 0; font-weight: 700; }
   .audio-card-menu {
     position: absolute; z-index: 8; top: calc(50% + 16px); right: 6px; min-width: 145px;
@@ -4563,10 +4565,10 @@ async function toggleInlineTakes(button, lineId) {
     cell.textContent = "掃描不到這一句的成品；可到畫廊檢視重新整理。";
     return;
   }
-  // G5：行內展開＝共用 take 卡的窄版變體（無列首、單列橫排），播放／seek／中繼資料行為與畫廊一致。
+  // G5：行內展開＝共用 take 卡的窄版變體；播放、下載、seek 與中繼資料行為均與畫廊一致。
   registerAudioItems(takes);
   cell.innerHTML = `<div class="mono dim">${escapeHtml(lineId)}・${takes.length} takes</div>
-    <div class="production-takes">${takes.map(take => buildTakeCardHtml(take)).join("")}</div>`;
+    <div class="production-takes">${takes.map(take => buildTakeCardHtml(take, {download: true})).join("")}</div>`;
   observeAuditionWaveforms();
 }
 
@@ -4851,6 +4853,7 @@ function buildTakeCardHtml(take, options = {}) {
     </div>
     <span class="candidate-duration">${Number(take.duration || 0).toFixed(2)}s</span>
     <button type="button" class="meta-toggle" data-meta-toggle title="展開中繼資料（Enter）" aria-label="展開中繼資料">i</button>
+    ${options.download ? audioDownloadButtonHtml(take) : ""}
     ${audioTrashMenuHtml(take.path)}
     ${options.trailingHtml || ""}
     <div class="card-meta-pop" hidden>
@@ -4866,11 +4869,18 @@ function buildTakeCardHtml(take, options = {}) {
   </article>`;
 }
 
+function audioDownloadButtonHtml(take) {
+  // 畫廊與行內 take 共用掃描器的受控相對路徑；後端不接受任意完整磁碟路徑。
+  const name = String(take.name || take.path || "音訊檔案").split(/[\\/]/).pop();
+  return `<button type="button" class="audio-download-button" data-audio-download-path="${escapeAttr(take.path)}"
+    data-audio-download-name="${escapeAttr(name)}" title="下載 ${escapeAttr(name)}" aria-label="下載 ${escapeAttr(name)}">下載</button>`;
+}
+
 function audioTrashMenuHtml(path) {
   // 候選、畫廊、行內與精靈共用同一個單檔回收入口。
   return `<button type="button" class="audio-menu-trigger" data-audio-menu-trigger aria-label="更多音檔動作" aria-expanded="false">⋯</button>
     <div class="audio-card-menu" role="menu" hidden>
-      <button type="button" role="menuitem" data-audio-trash-path="${escapeAttr(path)}">移至回收站</button>
+      <button type="button" class="danger" role="menuitem" data-audio-trash-path="${escapeAttr(path)}">移至回收站</button>
     </div>`;
 }
 
@@ -4948,7 +4958,7 @@ function renderProductionAudition() {
         <span class="dim mono">${escapeHtml(row.character_id)}</span>
       </div>
       <div class="production-takes">${row.takes.map(take =>
-        buildTakeCardHtml(take, {pins: galleryState.pins, focusPath: galleryState.focusPath})
+        buildTakeCardHtml(take, {pins: galleryState.pins, focusPath: galleryState.focusPath, download: true})
       ).join("")}</div>
     </article>`;
   }).join("") + windowBar;
@@ -5030,7 +5040,7 @@ $("#production-groups").addEventListener("click", event => {
   }
   const card = event.target.closest("[data-take-path]");
   if (!card) return;
-  if (event.target.closest("[data-audio-menu-trigger], .audio-card-menu")) return;
+  if (event.target.closest("[data-audio-download-path], [data-audio-menu-trigger], .audio-card-menu")) return;
   if (event.target.closest(".card-meta-pop")) return;
   galleryState.focusPath = card.dataset.takePath;
   if (event.target.closest("[data-meta-toggle]")) {
@@ -5047,6 +5057,7 @@ $("#production-groups").addEventListener("click", event => {
 document.addEventListener("keydown", event => {
   if (activeAuditionScene() !== "gallery" || event.ctrlKey || event.metaKey || event.altKey) return;
   if (["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName) || event.target.isContentEditable) return;
+  if (event.target.closest("[data-audio-download-path]")) return;
   const key = event.key.toLowerCase();
   if (event.shiftKey && (key === "arrowleft" || key === "arrowright")) {
     event.preventDefault();
@@ -5082,7 +5093,7 @@ $("#production-groups").addEventListener("focusin", event => {
 document.addEventListener("click", event => {
   const card = event.target.closest("[data-take-path]");
   if (!card || card.closest("#production-groups")) return;
-  if (event.target.closest("[data-audio-menu-trigger], .audio-card-menu")) return;
+  if (event.target.closest("[data-audio-download-path], [data-audio-menu-trigger], .audio-card-menu")) return;
   if (event.target.closest(".card-meta-pop")) return;
   if (event.target.closest("[data-meta-toggle]")) {
     toggleCardMeta(card);
@@ -5128,6 +5139,160 @@ function closeAudioCardMenus(except = null) {
     menu.hidden = true;
     menu.closest(".candidate-card")?.querySelector("[data-audio-menu-trigger]")?.setAttribute("aria-expanded", "false");
   });
+}
+
+const AUDIO_DOWNLOAD_TYPES = Object.freeze({
+  ".wav": "audio/wav",
+  ".flac": "audio/flac",
+  ".mp3": "audio/mpeg",
+  ".ogg": "audio/ogg",
+  ".m4a": "audio/mp4",
+  ".aac": "audio/aac",
+});
+const downloadInFlight = new Set();
+
+function safeDownloadFilename(value, fallbackExtension = ".wav") {
+  // 保留 Unicode 與合法符號，只處理跨平台不合法字元、Windows 保留名及過長名稱。
+  let name = String(value || "").split(/[\\/]/).pop().trim().normalize("NFC");
+  name = name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").replace(/[. ]+$/g, "");
+  const supportedMatch = name.match(/\.(wav|flac|mp3|ogg|m4a|aac)$/i);
+  const extension = supportedMatch?.[0] || (AUDIO_DOWNLOAD_TYPES[fallbackExtension.toLowerCase()] ? fallbackExtension : ".wav");
+  if (!supportedMatch) name = `${name || "audio"}${extension}`;
+  const stem = name.slice(0, -extension.length);
+  if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(stem)) name = `_${name}`;
+  const characters = Array.from(name);
+  if (characters.length > 180) {
+    const extensionCharacters = Array.from(extension);
+    name = characters.slice(0, 180 - extensionCharacters.length).join("") + extension;
+  }
+  return name;
+}
+
+function downloadFilenameFromResponse(response, fallback) {
+  // FileResponse 對非 ASCII 名稱使用 RFC 5987 filename*=UTF-8''；一般名稱則使用 filename="..."。
+  const disposition = response.headers.get("content-disposition") || "";
+  const encoded = disposition.match(/filename\*\s*=\s*UTF-8''([^;]+)/i)?.[1];
+  if (encoded) {
+    try {
+      return safeDownloadFilename(decodeURIComponent(encoded), fallback.slice(fallback.lastIndexOf(".")));
+    } catch (_error) {
+      // 壞掉的回應標頭不應中止下載，退回畫廊提供的原始檔名。
+    }
+  }
+  const quoted = disposition.match(/filename\s*=\s*"((?:\\.|[^"])*)"/i)?.[1];
+  return safeDownloadFilename(quoted?.replace(/\\([\\"])/g, "$1") || fallback, fallback.slice(fallback.lastIndexOf(".")));
+}
+
+function downloadPickerOptions(filename) {
+  const extension = filename.match(/\.(wav|flac|mp3|ogg|m4a|aac)$/i)?.[0].toLowerCase() || ".wav";
+  return {
+    suggestedName: filename,
+    types: [{description: "音訊檔案", accept: {[AUDIO_DOWNLOAD_TYPES[extension]]: [extension]}}],
+    excludeAcceptAllOption: false,
+  };
+}
+
+async function fetchAudioDownload(path) {
+  let response;
+  try {
+    response = await fetch(`/api/audio/download?path=${encodeURIComponent(path)}`);
+  } catch (_error) {
+    throw new Error("無法連線至下載服務，請確認 Web 控制台仍在執行");
+  }
+  if (!response.ok) {
+    const message = {
+      400: "下載資訊無效，請重新整理成品後再試。",
+      403: "此檔案不在允許的成品目錄內，無法下載。",
+      404: "這個 take 已不存在，請重新整理成品。",
+      409: "這個 take 已移至回收站，無法下載。",
+      500: "伺服器無法準備下載，請查看錯誤紀錄後再試。",
+    }[response.status] || "下載失敗，請稍後再試。";
+    throw new Error(message);
+  }
+  return response;
+}
+
+async function responseBlob(response) {
+  try {
+    return await response.blob();
+  } catch (_error) {
+    throw new Error("無法讀取下載內容，請重新整理畫廊後再試");
+  }
+}
+
+async function saveWithBrowserDownload(path, suggestedName) {
+  if (typeof window.URL?.createObjectURL !== "function") {
+    throw new Error("目前瀏覽器不支援檔案下載");
+  }
+  const response = await fetchAudioDownload(path);
+  const blob = await responseBlob(response);
+  const filename = downloadFilenameFromResponse(response, suggestedName);
+  const anchor = document.createElement("a");
+  if (!("download" in anchor)) throw new Error("目前瀏覽器不支援檔案下載");
+  const objectUrl = URL.createObjectURL(blob);
+  try {
+    anchor.href = objectUrl;
+    anchor.download = filename;
+    anchor.hidden = true;
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+  } finally {
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
+  }
+  return filename;
+}
+
+async function downloadAudioPath(path, displayName, button) {
+  if (!path || downloadInFlight.has(path)) return;
+  downloadInFlight.add(path);
+  const originalLabel = button?.textContent || "下載";
+  if (button) {
+    button.disabled = true;
+    button.textContent = "準備下載…";
+    button.setAttribute("aria-busy", "true");
+  }
+  const pathName = String(path).split(/[\\/]/).pop();
+  const suggestedName = safeDownloadFilename(pathName || displayName);
+  try {
+    if (typeof window.showSaveFilePicker === "function") {
+      let handle;
+      try {
+        // 必須在點擊事件的使用者啟用仍有效時先開啟選擇器，再向後端取檔。
+        handle = await window.showSaveFilePicker(downloadPickerOptions(suggestedName));
+      } catch (error) {
+        if (error?.name === "AbortError") return;
+        const filename = await saveWithBrowserDownload(path, suggestedName);
+        toast(`已下載：${filename}`, "ok");
+        return;
+      }
+      const response = await fetchAudioDownload(path);
+      const blob = await responseBlob(response);
+      let writable = null;
+      try {
+        writable = await handle.createWritable();
+        await writable.write(blob);
+        await writable.close();
+        writable = null;
+      } catch (_error) {
+        if (writable) await writable.abort().catch(() => {});
+        throw new Error("寫入選定位置失敗，請確認資料夾權限與可用空間");
+      }
+      toast(`檔案已儲存完成：${handle.name || suggestedName}`, "ok");
+    } else {
+      const filename = await saveWithBrowserDownload(path, suggestedName);
+      toast(`已下載：${filename}`, "ok");
+    }
+  } catch (error) {
+    toast(error.message || "下載失敗，請稍後再試", "err", 7000);
+  } finally {
+    downloadInFlight.delete(path);
+    if (button) {
+      button.disabled = false;
+      button.textContent = originalLabel;
+      button.removeAttribute("aria-busy");
+    }
+  }
 }
 
 async function refreshAudioSurfaces() {
@@ -5202,6 +5367,17 @@ async function trashAudioPath(path, confirmSelected = false) {
 }
 
 document.addEventListener("click", event => {
+  const downloadButton = event.target.closest("[data-audio-download-path]");
+  if (downloadButton) {
+    event.preventDefault();
+    event.stopPropagation();
+    downloadAudioPath(
+      downloadButton.dataset.audioDownloadPath,
+      downloadButton.dataset.audioDownloadName,
+      downloadButton,
+    );
+    return;
+  }
   const trigger = event.target.closest("[data-audio-menu-trigger]");
   if (trigger) {
     const menu = trigger.closest(".candidate-card")?.querySelector(".audio-card-menu");

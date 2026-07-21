@@ -23,6 +23,7 @@ class PathSecurity:
             for name in ('out', 'data', 'logs')
         }
         self.trash_root = (self.root_dir / 'out' / 'trash').resolve()
+        self.production_root = (self.root_dir / 'out' / 'production').resolve()
         self.ref_audio_root = (self.root_dir / 'data' / 'ref_audio').resolve()
 
     @staticmethod
@@ -45,7 +46,7 @@ class PathSecurity:
         candidate = source if source.is_absolute() else self.root_dir / source
         try:
             resolved = candidate.resolve(strict=False)
-        except OSError as error:
+        except (OSError, RuntimeError, ValueError) as error:
             raise UnsafePathError(f'無法解析路徑：{raw}') from error
 
         roots: list[Path] = []
@@ -69,6 +70,21 @@ class PathSecurity:
             raise UnsafePathError('回收站內音檔不提供試聽')
         if path.suffix.lower() not in AUDIO_SUFFIXES:
             raise UnsafePathError('只允許存取音訊檔案')
+        return path
+
+    def resolve_production_audio(self, value: str, *, must_exist: bool = True) -> Path:
+        '''解析正式台詞成品音檔；下載用途只允許 out/production 且拒絕符號連結逸出。'''
+        # WebUI 掃描器一律回傳 POSIX 相對路徑；先統一分隔符，讓跨平台測試也能攔住反斜線穿越。
+        normalized = str(value or '').strip().replace('\\', '/')
+        path = self.resolve(normalized, allowed=('out',), must_exist=False)
+        if not self._inside(path, self.production_root):
+            raise UnsafePathError('下載只允許正式台詞畫廊內的音訊檔案')
+        if path.suffix.lower() not in AUDIO_SUFFIXES:
+            raise UnsafePathError('只允許下載支援的音訊格式')
+        if must_exist and not path.exists():
+            raise UnsafePathError('音訊檔案不存在')
+        if must_exist and not path.is_file():
+            raise UnsafePathError('指定的音訊項目不是一般檔案')
         return path
 
     def resolve_ref_audio_destination(self, value: str, *, must_exist: bool = False) -> Path:
