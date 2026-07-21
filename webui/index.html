@@ -443,6 +443,9 @@
     color: var(--err); border-color: rgba(229,72,77,.5);
   }
   .line-error-button:hover { border-color: var(--err); }
+  /* UX7.1：持久復原入口——次要樣式，不與一頁一顆的琥珀主按鈕相爭。 */
+  .undo-step { color: var(--warn); border-color: rgba(217,160,54,.5); font-size: 11px; }
+  .undo-step:hover { border-color: var(--warn); }
   /* UX4.1：上傳前就講清楚「現在」能傳什麼——內容依 doctor 的 ffmpeg 偵測結果而變。 */
   .upload-formats { color: var(--ink-dim); font-weight: 400; font-size: 11px; }
   .upload-formats.degraded { color: var(--warn); }
@@ -2835,6 +2838,8 @@ class CsvEditor {
       this.rows = payload.rows;
       this.options = payload.options || {};
       this.rowMeta = payload.row_meta || [];
+      // UX7.1：重新載入後列已整批換掉，舊的還原閉包不再對應得上。
+      this.undoStep = null;
       this.setDirty(false);
       this.render();
       if (this.afterLoad) await this.afterLoad(this);
@@ -2879,6 +2884,8 @@ class CsvEditor {
       }
       this.rows = payload.rows;
       this.rowMeta = payload.row_meta || this.rowMeta || [];
+      // UX7.1：已寫入磁碟，前端列還原不再對應得上，復原入口歸零。
+      this.undoStep = null;
       this.setDirty(false);
       this.showErrors([]);
       toast(`已儲存${this.displayName}（${payload.saved} 列）`, "ok");
@@ -2908,6 +2915,40 @@ class CsvEditor {
       status.textContent = this.saving ? "儲存中…" : (this.dirty ? "有未儲存變更" : "已與磁碟同步");
     }
     if (save) save.disabled = this.saving || !this.dirty;
+    this.renderUndoStep();
+  }
+
+  // UX7.1：記住最近一個可復原步驟；與既有 Toast 共用同一個還原閉包，
+  // 有效到「下一次變更或儲存」為止。純前端狀態，後端規則完全不變。
+  rememberUndoStep(label, run) {
+    this.undoStep = {label, run};
+    this.renderUndoStep();
+  }
+
+  clearUndoStep() {
+    if (!this.undoStep) return;
+    this.undoStep = null;
+    this.renderUndoStep();
+  }
+
+  renderUndoStep() {
+    const button = this.host?.querySelector('[data-action="undo-step"]');
+    if (!button) return;
+    button.hidden = !this.undoStep;
+    if (this.undoStep) {
+      button.textContent = `復原上一步：${this.undoStep.label}`;
+      button.title = "把上一個可復原的變更還原（Toast 消失後仍然有效）";
+    }
+  }
+
+  runUndoStep() {
+    const step = this.undoStep;
+    if (!step) return;
+    // 先清空再執行：還原本身也會觸發 setDirty／onChange，不該又把自己記成新的可復原步驟。
+    this.undoStep = null;
+    step.run();
+    this.renderUndoStep();
+    toast(`已復原：${step.label}`, "ok");
   }
 }
 
@@ -2932,6 +2973,8 @@ Object.assign(CsvEditor.prototype, {
         <div class="editor-toolbar">
           <button type="button" data-action="add">新增一列</button>
           <span class="status">已與磁碟同步</span>
+          <!-- UX7.1：Toast 消失後仍能救回上一步；有可復原步驟時才出現，不新增任何確認對話框。 -->
+          <button type="button" class="undo-step" data-action="undo-step" hidden></button>
           <span class="spacer"></span>
           <button type="button" data-action="reload">重新載入</button>
           <button type="button" class="${this.savePrimary ? "primary" : ""}" data-action="save">儲存變更</button>
@@ -3071,6 +3114,8 @@ Object.assign(CsvEditor.prototype, {
       const input = event.target.closest("[data-column]");
       if (!input) return;
       const rowIndex = Number(input.dataset.row);
+      // UX7.1：編輯儲存格＝下一次變更，舊的整列還原會把這次輸入一併蓋掉，故先讓入口失效。
+      this.clearUndoStep();
       this.rows[rowIndex][input.dataset.column] = input.value;
       this.setDirty(true);
       // 驗證時機（§2.6）：輸入過程不跳紅，只清掉這一格既有的錯誤標記；儲存／生成時才阻擋。
@@ -3084,16 +3129,23 @@ Object.assign(CsvEditor.prototype, {
       const button = event.target.closest("[data-action]");
       if (!button) return;
       const action = button.dataset.action;
+      if (action === "undo-step") {
+        // UX7.1：Toast 之外的持久入口；還原邏輯與 Toast 完全相同。
+        this.runUndoStep();
+        return;
+      }
       if (action === "save") {
         await this.save();
       } else if (action === "add") {
         // 新列可由編輯器提供預設值（例如沿用上一列角色與情緒、記憶的候選／take 數）。
+        this.clearUndoStep();
         this.rows.push(this.newRow ? this.newRow(this) : this.emptyRow());
         this.renderRows();
         this.setDirty(true);
         if (this.onChange) this.onChange(this.rows, this.rows.length - 1, "__rows__", this);
         this.host.querySelector(`[data-row="${this.rows.length - 1}"][data-column]`)?.focus();
       } else if (action === "duplicate") {
+        this.clearUndoStep();
         const rowIndex = Number(button.dataset.row);
         this.rows.splice(rowIndex + 1, 0, {...this.rows[rowIndex]});
         this.renderRows();
@@ -3108,16 +3160,19 @@ Object.assign(CsvEditor.prototype, {
         this.renderRows();
         this.setDirty(true);
         if (this.onChange) this.onChange(this.rows, rowIndex + 1, "__rows__", this);
+        // UX7.1：Toast 與工具列「復原上一步」共用同一個還原閉包。
+        const undoDelete = () => {
+          if (this.name === "voice_design") this.rows = originalRows;
+          else this.rows.splice(Math.min(rowIndex, this.rows.length), 0, removed);
+          this.renderRows();
+          this.setDirty(true);
+          if (this.onChange) this.onChange(this.rows, rowIndex, "__rows__", this);
+        };
         toast(`已刪除第 ${rowIndex + 1} 列（儲存前不影響磁碟）。`, "warn", 8000, {
           label: "復原",
-          run: () => {
-            if (this.name === "voice_design") this.rows = originalRows;
-            else this.rows.splice(Math.min(rowIndex, this.rows.length), 0, removed);
-            this.renderRows();
-            this.setDirty(true);
-            if (this.onChange) this.onChange(this.rows, rowIndex, "__rows__", this);
-          },
+          run: () => { this.clearUndoStep(); undoDelete(); },
         });
+        this.rememberUndoStep(`刪除第 ${rowIndex + 1} 列`, undoDelete);
         if (this.onChange) this.onChange(this.rows, rowIndex, "__rows__", this);
       } else if (action === "reload") {
         const discardedRows = this.dirty ? this.rows.map(row => ({...row})) : null;
@@ -3179,21 +3234,24 @@ Object.assign(CsvEditor.prototype, {
       }
       this.renderRows();
       this.setDirty(true);
+      // UX7.1：Toast 與工具列「復原上一步」共用同一個還原閉包。
+      const undoReorder = () => {
+        if (this.name === "voice_design") {
+          this.rows = originalRows;
+        } else {
+          const current = this.rows.indexOf(moved);
+          if (current >= 0) this.rows.splice(current, 1);
+          this.rows.splice(Math.min(from, this.rows.length), 0, moved);
+        }
+        this.renderRows();
+        this.setDirty(true);
+        if (this.onChange) this.onChange(this.rows, from, "__rows__", this);
+      };
       toast("已重排；重排會改變 sample 編號；已生成的 wav 不會重新命名。", "warn", 8000, {
         label: "復原",
-        run: () => {
-          if (this.name === "voice_design") {
-            this.rows = originalRows;
-          } else {
-            const current = this.rows.indexOf(moved);
-            if (current >= 0) this.rows.splice(current, 1);
-            this.rows.splice(Math.min(from, this.rows.length), 0, moved);
-          }
-          this.renderRows();
-          this.setDirty(true);
-          if (this.onChange) this.onChange(this.rows, from, "__rows__", this);
-        },
+        run: () => { this.clearUndoStep(); undoReorder(); },
       });
+      this.rememberUndoStep(`重排第 ${from + 1} 列到第 ${to + 1} 列`, undoReorder);
       if (this.onChange) this.onChange(this.rows, to, "__rows__", this);
     });
     this.host.addEventListener("dragend", () => {
