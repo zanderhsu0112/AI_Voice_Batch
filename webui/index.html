@@ -483,6 +483,14 @@
   .job-meter span { flex: 1; height: 8px; border-radius: 1px; background: var(--line); }
   .job-meter span.on { background: var(--accent); box-shadow: 0 0 4px rgba(240,166,60,.4); }
   .job-progress-label { display: flex; justify-content: space-between; color: var(--ink-dim); font: 11px var(--font-mono); }
+  /* UX8.3：逐筆失敗清單——部分失敗時看得出哪一筆、為什麼。 */
+  .job-failures { margin: 10px 0 0; }
+  .job-failures > summary { cursor: pointer; color: var(--err); font-size: 12px; }
+  .job-failure-item {
+    margin-top: 5px; padding: 6px 8px; border-left: 3px solid var(--err);
+    background: rgba(229,72,77,.06); font: 11px var(--font-mono); word-break: break-all;
+  }
+  .job-failure-item .why { display: block; margin-top: 2px; color: var(--err); }
   /* UX3.1：首載等待提示——中性說明，不承諾 ETA（模型載入時間無法預估）。 */
   .job-warmup {
     margin: 8px 0 0; padding: 7px 9px; border-left: 3px solid var(--accent);
@@ -1313,6 +1321,11 @@
   <div class="job-progress-label"><span id="job-progress-count">0 / 0</span><span id="job-elapsed"></span><span id="job-progress-percent">0%</span></div>
   <!-- UX3.1：模型首載可能要數分鐘，第一筆進度到達前先給等待預期，避免被當成當機。 -->
   <div class="job-warmup" id="job-warmup" hidden>首次載入模型較久，請稍候；開始逐項生成後這裡會顯示進度。</div>
+  <!-- UX8.3：部分失敗時逐筆列出哪一項、為什麼，不只顯示總數。 -->
+  <details class="job-failures" id="job-failures" hidden>
+    <summary id="job-failures-summary">失敗項目</summary>
+    <div id="job-failures-list"></div>
+  </details>
   <div class="job-stats">
     <div class="job-stat generated"><b id="job-stat-generated">0</b><span>已生成</span></div>
     <div class="job-stat skipped"><b id="job-stat-skipped">0</b><span>已略過</span></div>
@@ -1512,7 +1525,19 @@ function mergeLiveJobProgress(payload) {
       event: payload.event, index: 0, total: Number(payload.total || 0),
       generated: 0, skipped: 0, failed: 0,
     };
+    jobFailedItems.length = 0;
     return;
+  }
+  // UX8.3：item_error 本來就帶 character_id／output_path／error，前端原本只加總數字後丟掉。
+  // 這裡留下逐筆內容，讓部分失敗當下就看得出「哪一筆、為什麼」，而不是只有一個總數。
+  if (payload.event === "item_error") {
+    jobFailedItems.push({
+      index: Number(payload.index || 0),
+      character: String(payload.character_id || ""),
+      output: String(payload.output_path || ""),
+      error: String(payload.error || "未知錯誤"),
+    });
+    if (jobFailedItems.length > 200) jobFailedItems.shift();
   }
   const progress = {...(jobSnapshot.progress || {}), ...payload};
   if (payload.event === "item_done") {
@@ -1525,6 +1550,9 @@ function mergeLiveJobProgress(payload) {
   }
   jobSnapshot.progress = progress;
 }
+
+// UX8.3：本輪逐筆失敗（純前端累積；重整頁面後清空，屆時仍可由紀錄與台詞列的 ⚠ 回查）。
+const jobFailedItems = [];
 
 // UX3.1：需要載模型的任務——第一筆進度前顯示首載提示；review 這類純整理不列入。
 const MODEL_WARMUP_JOBS = new Set(["voice_design", "production", "clone_preview", "test_one_line"]);
@@ -1577,6 +1605,23 @@ function syncJobElapsedTimer() {
   updateJobElapsed();
 }
 
+// UX8.3：逐筆失敗清單；有失敗才出現，且第一次出現時自動展開。
+function renderJobFailures() {
+  const host = $("#job-failures");
+  if (!host) return;
+  const hadFailures = !host.hidden;
+  host.hidden = jobFailedItems.length === 0;
+  if (host.hidden) return;
+  if (!hadFailures) host.open = true;
+  $("#job-failures-summary").textContent = `失敗項目（${jobFailedItems.length}）`;
+  $("#job-failures-list").innerHTML = jobFailedItems.map(item => `
+    <div class="job-failure-item">
+      ${item.index ? `#${item.index} ` : ""}${escapeHtml(item.character || "（未知角色）")}
+      ${item.output ? `／${escapeHtml(item.output)}` : ""}
+      <span class="why">${escapeHtml(item.error)}</span>
+    </div>`).join("");
+}
+
 function renderJobPanel() {
   const progress = jobSnapshot.progress || {};
   const total = Number(progress.total || 0);
@@ -1593,6 +1638,7 @@ function renderJobPanel() {
   $("#job-stat-generated").textContent = Number(progress.generated || 0);
   $("#job-stat-skipped").textContent = Number(progress.skipped || 0);
   $("#job-stat-failed").textContent = Number(progress.failed || 0);
+  renderJobFailures();
   $("#job-meter").innerHTML = Array.from({length: 20}, (_, indexValue) =>
     `<span class="${indexValue < Math.round(percent / 5) ? "on" : ""}"></span>`
   ).join("");
@@ -2359,6 +2405,10 @@ function renderEnginesList() {
         if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
         acceptEnginesPayload(payload);
         toast(`已切換 active 引擎為 ${engineState.active}。`, "ok");
+        // UX8.1：切換當下就講清楚既有正式音色受不受影響，別等到台詞區才看到 ⚠。
+        await loadProfileCharacters().catch(() => {});
+        const impact = engineSwitchImpactMessage(engineState.active);
+        if (impact) toast(impact, "warn", 9000);
         loadProductionPlan();
       } catch (error) {
         toast(`切換引擎失敗：${error.message}`, "err", 6000);
@@ -4490,6 +4540,21 @@ const profileCharacters = new Set();
 const profileRefPaths = new Map();
 const profileSources = new Map();
 const profileDetails = new Map();
+
+// UX8.1：切換 active 引擎的非阻斷影響摘要。資料全部取自既有 profiles 快取，不改 schema、不新增 API。
+function engineSwitchImpactMessage(activeEngine) {
+  const byEngine = new Map();
+  profileDetails.forEach((row, character) => {
+    const engine = String(row.engine || "").trim() || "qwen3_comfy";
+    if (!activeEngine || engine === activeEngine) return;
+    if (!byEngine.has(engine)) byEngine.set(engine, []);
+    byEngine.get(engine).push(character);
+  });
+  if (!byEngine.size) return "";
+  const parts = Array.from(byEngine.entries())
+    .map(([engine, names]) => `${names.length} 個角色的正式音色是用 ${engine} 定音（${names.join("、")}）`);
+  return `${parts.join("；")}。台詞工作區會以 ⚠ 標示，仍可照常生成——若聽起來不對，再重新定音即可。`;
+}
 
 function setProfileCharacters(rows) {
   profileCharacters.clear();
