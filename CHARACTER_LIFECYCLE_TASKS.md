@@ -256,3 +256,14 @@
 | 4. 工具抽屜四分組 | ✅ 執行（現況適配） | 現有六組整併為「連線與檢查／引擎／紀錄／維護」；Phase C 已退役舊版，因此不重建舊版分組，常數併入維護。 |
 | 5. 冒煙／克隆定位副標 | ✅ 執行 | 冒煙＝系統診斷；克隆試聽＝角色驗貨，只補文案、不合併功能。 |
 | 6. Phase C 舊版殘留 | ⛔ 不執行 | 現況僅剩舊網址相容映射與 append-only 歷史 manifest，沒有舊版操作區；兩者皆依相容／歷史規則保留。 |
+
+---
+
+## 11. 角色移除後畫廊同步補強（2026-07-21）
+
+- 角色刪除成功後不只移除 DOM：後端清空 hash 快取，前端停止該角色播放並清除 A/B、聽過索引、audio catalog、連播序列、角色篩選、候選／production payload 與行內 take，再強制重掃 candidates、production 與 production plan。
+- 掃描器以四張核心 CSV 的目前有效角色聯集為準；append-only manifest 只供歷史狀態，已刪角色不再補回目前畫廊。character trash batch 尚未還原時亦不產生不可播放 placeholder；單檔回收的 D5 已移除狀態仍保留。
+- 候選與 production 路徑先 `resolve(strict=True)`，確認仍位於各自允許根目錄，symbolic link 不得把掃描帶到白名單外。
+- 刪除範圍仍尊重 D2 scopes：只丟棄被勾選資料表中的該角色草稿，其他角色及未勾選範圍的 dirty state 保留；預設全選刪除目前角色時依「下一個、否則上一個」選取。
+- 還原成功後同樣清快取並重掃；CSV 與音訊只顯示實際成功回位者，同名衝突留在 trash、不覆寫。manifest／errors 始終不改寫。
+- 自動驗證與真人瀏覽器待驗清單見 `docs/VOICE_WORKSPACE_INTEGRATION_QA.md`。

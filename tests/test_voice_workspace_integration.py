@@ -1,0 +1,109 @@
+'''音色工作區一般／專家同步與角色生命週期的前端契約測試。'''
+
+from __future__ import annotations
+
+from pathlib import Path
+
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+HTML = (ROOT_DIR / 'webui' / 'index.html').read_text(encoding='utf-8')
+
+
+def test_character_sidebar_has_independent_responsive_scroll() -> None:
+    '''桌面左欄需獨立捲動，窄畫面則退回單欄限制高度。'''
+    for marker in (
+        '.audition-sidebar {',
+        'max-height: calc(100vh - 40px)',
+        'overflow-y: auto',
+        'min-height: 0',
+        'scrollbar-gutter: stable',
+        '@media (max-width: 760px)',
+        'grid-template-columns: minmax(0, 1fr)',
+        'max-height: min(38vh, 340px)',
+    ):
+        assert marker in HTML
+
+
+def test_character_selection_preserves_scroll_and_supports_keyboard() -> None:
+    '''重繪要保留 scrollTop，外部選取與方向鍵需把目標捲入可視區。'''
+    for marker in (
+        'const previousScrollTop = host.scrollTop',
+        'host.scrollTop = previousScrollTop',
+        'scrollIntoView({block: "nearest", inline: "nearest"})',
+        'aria-pressed=',
+        '["ArrowUp", "ArrowDown", "Home", "End"]',
+        'selectVoicesCharacter(buttons[next].dataset.characterName',
+    ):
+        assert marker in HTML
+
+
+def test_voice_description_uses_one_state_and_one_api_limit() -> None:
+    '''一般與專家欄位都寫入 voiceDesignEditor.rows，且前端不複製上限數字。'''
+    for marker in (
+        'function normalizeVoiceDescription',
+        'function getVoiceDescriptionLength',
+        'function validateVoiceDescription',
+        'voice_description_max_length',
+        'voiceDesignEditor.rows[entries[0].index].voice_design_prompt = event.target.value',
+        'this.rows[rowIndex][input.dataset.column] = input.value',
+        'syncVoiceDesignExpertCell(entries[0].index, "voice_design_prompt"',
+        'voice-description-counter-guided',
+        'voice-description-counter-wizard',
+    ):
+        assert marker in HTML
+    assert 'const VOICE_DESCRIPTION_MAX_LENGTH' not in HTML
+    assert 'maxlength="1000"' not in HTML
+
+
+def test_expert_toggle_does_not_fetch_or_replace_shared_rows() -> None:
+    '''模式切換只重繪既有 state，不得重新抓 CSV 或清除 dirty。'''
+    start = HTML.index('function onExpertToggleChange')
+    end = HTML.index('$("#expert-mode-toggle")', start)
+    body = HTML[start:end]
+    assert 'fetch(' not in body
+    assert '.load(' not in body
+    assert 'setDirty(false)' not in body
+    assert 'applyExpertMode()' in body
+
+
+def test_character_mutation_clears_audio_state_and_preserves_other_drafts() -> None:
+    '''刪角需清播放／畫廊索引，刷新時則重套其他角色 dirty 草稿。'''
+    for marker in (
+        'function captureDirtyEditorDrafts',
+        'function removeCharacterFromDraftRows',
+        'function mergeRestoredCharacterDraftRows',
+        'function clearCharacterAudioState',
+        'const scopeByEditor = {',
+        'removedScopes: scopes',
+        'const characterWillBeRemoved = (',
+        'clearCharacterAudioState(character, characterDeleteState.impact, stateScopes)',
+        'auditionPlayer.pause()',
+        'auditionHeard.delete(path)',
+        'audioCatalog.delete(path)',
+        'galleryState.order = galleryState.order.filter',
+        'continuousState.preloader = null',
+        'loadAudition(true)',
+        'loadProductionAudition(true)',
+        'loadProductionPlan()',
+        'restoredCharacter: payload.character_id',
+    ):
+        assert marker in HTML
+
+
+def test_gallery_refresh_preserves_focused_design_input() -> None:
+    '''候選重掃不得重建正在輸入的引導層描述 DOM。'''
+    assert 'renderVoicesWorkspace({preserveDesignInput: true})' in HTML
+    assert 'document.activeElement?.closest("#design-guided")' in HTML
+    assert 'if (!preserveDesignInput) renderDesignZone()' in HTML
+
+
+def test_expert_selection_and_profiles_sync_to_guided_surfaces() -> None:
+    '''selection 可在專家層編輯，profiles 修改則立即更新一般定音狀態。'''
+    for marker in (
+        'data-expert-selection-column="selected_candidate_path"',
+        'data-expert-selection-column="ref_text"',
+        'setSelectionSaveState("等待寫入…"',
+        'onChange: rows => {\n    setProfileCharacters(rows)',
+        'afterSave: async editor => {\n    setProfileCharacters(editor.rows)',
+    ):
+        assert marker in HTML

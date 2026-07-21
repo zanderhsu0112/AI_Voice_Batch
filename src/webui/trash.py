@@ -431,6 +431,34 @@ class TrashManager:
                 break
         return states
 
+    def pending_character_paths(self, character_id: str = '') -> set[str]:
+        '''列出仍在角色刪除 batch 內的原相對路徑，供目前畫廊排除。'''
+        target = str(character_id or '').strip()
+        paths: set[str] = set()
+        if not self.trash_root.exists():
+            return paths
+        for directory in self.trash_root.iterdir():
+            if not directory.is_dir():
+                continue
+            try:
+                payload = self._read_manifest(directory)
+            except TrashError:
+                continue
+            metadata = payload.get('metadata') or {}
+            if payload.get('action_type') != 'character':
+                continue
+            if target and str(metadata.get('character_id') or '') != target:
+                continue
+            for entry in payload.get('files', []):
+                if entry.get('status') == 'restored':
+                    continue
+                trash_path = self.trash_root / str(entry.get('trash_relative_path') or '')
+                if trash_path.is_file():
+                    paths.add(
+                        str(entry.get('source_relative_path') or '').replace('\\', '/').casefold()
+                    )
+        return paths
+
     @staticmethod
     def _snapshot_key(snapshot: Mapping[str, Any]) -> tuple[str, int, str, str]:
         '''建立 CSV 快照在 manifest 內的穩定識別鍵。'''
@@ -459,6 +487,8 @@ class TrashManager:
         )
         report: dict[str, Any] = {
             'batch_id': batch_id,
+            'action_type': str(payload.get('action_type') or ''),
+            'character_id': str((payload.get('metadata') or {}).get('character_id') or ''),
             'restored_files': [],
             'file_conflicts': [],
             'missing_files': [],

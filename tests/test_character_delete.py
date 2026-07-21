@@ -103,6 +103,10 @@ def _prepare(tmp_path: Path) -> tuple[TestClient, CsvStore, TrashManager, dict[s
             {'character_id': 'A', 'status': 'generated', 'output_path': 'out/p2.wav'},
         ],
     )
+    _write_log(
+        tmp_path / 'logs' / 'errors.csv',
+        [{'character_id': 'A', 'status': 'failed', 'output_path': 'out/error.wav'}],
+    )
     manager = JobManager(tmp_path)
     trash = TrashManager(tmp_path)
     client = TestClient(
@@ -124,8 +128,14 @@ def test_delete_all_and_restore_preserve_manifests_and_everything(tmp_path: Path
     manifest_paths = [
         tmp_path / 'logs' / 'voice_design_manifest.csv',
         tmp_path / 'logs' / 'production_manifest.csv',
+        tmp_path / 'logs' / 'errors.csv',
     ]
     manifest_hashes = [_sha(path) for path in manifest_paths]
+
+    before_candidates = client.get('/api/scan/candidates?with_hash=true').json()
+    before_production = client.get('/api/scan/production?with_hash=true').json()
+    assert any(group['character_id'] == 'A' for group in before_candidates['groups'])
+    assert any(group['character_id'] == 'A' for group in before_production['groups'])
 
     deleted = client.post('/api/character/A/delete', json={})
 
@@ -133,12 +143,26 @@ def test_delete_all_and_restore_preserve_manifests_and_everything(tmp_path: Path
     payload = deleted.json()
     assert payload['moved_files'] == 6
     assert payload['removed_csv_rows'] == 6
+    assert payload['cache_invalidated'] is True
     assert all(not paths[key].exists() for key in paths if key != 'candidate_b' and key != 'production_b')
     assert paths['candidate_b'].exists() and paths['production_b'].exists()
     assert [row['character_id'] for row in store.read('voice_profiles')] == ['B']
     assert [row['line_id'] for row in store.read('script')] == ['S03']
     assert [row['character_id'] for row in store.read('voice_design')] == ['B']
     assert [_sha(path) for path in manifest_paths] == manifest_hashes
+    assert not any(
+        group['character_id'] == 'A'
+        for group in client.get('/api/scan/candidates').json()['groups']
+    )
+    assert not any(
+        group['character_id'] == 'A'
+        for group in client.get('/api/scan/production').json()['groups']
+    )
+    assert not any(
+        item['character_id'] == 'A'
+        for item in client.get('/api/production/plan').json()['items']
+    )
+    assert json.loads((tmp_path / 'logs' / '.hash_cache.json').read_text(encoding='utf-8')) == {}
 
     batch_dir = trash.trash_root / payload['batch_id']
     manifest = json.loads((batch_dir / 'trash_manifest.json').read_text(encoding='utf-8'))
@@ -151,12 +175,26 @@ def test_delete_all_and_restore_preserve_manifests_and_everything(tmp_path: Path
     assert restored.status_code == 200
     report = restored.json()
     assert report['state'] == 'restored'
+    assert report['character_id'] == 'A'
+    assert report['cache_invalidated'] is True
     assert len(report['restored_files']) == 6
     assert len(report['csv_inserted']) == 6
     assert all(path.exists() for path in paths.values())
     assert [row['character_id'] for row in store.read('voice_design')] == ['A', '', 'B']
     assert [row['line_id'] for row in store.read('script')] == ['S01', 'S02', 'S03']
     assert [_sha(path) for path in manifest_paths] == manifest_hashes
+    assert any(
+        group['character_id'] == 'A'
+        for group in client.get('/api/scan/candidates').json()['groups']
+    )
+    assert any(
+        group['character_id'] == 'A'
+        for group in client.get('/api/scan/production').json()['groups']
+    )
+    assert any(
+        item['character_id'] == 'A'
+        for item in client.get('/api/production/plan').json()['items']
+    )
 
 
 def test_restore_conflicts_never_overwrite_and_keep_items_in_trash(tmp_path: Path) -> None:

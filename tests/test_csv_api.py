@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT_DIR / 'src'))
 
 from webui.app import create_app
 from webui.csv_store import CsvStore
+from voice_design_rules import VOICE_DESCRIPTION_MAX_LENGTH
 
 
 def _rows(text: str = '測試台詞') -> list[dict[str, str]]:
@@ -53,6 +54,22 @@ def test_get_csv_returns_schema_and_rows(tmp_path: Path) -> None:
         'audition_count',
     ]
     assert payload['rows'] == _rows()
+    assert payload['options']['voice_description_max_length'] == VOICE_DESCRIPTION_MAX_LENGTH
+
+
+def test_put_voice_description_limit_matches_get_option(tmp_path: Path) -> None:
+    '''前端取得的上限與 PUT 後端拒絕規則必須來自同一常數。'''
+    client, store = _client(tmp_path)
+    rows = _rows()
+    rows[0]['voice_design_prompt'] = '🙂' * (VOICE_DESCRIPTION_MAX_LENGTH + 1)
+    original = store.path('voice_design').read_bytes()
+
+    response = client.put('/api/csv/voice_design', json={'rows': rows})
+
+    assert response.status_code == 422
+    issue = next(item for item in response.json()['errors'] if item['column'] == 'voice_design_prompt')
+    assert str(VOICE_DESCRIPTION_MAX_LENGTH + 1) in issue['message']
+    assert store.path('voice_design').read_bytes() == original
 
 
 def test_unknown_csv_is_rejected(tmp_path: Path) -> None:

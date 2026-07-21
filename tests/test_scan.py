@@ -7,6 +7,7 @@ import time
 import wave
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 
@@ -15,6 +16,7 @@ sys.path.insert(0, str(ROOT_DIR / 'src'))
 
 from webui.app import create_app
 from webui.scan import AudioScanner
+from webui.csv_store import CsvStore
 
 
 def _write_wav(path: Path, frames: int = 800) -> None:
@@ -137,3 +139,46 @@ def test_scan_api_routes(tmp_path: Path) -> None:
     assert candidates.json()['hashed'] == 1
     assert production.status_code == 200
     assert production.json()['count'] == 0
+
+
+def test_scan_excludes_files_for_character_removed_from_current_csv(tmp_path: Path) -> None:
+    '''歷史檔即使仍在原輸出樹，角色已不在核心 CSV 時也不可回到目前畫廊。'''
+    store = CsvStore(tmp_path)
+    store.write(
+        'voice_design',
+        [
+            {
+                'voice_id': '1', 'character_id': 'A', 'voice_design_prompt': '聲音',
+                'audition_text': '測試', 'audition_count': '1',
+            }
+        ],
+    )
+    source = (
+        tmp_path / 'out' / 'voice_design_candidates' / 'A'
+        / '1_A_sample01_candidate01.wav'
+    )
+    _write_wav(source)
+    assert AudioScanner(tmp_path).scan_candidates()['count'] == 1
+
+    store.write('voice_design', [])
+
+    assert source.is_file()
+    assert AudioScanner(tmp_path).scan_candidates()['count'] == 0
+
+
+def test_scan_rejects_symlink_that_resolves_outside_gallery_root(tmp_path: Path) -> None:
+    '''掃描到的 symlink 若 resolve 後逃出候選根目錄，必須直接略過。'''
+    _write_design_csv(tmp_path)
+    outside = tmp_path / 'outside.wav'
+    _write_wav(outside)
+    linked = (
+        tmp_path / 'out' / 'voice_design_candidates' / 'griffin'
+        / '1_griffin_sample01_candidate01.wav'
+    )
+    linked.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        linked.symlink_to(outside)
+    except OSError:
+        pytest.skip('目前 Windows 權限不允許建立 symlink')
+
+    assert AudioScanner(tmp_path).scan_candidates(with_hash=True)['count'] == 0

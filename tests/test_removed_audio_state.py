@@ -40,6 +40,18 @@ def _prepare(tmp_path: Path) -> tuple[TrashManager, str, str]:
         'output_path': relative,
         'status': 'generated',
     }
+    _write_csv(
+        tmp_path / 'data' / 'script.csv',
+        [
+            {
+                'line_id': 'S01',
+                'character_id': 'A',
+                'text': '歷史台詞',
+                'emotion': 'calm',
+                'take_count': '1',
+            }
+        ],
+    )
     _write_csv(tmp_path / 'logs' / 'production_manifest.csv', [row])
     guard = PathSecurity(tmp_path)
     trash = TrashManager(tmp_path, path_guard=guard)
@@ -83,3 +95,36 @@ def test_production_gallery_keeps_non_playable_history_placeholder(tmp_path: Pat
     cleared_take = after_clear['groups'][0]['lines'][0]['takes'][0]
     assert cleared_take['removed_state'] == 'cleared'
     assert cleared_take['removed_label'] == '已移除（已清空）'
+
+
+def test_character_batch_pending_file_is_not_reintroduced_as_history_card(tmp_path: Path) -> None:
+    '''角色刪除 batch 尚未完整還原時，不得用 manifest 把缺檔補回目前畫廊。'''
+    for relative in ('out/production/A', 'data', 'logs'):
+        (tmp_path / relative).mkdir(parents=True, exist_ok=True)
+    relative = 'out/production/A/S01_A_calm_take01.wav'
+    source = tmp_path / relative
+    source.write_bytes(b'RIFF-character')
+    _write_csv(
+        tmp_path / 'data' / 'script.csv',
+        [{'line_id': 'S01', 'character_id': 'A', 'text': '台詞', 'emotion': 'calm', 'take_count': '1'}],
+    )
+    _write_csv(
+        tmp_path / 'logs' / 'production_manifest.csv',
+        [{
+            'created_at': '2026-07-21T00:00:00+00:00', 'line_id': 'S01',
+            'character_id': 'A', 'emotion': 'calm', 'take': '01', 'text': '台詞',
+            'output_path': relative, 'status': 'generated',
+        }],
+    )
+    TrashManager(tmp_path).move_to_trash(
+        [source],
+        action_type='character',
+        safe_name='A',
+        metadata={'character_id': 'A'},
+    )
+
+    result = AudioScanner(tmp_path).scan_production()
+
+    assert result['count'] == 0
+    assert result['removed_count'] == 0
+    assert result['groups'] == []

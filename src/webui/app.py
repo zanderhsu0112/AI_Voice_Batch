@@ -601,6 +601,10 @@ def create_app(
         payload: dict[str, Any] = {'name': name, 'columns': list(schema.columns), 'rows': rows}
         if name == 'script':
             payload['options'] = {'emotion': script_emotion_options(target_store.root_dir)}
+        elif name == 'voice_design':
+            payload['options'] = {
+                'voice_description_max_length': target_store.voice_description_max_length,
+            }
         elif name == 'voice_profiles':
             payload['row_meta'] = profile_path_metadata(target_store.root_dir, rows)
         return JSONResponse(payload)
@@ -832,6 +836,13 @@ def create_app(
             target_manager.write_webui_error(message)
             return JSONResponse(status_code=500, content={'message': message})
 
+        cache_invalidated = True
+        try:
+            target_scanner.invalidate_cache()
+        except OSError as error:
+            cache_invalidated = False
+            target_manager.write_webui_error(f'角色刪除後清除掃描快取失敗：{error}')
+
         return JSONResponse(
             {
                 'batch_id': manifest['batch_id'],
@@ -839,6 +850,7 @@ def create_app(
                 'scopes': scopes,
                 'moved_files': len(manifest['files']),
                 'removed_csv_rows': len(snapshots),
+                'cache_invalidated': cache_invalidated,
             }
         )
 
@@ -867,13 +879,23 @@ def create_app(
                         content={'message': 'paths 必須是非空路徑字串陣列'},
                     )
                 source_paths = raw_paths
-            return JSONResponse(
-                target_trash.restore_batch(
-                    batch_id,
-                    target_store,
-                    source_paths=source_paths,
-                )
+            report = target_trash.restore_batch(
+                batch_id,
+                target_store,
+                source_paths=source_paths,
             )
+            target_scanner = scanner or (
+                audio_scanner
+                if target_store.root_dir == ROOT_DIR
+                else AudioScanner(target_store.root_dir)
+            )
+            try:
+                target_scanner.invalidate_cache()
+                report['cache_invalidated'] = True
+            except OSError as error:
+                report['cache_invalidated'] = False
+                target_manager.write_webui_error(f'回收站還原後清除掃描快取失敗：{error}')
+            return JSONResponse(report)
         except (TrashError, UnsafePathError, ValueError, OSError) as error:
             message = f'還原回收站項目失敗：{error}'
             target_manager.write_webui_error(message)

@@ -81,6 +81,22 @@ class AudioScanner:
         self._cache_changed = True
         return digest
 
+    def invalidate_cache(self) -> None:
+        '''清空掃描 hash 快取；角色移動或還原後由 API 明確呼叫。'''
+        self._hash_cache.clear()
+        self._cache_changed = True
+        self._save_hash_cache()
+
+    @staticmethod
+    def _safe_scan_file(path: Path, allowed_root: Path) -> bool:
+        '''確認掃描檔 resolve 後仍位於允許根目錄，阻擋 symlink 逃逸。'''
+        try:
+            resolved_root = allowed_root.resolve(strict=True)
+            resolved = path.resolve(strict=True)
+            return path.is_file() and resolved.is_relative_to(resolved_root)
+        except (OSError, RuntimeError):
+            return False
+
     def _audio_item(self, path: Path, with_hash: bool) -> dict[str, Any] | None:
         '''讀取單一 wav header 與可選 hash；損壞音檔略過。'''
         try:
@@ -137,6 +153,23 @@ class AudioScanner:
             ] = row.get('audition_text', '').strip()
         return lookup
 
+    def _active_characters(self) -> set[str]:
+        '''由四張核心 CSV 建立目前有效角色集合，不採信歷史 manifest。'''
+        characters: set[str] = set()
+        current_design_character = ''
+        for row in self._read_csv(self.root_dir / 'data' / 'voice_design.csv'):
+            value = row.get('character_id', '').strip()
+            if value:
+                current_design_character = value
+            if current_design_character:
+                characters.add(current_design_character)
+        for filename in ('voice_selection.csv', 'voice_profiles.csv', 'script.csv'):
+            for row in self._read_csv(self.root_dir / 'data' / filename):
+                value = row.get('character_id', '').strip()
+                if value:
+                    characters.add(value)
+        return characters
+
     @staticmethod
     def _parse_candidate_name(path: Path) -> tuple[str, int, int] | None:
         '''從現行或舊版候選檔名取出 voice_id、sample 與 candidate。'''
@@ -155,17 +188,25 @@ class AudioScanner:
     def scan_candidates(self, with_hash: bool = False) -> dict[str, Any]:
         '''掃描候選 wav，依角色、voice_id 與 sample 建立分組。'''
         audition_lookup = self._voice_design_lookup()
+        active_characters = self._active_characters()
+        active_by_directory = {
+            safe_filename_part(character): character for character in active_characters
+        }
         items: list[dict[str, Any]] = []
         if self.candidate_dir.exists():
             for path in sorted(self.candidate_dir.rglob('*.wav')):
-                if '__comfy_tmp' in path.name:
+                if (
+                    '__comfy_tmp' in path.name
+                    or path.parent.name not in active_by_directory
+                    or not self._safe_scan_file(path, self.candidate_dir)
+                ):
                     continue
                 parsed = self._parse_candidate_name(path)
                 audio = self._audio_item(path, with_hash)
                 if not parsed or audio is None:
                     continue
                 voice_id, sample_number, candidate_number = parsed
-                character_id = path.parent.name
+                character_id = active_by_directory[path.parent.name]
                 audio.update(
                     {
                         'character_id': character_id,
@@ -247,17 +288,29 @@ class AudioScanner:
     def scan_production(self, with_hash: bool = False) -> dict[str, Any]:
         '''掃描正式 wav，依角色與 line_id 建立分組。'''
         script_lookup = self._script_lookup()
+        active_characters = self._active_characters()
+        active_by_directory = {
+            safe_filename_part(character): character for character in active_characters
+        }
         items: list[dict[str, Any]] = []
         if self.production_dir.exists():
             for path in sorted(self.production_dir.rglob('*.wav')):
-                if '__comfy_tmp' in path.name:
+                if (
+                    '__comfy_tmp' in path.name
+                    or not self._safe_scan_file(path, self.production_dir)
+                ):
                     continue
                 match = re.match(r'^(?P<prefix>.+)_take(?P<take>\d+)$', path.stem)
                 audio = self._audio_item(path, with_hash)
                 if not match or audio is None:
                     continue
                 script = script_lookup.get(match.group('prefix'), {})
-                character_id = script.get('character_id', '').strip() or path.parent.name
+                character_id = (
+                    script.get('character_id', '').strip()
+                    or active_by_directory.get(path.parent.name, '')
+                )
+                if character_id not in active_characters:
+                    continue
                 audio.update(
                     {
                         'character_id': character_id,
@@ -277,7 +330,8 @@ class AudioScanner:
         )
         self._mark_duplicates(items)
         removed_items = self._removed_production_items(
-            {self._normalized_project_path(item.get('path', '')) for item in items}
+            {self._normalized_project_path(item.get('path', '')) for item in items},
+            active_characters,
         )
         display_items = sorted(
             [*items, *removed_items],
@@ -293,7 +347,11 @@ class AudioScanner:
         result['removed_count'] = len(removed_items)
         return result
 
-    def _removed_production_items(self, existing_paths: set[str]) -> list[dict[str, Any]]:
+    def _removed_production_items(
+        self,
+        existing_paths: set[str],
+        active_characters: set[str],
+    ) -> list[dict[str, Any]]:
         '''把 production manifest 中已移除的成品補成不可播放的畫廊狀態卡。'''
         rows = self._read_csv(self.root_dir / 'logs' / 'production_manifest.csv')
         latest: dict[str, dict[str, str]] = {}
@@ -301,10 +359,12 @@ class AudioScanner:
         for row in rows:
             status = str(row.get('status') or '').strip().casefold()
             raw_path = str(row.get('output_path') or '').strip()
+            character_id = str(row.get('character_id') or '').strip()
             key = self._normalized_project_path(raw_path)
             if (
                 not raw_path
                 or not key
+                or character_id not in active_characters
                 or key in existing_paths
                 or ('generated' not in status and not status.startswith('skipped'))
             ):
@@ -312,9 +372,12 @@ class AudioScanner:
             latest[key] = row
             raw_by_key[key] = raw_path
         states = TrashManager(self.root_dir).file_states(list(raw_by_key.values()))
+        pending_character_paths = TrashManager(self.root_dir).pending_character_paths()
         items: list[dict[str, Any]] = []
         for key, row in latest.items():
             raw_path = raw_by_key[key]
+            if key in pending_character_paths:
+                continue
             state = states.get(raw_path, 'cleared')
             if state == 'available':
                 continue

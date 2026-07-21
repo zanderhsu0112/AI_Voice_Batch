@@ -287,6 +287,11 @@
   /* ===== 音色工作區（U2.3）===== */
   .voices-main-col { min-width: 0; display: flex; flex-direction: column; }
   .voices-main-col > .panel { margin-bottom: 12px; }
+  .voice-description-meta {
+    display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px;
+    color: var(--ink-dim); font: 11px var(--font-mono);
+  }
+  .voice-description-meta.invalid { color: var(--err); font-weight: 700; }
   .expert-toggle {
     display: inline-flex; align-items: center; gap: 6px;
     padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px;
@@ -693,7 +698,15 @@
     gap: 12px; align-items: start;
   }
   .audition-sidebar, .audition-final { position: sticky; top: 0; }
-  .character-list { display: flex; flex-direction: column; gap: 5px; }
+  .audition-sidebar {
+    display: flex; flex-direction: column; min-height: 0;
+    max-height: calc(100vh - 40px); overflow: hidden;
+  }
+  .character-list {
+    display: flex; flex-direction: column; gap: 5px; min-height: 0;
+    overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
+    scrollbar-gutter: stable; padding-right: 4px;
+  }
   .character-button {
     width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 3px 8px;
     text-align: left; padding: 8px 9px; background: var(--bg);
@@ -829,6 +842,11 @@
   @media (max-width: 1100px) {
     .audition-layout { grid-template-columns: 160px minmax(320px, 1fr); }
     .audition-final { position: static; grid-column: 1 / -1; }
+  }
+  @media (max-width: 760px) {
+    .audition-layout { grid-template-columns: minmax(0, 1fr); }
+    .audition-sidebar, .audition-final { position: static; grid-column: 1; }
+    .audition-sidebar { max-height: min(38vh, 340px); }
   }
 </style>
 </head>
@@ -2012,13 +2030,17 @@ async function loadTrash() {
 }
 
 async function restoreTrashBatch(batchId) {
+  const drafts = captureDirtyEditorDrafts();
   try {
     const response = await fetch(`/api/trash/${encodeURIComponent(batchId)}/restore`, {method: "POST"});
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
     const conflicts = (payload.file_conflicts?.length || 0) + (payload.csv_skipped?.length || 0) + (payload.missing_files?.length || 0);
     toast(conflicts ? `已還原可復原項目；${conflicts} 項因衝突仍留在回收站` : "已還原回收站項目", conflicts ? "warn" : "ok", 6500);
-    await Promise.allSettled([refreshAfterCharacterMutation(), loadTrash()]);
+    await Promise.allSettled([
+      refreshAfterCharacterMutation({drafts, restoredCharacter: payload.character_id || ""}),
+      loadTrash(),
+    ]);
   } catch (error) {
     toast(`還原失敗：${error.message}`, "err", 6500);
   }
@@ -2822,6 +2844,23 @@ Object.assign(CsvEditor.prototype, {
         input.title = issue.message;
       }
     }
+    if (this.name === "voice_design") {
+      const guided = $("#design-prompt-input");
+      if (guided) {
+        const sourceRow = (designEntriesForCharacter(voicesState.selected)[0]?.index ?? -1) + 1;
+        const promptIssue = issues.find(issue =>
+          issue.column === "voice_design_prompt" && Number(issue.row) === sourceRow
+        );
+        guided.classList.toggle("invalid", !!promptIssue);
+        if (promptIssue) guided.title = promptIssue.message;
+        else guided.removeAttribute("title");
+        const counter = guided.nextElementSibling;
+        if (counter?.classList.contains("voice-description-meta") && promptIssue) {
+          counter.classList.add("invalid");
+          counter.textContent = promptIssue.message;
+        }
+      }
+    }
     const summary = this.host.querySelector(".csv-error-summary");
     if (!summary) return;
     summary.classList.toggle("show", issues.length > 0);
@@ -2833,6 +2872,17 @@ Object.assign(CsvEditor.prototype, {
   focusIssue(issue) {
     if (!issue) return;
     const rowIndex = Number(issue.row) - 1;
+    if (
+      this.name === "voice_design"
+      && issue.column === "voice_design_prompt"
+      && !expertModeEnabled
+      && voiceDesignMetadata(this.rows)[rowIndex]?.character_id === voicesState.selected
+    ) {
+      const guided = $("#design-prompt-input");
+      guided?.focus();
+      guided?.scrollIntoView({block: "center", inline: "nearest"});
+      return;
+    }
     const input = this.host.querySelector(`[data-row="${rowIndex}"][data-column="${CSS.escape(issue.column)}"]`);
     if (input) {
       input.focus();
@@ -2885,6 +2935,7 @@ Object.assign(CsvEditor.prototype, {
         this.rows.push(this.newRow ? this.newRow(this) : this.emptyRow());
         this.renderRows();
         this.setDirty(true);
+        if (this.onChange) this.onChange(this.rows, this.rows.length - 1, "__rows__", this);
         this.host.querySelector(`[data-row="${this.rows.length - 1}"][data-column]`)?.focus();
       } else if (action === "duplicate") {
         const rowIndex = Number(button.dataset.row);
@@ -2894,17 +2945,24 @@ Object.assign(CsvEditor.prototype, {
       } else if (action === "delete") {
         // 刪列不彈確認框，改用可復原的 Toast（§2.6）；只改記憶體，儲存前不動磁碟。
         const rowIndex = Number(button.dataset.row);
-        const [removed] = this.rows.splice(rowIndex, 1);
+        const originalRows = this.rows.map(row => ({...row}));
+        const [removed] = this.rows.slice(rowIndex, rowIndex + 1);
+        if (this.name === "voice_design") this.rows = removeVoiceDesignRow(this.rows, rowIndex);
+        else this.rows.splice(rowIndex, 1);
         this.renderRows();
         this.setDirty(true);
+        if (this.onChange) this.onChange(this.rows, rowIndex + 1, "__rows__", this);
         toast(`已刪除第 ${rowIndex + 1} 列（儲存前不影響磁碟）。`, "warn", 8000, {
           label: "復原",
           run: () => {
-            this.rows.splice(Math.min(rowIndex, this.rows.length), 0, removed);
+            if (this.name === "voice_design") this.rows = originalRows;
+            else this.rows.splice(Math.min(rowIndex, this.rows.length), 0, removed);
             this.renderRows();
             this.setDirty(true);
+            if (this.onChange) this.onChange(this.rows, rowIndex, "__rows__", this);
           },
         });
+        if (this.onChange) this.onChange(this.rows, rowIndex, "__rows__", this);
       } else if (action === "reload") {
         const discardedRows = this.dirty ? this.rows.map(row => ({...row})) : null;
         await this.load();
@@ -2955,20 +3013,32 @@ Object.assign(CsvEditor.prototype, {
         item.classList.remove("dragging", "drag-over")
       );
       if (from === to) return;
-      const [moved] = this.rows.splice(from, 1);
-      this.rows.splice(to, 0, moved);
+      const originalRows = this.rows.map(row => ({...row}));
+      const moved = this.rows[from];
+      if (this.name === "voice_design") {
+        this.rows = reorderVoiceDesignRows(this.rows, from, to);
+      } else {
+        this.rows.splice(from, 1);
+        this.rows.splice(to, 0, moved);
+      }
       this.renderRows();
       this.setDirty(true);
       toast("已重排；重排會改變 sample 編號；已生成的 wav 不會重新命名。", "warn", 8000, {
         label: "復原",
         run: () => {
-          const current = this.rows.indexOf(moved);
-          if (current >= 0) this.rows.splice(current, 1);
-          this.rows.splice(Math.min(from, this.rows.length), 0, moved);
+          if (this.name === "voice_design") {
+            this.rows = originalRows;
+          } else {
+            const current = this.rows.indexOf(moved);
+            if (current >= 0) this.rows.splice(current, 1);
+            this.rows.splice(Math.min(from, this.rows.length), 0, moved);
+          }
           this.renderRows();
           this.setDirty(true);
+          if (this.onChange) this.onChange(this.rows, from, "__rows__", this);
         },
       });
+      if (this.onChange) this.onChange(this.rows, to, "__rows__", this);
     });
     this.host.addEventListener("dragend", () => {
       this.dragRow = undefined;
@@ -3087,7 +3157,8 @@ function switchToolsSection(section) {
     body.classList.toggle("active", body.dataset.toolsBody === section)
   );
   if (section === "logs") loadLogs();
-  if (section === "maintenance") { loadTrash(); loadStorageReport(); }
+  if (section === "maintenance") loadTrash();
+  if (section === "maintenance") loadStorageReport();
 }
 
 $("#btn-tools-drawer").addEventListener("click", () => openToolsDrawer());
@@ -3461,14 +3532,11 @@ function renderCharacterDeleteImpact() {
       <div class="impact-item"><b>核心 CSV 列</b><span class="mono">設計 ${impact.csv_rows?.voice_design || 0}・選音 ${impact.csv_rows?.voice_selection || 0}・音色 ${impact.csv_rows?.voice_profiles || 0}・台詞 ${impact.csv_rows?.script || 0}</span></div>
       <div class="impact-item"><b>歷史紀錄（不會刪除）</b><span class="mono">manifest ${impact.history?.manifest_total || 0}・errors ${impact.history?.errors || 0}</span></div>
       <div class="impact-item"><b>ComfyUI input（僅列出，不動作）</b>${impact.comfy_input_copies?.length ? `<div class="impact-comfy-list">${impact.comfy_input_copies.map(path => `<div>${escapeHtml(path)}</div>`).join("")}</div>` : `<span class="dim">未發現疑似副本</span>`}</div>
+      ${Array.from(CSV_EDITORS.values()).some(editor => editor.dirty) ? `<div class="impact-item impact-protected"><b>未儲存草稿</b><span>刪除成功只會捨棄「${escapeHtml(characterDeleteState.character)}」的草稿；其他角色草稿與 dirty 狀態會保留。</span></div>` : ""}
     </div>`;
 }
 
 async function openCharacterDelete(character) {
-  if (Array.from(CSV_EDITORS.values()).some(editor => editor.dirty)) {
-    toast("目前有未儲存的表格變更；請先儲存或重新載入，再刪除角色。", "warn", 6000);
-    return;
-  }
   const dialog = $("#character-delete-dialog");
   characterDeleteState.character = character;
   characterDeleteState.impact = null;
@@ -3489,25 +3557,197 @@ async function openCharacterDelete(character) {
   }
 }
 
-async function refreshAfterCharacterMutation() {
+function captureDirtyEditorDrafts() {
+  return new Map(
+    Array.from(CSV_EDITORS.values())
+      .filter(editor => editor.dirty)
+      .map(editor => [editor.name, editor.rows.map(row => ({...row}))])
+  );
+}
+
+function removeCharacterFromDraftRows(name, rows, character, scopes = {}) {
+  const scopeByEditor = {
+    voice_design: "design_rows",
+    voice_selection: "design_rows",
+    voice_profiles: "ref_and_profile",
+    script: "script_rows",
+  };
+  if (!scopes[scopeByEditor[name]]) return rows.map(row => ({...row}));
+  if (name === "voice_design") {
+    return compactVoiceDesignRows(
+      materializeVoiceDesignRows(rows).filter(row => row.character_id !== character)
+    );
+  }
+  return rows.filter(row => String(row.character_id || "").trim() !== character).map(row => ({...row}));
+}
+
+function mergeRestoredCharacterDraftRows(name, draftRows, diskRows, character) {
+  if (!character) return draftRows.map(row => ({...row}));
+  if (name === "voice_design") {
+    const disk = materializeVoiceDesignRows(diskRows);
+    const draft = materializeVoiceDesignRows(draftRows).filter(row => row.character_id !== character);
+    const restored = disk.filter(row => row.character_id === character);
+    if (!restored.length) return compactVoiceDesignRows(draft);
+    const first = disk.findIndex(row => row.character_id === character);
+    const last = disk.findLastIndex(row => row.character_id === character);
+    const nextCharacter = disk.slice(last + 1).find(row => row.character_id !== character)?.character_id || "";
+    const previousCharacter = disk.slice(0, first).reverse().find(row => row.character_id !== character)?.character_id || "";
+    let insertAt = nextCharacter ? draft.findIndex(row => row.character_id === nextCharacter) : -1;
+    if (insertAt < 0 && previousCharacter) {
+      insertAt = draft.findLastIndex(row => row.character_id === previousCharacter) + 1;
+    }
+    if (insertAt < 0) insertAt = Math.min(first, draft.length);
+    draft.splice(insertAt, 0, ...restored.map(row => ({...row})));
+    return compactVoiceDesignRows(draft);
+  }
+
+  const draft = draftRows.filter(row => String(row.character_id || "").trim() !== character)
+    .map(row => ({...row}));
+  const restored = diskRows.filter(row => String(row.character_id || "").trim() === character)
+    .map(row => ({...row}));
+  if (!restored.length) return draft;
+  const first = diskRows.findIndex(row => String(row.character_id || "").trim() === character);
+  const last = diskRows.findLastIndex(row => String(row.character_id || "").trim() === character);
+  const nextCharacter = diskRows.slice(last + 1)
+    .map(row => String(row.character_id || "").trim()).find(value => value && value !== character) || "";
+  const previousCharacter = diskRows.slice(0, first).reverse()
+    .map(row => String(row.character_id || "").trim()).find(value => value && value !== character) || "";
+  let insertAt = nextCharacter
+    ? draft.findIndex(row => String(row.character_id || "").trim() === nextCharacter)
+    : -1;
+  if (insertAt < 0 && previousCharacter) {
+    insertAt = draft.findLastIndex(row => String(row.character_id || "").trim() === previousCharacter) + 1;
+  }
+  if (insertAt < 0) insertAt = Math.min(first, draft.length);
+  draft.splice(insertAt, 0, ...restored);
+  return draft;
+}
+
+function characterAudioPaths(character, impact = null, scopes = {}) {
+  const paths = new Set();
+  if (scopes.candidates) {
+    (impact?.candidates?.paths || []).filter(Boolean).forEach(path => paths.add(path));
+    for (const group of auditionState.groups || []) {
+      if (group.character_id !== character) continue;
+      for (const sample of auditionSamples(group)) {
+        sample.candidates.forEach(candidate => paths.add(candidate.path));
+      }
+    }
+  }
+  if (scopes.production) {
+    (impact?.production?.items || []).map(item => item.path).filter(Boolean)
+      .forEach(path => paths.add(path));
+    for (const group of productionAuditionState.payload.groups || []) {
+      if (group.character_id !== character) continue;
+      group.lines.forEach(line => line.takes.forEach(take => paths.add(take.path)));
+    }
+  }
+  for (const [path, item] of audioCatalog) {
+    if (String(item?.character_id || "").trim() !== character) continue;
+    const normalizedPath = String(path || "").replaceAll("\\", "/");
+    if (
+      (scopes.candidates && normalizedPath.startsWith("out/voice_design_candidates/"))
+      || (scopes.production && normalizedPath.startsWith("out/production/"))
+    ) paths.add(path);
+  }
+  return paths;
+}
+
+function clearCharacterAudioState(character, impact = null, scopes = {}) {
+  const paths = characterAudioPaths(character, impact, scopes);
+  if (paths.has(auditionState.audioPath) || paths.has(auditionState.playingPath)) {
+    auditionPlayer.pause();
+    auditionPlayer.removeAttribute("src");
+    auditionPlayer.load();
+    if (sharedAudioObjectUrl) URL.revokeObjectURL(sharedAudioObjectUrl);
+    sharedAudioObjectUrl = "";
+    sharedAudioLoadedPath = "";
+    auditionState.audioPath = "";
+    auditionState.playingPath = "";
+    auditionState.pendingSeek = null;
+    heardAccumulator.path = "";
+    heardAccumulator.seconds = 0;
+  }
+  for (const slot of ["A", "B"]) {
+    if (paths.has(auditionState.pins[slot])) auditionState.pins[slot] = null;
+    if (paths.has(galleryState.pins[slot])) galleryState.pins[slot] = null;
+  }
+  paths.forEach(path => {
+    auditionHeard.delete(path);
+    audioCatalog.delete(path);
+  });
+  if (scopes.candidates) {
+    auditionState.groups = auditionState.groups.filter(group => group.character_id !== character);
+    if (auditionState.pendingCharacter === character) auditionState.pendingCharacter = "";
+  }
+  if (scopes.design_rows) {
+    auditionState.selectionRows = auditionState.selectionRows.filter(
+      row => String(row.character_id || "").trim() !== character
+    );
+  }
+  if (scopes.production) {
+    productionAuditionState.payload.groups = (productionAuditionState.payload.groups || [])
+      .filter(group => group.character_id !== character);
+  }
+  const remainingTakes = productionAuditionState.payload.groups.flatMap(group =>
+    group.lines.flatMap(line => line.takes)
+  );
+  productionAuditionState.payload.count = remainingTakes.filter(take => !take.removed_state).length;
+  productionAuditionState.payload.removed_count = remainingTakes.filter(take => take.removed_state).length;
+  productionAuditionState.payload.duplicates = remainingTakes.filter(take => take.duplicate).length;
+  galleryState.rows = galleryState.rows.filter(row => !paths.has(row.path));
+  galleryState.order = galleryState.order.filter(path => !paths.has(path));
+  if (paths.has(galleryState.focusPath)) galleryState.focusPath = "";
+  galleryState.windowStart = 0;
+  continuousState.preloader = null;
+  if (scopes.production && $("#production-character-filter").value === character) {
+    $("#production-character-filter").value = "";
+  }
+  if (scopes.production) {
+    document.querySelectorAll(".inline-takes-row").forEach(row => row.remove());
+  }
+  updateAuditionPlaybackClasses();
+}
+
+async function refreshAfterCharacterMutation(options = {}) {
+  const drafts = options.drafts || new Map();
+  const removedCharacter = options.removedCharacter || "";
+  const removedScopes = options.removedScopes || {};
+  const restoredCharacter = options.restoredCharacter || "";
   auditionState.loaded = false;
   productionAuditionState.loaded = false;
   logState.loaded = false;
   await Promise.all(Array.from(CSV_EDITORS.values()).map(editor => editor.load()));
+  for (const [name, draftRows] of drafts) {
+    const editor = CSV_EDITORS.get(name);
+    if (!editor) continue;
+    const diskRows = editor.rows.map(row => ({...row}));
+    const nextRows = removedCharacter
+      ? removeCharacterFromDraftRows(name, draftRows, removedCharacter, removedScopes)
+      : mergeRestoredCharacterDraftRows(name, draftRows, diskRows, restoredCharacter);
+    editor.rows = nextRows;
+    editor.render();
+    editor.setDirty(JSON.stringify(nextRows) !== JSON.stringify(diskRows));
+  }
+  if (profilesEditor.dirty) setProfileCharacters(profilesEditor.rows);
   await Promise.all([
     loadAudition(true),
     loadProductionAudition(true),
     loadProductionPlan(),
-    refreshCheck(),
+    refreshCheck(false, true),
   ]);
+  if (profilesEditor.dirty) setProfileCharacters(profilesEditor.rows);
+  renderVoicesWorkspace({ensureSelectedVisible: true});
+  if (scriptEditor.dirty) scriptEditor.refreshDerived();
 }
 
 async function restoreCharacterBatch(batchId) {
+  const drafts = captureDirtyEditorDrafts();
   try {
     const response = await fetch(`/api/trash/${encodeURIComponent(batchId)}/restore`, {method: "POST"});
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
-    await refreshAfterCharacterMutation();
+    await refreshAfterCharacterMutation({drafts, restoredCharacter: payload.character_id || ""});
     const conflicts = (payload.file_conflicts?.length || 0) + (payload.csv_skipped?.length || 0) + (payload.missing_files?.length || 0);
     toast(conflicts ? `已還原可復原項目；${conflicts} 項因原位衝突仍留在回收站。` : "已從回收站完整還原。", conflicts ? "warn" : "ok", 6500);
   } catch (error) {
@@ -3529,6 +3769,16 @@ async function confirmCharacterDelete() {
   button.disabled = true;
   try {
     const character = characterDeleteState.character;
+    const list = voicesCharacterList();
+    const removedIndex = list.findIndex(item => item.name === character);
+    const preferredCharacter = list[removedIndex + 1]?.name || list[removedIndex - 1]?.name || "";
+    const drafts = captureDirtyEditorDrafts();
+    if (auditionState.saveTimer !== null) {
+      clearTimeout(auditionState.saveTimer);
+      auditionState.saveTimer = null;
+      await queueSelectionSave(false, true);
+    }
+    await auditionState.saveQueue;
     const response = await fetch(`/api/character/${encodeURIComponent(character)}/delete`, {
       method: "POST",
       headers: {"Content-Type": "application/json"},
@@ -3537,7 +3787,26 @@ async function confirmCharacterDelete() {
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
     $("#character-delete-dialog").close();
-    await refreshAfterCharacterMutation();
+    const rowCounts = characterDeleteState.impact?.csv_rows || {};
+    const characterWillBeRemoved = (
+      (!Number(rowCounts.voice_design || 0) && !Number(rowCounts.voice_selection || 0))
+        || scopes.design_rows
+    ) && (!Number(rowCounts.voice_profiles || 0) || scopes.ref_and_profile)
+      && (!Number(rowCounts.script || 0) || scopes.script_rows);
+    const stateScopes = characterWillBeRemoved
+      ? {...scopes, candidates: true, production: true, design_rows: true}
+      : scopes;
+    clearCharacterAudioState(character, characterDeleteState.impact, stateScopes);
+    if (characterWillBeRemoved && voicesState.selected === character) {
+      voicesState.selected = preferredCharacter;
+    }
+    renderVoicesWorkspace({ensureSelectedVisible: true});
+    renderProductionAudition();
+    await refreshAfterCharacterMutation({
+      drafts,
+      removedCharacter: character,
+      removedScopes: scopes,
+    });
     toast(`已將「${character}」移入回收站。`, "warn", 10000, {
       label: "復原",
       run: () => restoreCharacterBatch(payload.batch_id),
@@ -3801,8 +4070,10 @@ $("#log-table-wrap").addEventListener("click", async event => {
 
 /* ===== 載入 ===== */
 let checking = false;
-async function refreshCheck(showToast = false) {
-  if (checking) return;
+let checkRequestId = 0;
+async function refreshCheck(showToast = false, force = false) {
+  if (checking && !force) return;
+  const requestId = ++checkRequestId;
   checking = true;
   $("#pill-comfy-text").textContent = "偵測中…";
   try {
@@ -3812,24 +4083,79 @@ async function refreshCheck(showToast = false) {
     // 同步更新 profile 快取，卡片牆的正式音色快速播放才有路徑可用。
     const [res] = await Promise.all([fetch(checkUrl), loadProfileCharacters().catch(() => {})]);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    renderCheck(await res.json());
+    const payload = await res.json();
+    if (requestId !== checkRequestId) return;
+    renderCheck(payload);
     if (showToast) toast("已重新整理健康檢查", "ok");
   } catch (err) {
+    if (requestId !== checkRequestId) return;
     $("#pill-comfy-text").textContent = "後端無回應";
     toast(`載入健康檢查失敗：${err.message}。請確認 run_webui.bat 仍在執行。`, "err", 6000);
   } finally {
-    checking = false;
+    if (requestId === checkRequestId) checking = false;
   }
 }
 
 /* ===== 音色設計分頁 ===== */
+function normalizeVoiceDescription(value) {
+  return String(value ?? "").replace(/\r\n?/g, "\n").trim();
+}
+
+function getVoiceDescriptionLength(value) {
+  // Array.from 與 Python len 同樣以 Unicode code point 計數，避免 Emoji 在兩端差一倍。
+  return Array.from(normalizeVoiceDescription(value)).length;
+}
+
+function getVoiceDescriptionMaxLength(editor = voiceDesignEditor) {
+  const value = Number(editor?.options?.voice_description_max_length);
+  return Number.isInteger(value) && value > 0 ? value : null;
+}
+
+function validateVoiceDescription(value, editor = voiceDesignEditor) {
+  const length = getVoiceDescriptionLength(value);
+  const maximum = getVoiceDescriptionMaxLength(editor);
+  if (!normalizeVoiceDescription(value)) return {length, maximum, message: "音色描述不可為空"};
+  if (maximum !== null && length > maximum) {
+    return {length, maximum, message: `音色描述不可超過 ${maximum} 字（目前 ${length} 字）`};
+  }
+  return {length, maximum, message: ""};
+}
+
+function voiceDescriptionCounterHtml(value, id = "") {
+  const result = validateVoiceDescription(value);
+  const overLimit = result.maximum !== null && result.length > result.maximum;
+  const label = result.maximum === null ? `${result.length} 字` : `${result.length} / ${result.maximum} 字`;
+  return `<div class="voice-description-meta${overLimit ? " invalid" : ""}"${id ? ` id="${escapeAttr(id)}"` : ""}>${escapeHtml(overLimit ? result.message : label)}</div>`;
+}
+
+function renderVoiceDescriptionCounter(input, effectiveValue = input?.value || "") {
+  if (!input) return;
+  let counter = input.nextElementSibling;
+  if (!counter?.classList.contains("voice-description-meta")) {
+    counter = document.createElement("div");
+    counter.className = "voice-description-meta";
+    input.insertAdjacentElement("afterend", counter);
+  }
+  const result = validateVoiceDescription(effectiveValue);
+  const overLimit = result.maximum !== null && result.length > result.maximum;
+  counter.classList.toggle("invalid", overLimit);
+  counter.textContent = overLimit
+    ? result.message
+    : (result.maximum === null ? `${result.length} 字` : `${result.length} / ${result.maximum} 字`);
+  if (!counter.id) counter.id = `voice-description-counter-${input.dataset.row ?? "guided"}`;
+  input.setAttribute("aria-describedby", counter.id);
+  input.setAttribute("aria-invalid", String(overLimit));
+}
+
 function voiceDesignMetadata(rows) {
   const current = {voice_id: "", character_id: "", voice_design_prompt: ""};
   const counters = new Map();
   const groups = new Map();
   return rows.map(row => {
     for (const column of Object.keys(current)) {
-      const value = String(row[column] || "").trim();
+      const value = column === "voice_design_prompt"
+        ? normalizeVoiceDescription(row[column])
+        : String(row[column] || "").trim();
       if (value) current[column] = value;
     }
     const key = `${current.voice_id}\u0000${current.character_id}`;
@@ -3855,6 +4181,13 @@ function validateVoiceDesign(rows) {
         issues.push({row: index + 1, column, message: `${column} 不可為空，且沒有前一列可沿用`});
       }
     }
+    const explicitPrompt = normalizeVoiceDescription(row.voice_design_prompt);
+    if (explicitPrompt) {
+      const promptResult = validateVoiceDescription(explicitPrompt);
+      if (promptResult.message) {
+        issues.push({row: index + 1, column: "voice_design_prompt", message: promptResult.message});
+      }
+    }
     if (!String(row.audition_text || "").trim()) {
       issues.push({row: index + 1, column: "audition_text", message: "audition_text 不可為空"});
     }
@@ -3872,6 +4205,9 @@ function decorateVoiceDesignInput(input, rowIndex, column, editor) {
   const inherited = voiceDesignMetadata(editor.rows)[rowIndex][column];
   input.classList.toggle("inherited", !value && !!inherited);
   input.placeholder = value ? "" : (inherited ? `↳ ${inherited}` : "尚無可沿用值");
+  if (column === "voice_design_prompt") {
+    renderVoiceDescriptionCounter(input, value || inherited);
+  }
 }
 
 function voiceDesignSamplePreview(row, rowIndex, editor) {
@@ -3891,6 +4227,48 @@ function voiceDesignFilenamePreview(row, rowIndex, editor) {
 
 function voiceDesignRowClass(row, rowIndex, editor) {
   return `voice-group-${voiceDesignMetadata(editor.rows)[rowIndex].groupIndex % 3}`;
+}
+
+function materializeVoiceDesignRows(rows) {
+  const metadata = voiceDesignMetadata(rows);
+  return rows.map((row, index) => ({
+    ...row,
+    voice_id: metadata[index].voice_id,
+    character_id: metadata[index].character_id,
+    voice_design_prompt: metadata[index].voice_design_prompt,
+  }));
+}
+
+function compactVoiceDesignRows(rows) {
+  let previous = null;
+  return rows.map(row => {
+    const compacted = {...row};
+    for (const column of ["voice_id", "character_id", "voice_design_prompt"]) {
+      const value = column === "voice_design_prompt"
+        ? normalizeVoiceDescription(row[column])
+        : String(row[column] || "").trim();
+      compacted[column] = previous && previous[column] === value ? "" : value;
+    }
+    previous = {
+      voice_id: String(row.voice_id || "").trim(),
+      character_id: String(row.character_id || "").trim(),
+      voice_design_prompt: normalizeVoiceDescription(row.voice_design_prompt),
+    };
+    return compacted;
+  });
+}
+
+function removeVoiceDesignRow(rows, rowIndex) {
+  const materialized = materializeVoiceDesignRows(rows);
+  materialized.splice(rowIndex, 1);
+  return compactVoiceDesignRows(materialized);
+}
+
+function reorderVoiceDesignRows(rows, from, to) {
+  const materialized = materializeVoiceDesignRows(rows);
+  const [moved] = materialized.splice(from, 1);
+  materialized.splice(to, 0, moved);
+  return compactVoiceDesignRows(materialized);
 }
 
 function voiceDesignErrorBadge(row, rowIndex, editor) {
@@ -3925,14 +4303,19 @@ const voiceDesignEditor = new CsvEditor({
     {key: "filename", label: "輸出檔名預覽", render: voiceDesignFilenamePreview},
     {key: "error", label: "錯誤", render: voiceDesignErrorBadge},
   ],
-  onChange: () => {
-    // 專家表格的編輯同步回引導層設計區。
-    renderDesignZone();
+  onChange: (_rows, _rowIndex, column) => {
+    // 專家表格與引導層共用 rows；角色鍵或結構改變時也同步左欄。
+    if (["character_id", "__rows__"].includes(column)) renderVoicesWorkspace();
+    else renderDesignZone();
   },
   afterLoad: async editor => {
     await loadRecentErrorIds();
     editor.refreshDerived();
     renderVoicesWorkspace();
+  },
+  afterSave: async editor => {
+    if (expertModeEnabled) editor.renderRows();
+    renderDesignZone();
   },
 });
 
@@ -3968,15 +4351,12 @@ const profileRefPaths = new Map();
 const profileSources = new Map();
 const profileDetails = new Map();
 
-async function loadProfileCharacters() {
-  const response = await fetch("/api/csv/voice_profiles");
-  if (!response.ok) return;
-  const payload = await response.json();
+function setProfileCharacters(rows) {
   profileCharacters.clear();
   profileRefPaths.clear();
   profileSources.clear();
   profileDetails.clear();
-  payload.rows.forEach(row => {
+  (rows || []).forEach(row => {
     const character = String(row.character_id || "").trim();
     if (character) {
       profileCharacters.add(character);
@@ -3987,6 +4367,13 @@ async function loadProfileCharacters() {
   });
   $("#profile-character-options").innerHTML = Array.from(profileCharacters)
     .map(character => `<option value="${escapeAttr(character)}"></option>`).join("");
+}
+
+async function loadProfileCharacters() {
+  const response = await fetch("/api/csv/voice_profiles");
+  if (!response.ok) return;
+  const payload = await response.json();
+  setProfileCharacters(payload.rows);
 }
 
 function validateScriptRows(rows) {
@@ -4431,7 +4818,10 @@ $("#btn-refresh-production-plan").addEventListener("click", async () => {
 });
 
 /* ===== 成品試聽（畫廊；v1.1.1 G2–G4 統一為共用試聽元件）===== */
-const productionAuditionState = {loaded: false, loading: false, payload: {count: 0, duplicates: 0, groups: []}};
+const productionAuditionState = {
+  loaded: false, loading: false, requestId: 0,
+  payload: {count: 0, duplicates: 0, groups: []},
+};
 // 畫廊 roving focus 與 A/B 釘選（與候選區同互動模型）；列窗門檻 60 列防大量列拖慢。
 const galleryState = {rows: [], order: [], focusPath: "", pins: {A: null, B: null}, windowStart: 0};
 const GALLERY_ROW_WINDOW = 60;
@@ -4703,26 +5093,32 @@ document.addEventListener("click", event => {
 });
 
 async function loadProductionAudition(force = false) {
-  if (productionAuditionState.loading || (productionAuditionState.loaded && !force)) return;
+  if (productionAuditionState.loaded && !force) return;
+  if (productionAuditionState.loading && !force) return;
+  const requestId = ++productionAuditionState.requestId;
   productionAuditionState.loading = true;
   $("#production-summary").textContent = "掃描中…";
   try {
     const response = await fetch("/api/scan/production?with_hash=true");
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    productionAuditionState.payload = await response.json();
+    const payload = await response.json();
+    if (requestId !== productionAuditionState.requestId) return;
+    productionAuditionState.payload = payload;
     productionAuditionState.loaded = true;
     const select = $("#production-character-filter");
     const selected = select.value;
     select.innerHTML = '<option value="">全部角色</option>' + (productionAuditionState.payload.groups || [])
       .map(group => `<option value="${escapeAttr(group.character_id)}">${escapeHtml(group.character_id)}（${group.take_count}）</option>`).join("");
-    select.value = selected;
+    const characters = new Set((productionAuditionState.payload.groups || []).map(group => group.character_id));
+    select.value = characters.has(selected) ? selected : "";
     renderProductionAudition();
   } catch (error) {
+    if (requestId !== productionAuditionState.requestId) return;
     productionAuditionState.loaded = false;
     $("#production-summary").textContent = "掃描失敗";
     $("#production-groups").innerHTML = `<div class="empty"><b>成品掃描失敗</b>${escapeHtml(error.message)}；請確認 out/production 可讀後重新整理。</div>`;
   } finally {
-    productionAuditionState.loading = false;
+    if (requestId === productionAuditionState.requestId) productionAuditionState.loading = false;
   }
 }
 
@@ -4857,7 +5253,7 @@ const auditionState = {
   groups: [], selectionRows: [], characterIndex: 0, sampleIndex: 0, candidateIndex: 0,
   pins: {A: null, B: null}, loaded: false, loading: false, saveTimer: null,
   revision: 0, saveQueue: Promise.resolve(), playingPath: "", audioPath: "",
-  pendingSeek: null, pendingCharacter: "",
+  pendingSeek: null, pendingCharacter: "", requestId: 0,
 };
 const CANDIDATE_VIRTUAL_THRESHOLD = 200;
 const CANDIDATE_WINDOW_SIZE = 60;
@@ -4941,15 +5337,19 @@ function focusPendingAuditionCharacter() {
 }
 
 async function loadAudition(force = false) {
-  if (auditionState.loading) return;
+  if (auditionState.loading && !force) return;
   if (auditionState.loaded && !force) {
     focusPendingAuditionCharacter();
     return;
   }
+  const requestId = ++auditionState.requestId;
+  const firstLoad = !auditionState.loaded;
   auditionState.loading = true;
   $("#btn-apply-selection").disabled = true;
-  $("#audition-loading").hidden = false;
-  $("#audition-layout").hidden = true;
+  if (firstLoad) {
+    $("#audition-loading").hidden = false;
+    $("#audition-layout").hidden = true;
+  }
   try {
     const [scanResponse, selectionRows] = await Promise.all([
       fetch("/api/scan/candidates?with_hash=true"),
@@ -4957,6 +5357,7 @@ async function loadAudition(force = false) {
     ]);
     if (!scanResponse.ok) throw new Error(`候選掃描 HTTP ${scanResponse.status}`);
     const scan = await scanResponse.json();
+    if (requestId !== auditionState.requestId) return;
     auditionState.groups = scan.groups || [];
     auditionState.selectionRows = selectionRows;
     auditionState.loaded = true;
@@ -4964,13 +5365,14 @@ async function loadAudition(force = false) {
       voicesState.selected = auditionState.pendingCharacter;
       auditionState.pendingCharacter = "";
     }
-    renderVoicesWorkspace();
+    renderVoicesWorkspace({preserveDesignInput: true});
     $("#btn-apply-selection").disabled = false;
   } catch (error) {
+    if (requestId !== auditionState.requestId) return;
     $("#audition-loading").innerHTML = `<span class="dim">載入失敗：${escapeHtml(error.message)}</span>`;
     toast(`載入候選音檔失敗：${error.message}`, "err", 6000);
   } finally {
-    auditionState.loading = false;
+    if (requestId === auditionState.requestId) auditionState.loading = false;
   }
 }
 
@@ -5015,35 +5417,47 @@ function voicesCharacterList() {
   }));
 }
 
-function renderVoicesCharacters(list) {
+function renderVoicesCharacters(list, ensureSelectedVisible = false) {
   const host = $("#audition-characters");
+  const previousScrollTop = host.scrollTop;
+  const focusedName = document.activeElement?.closest("[data-character-name]")?.dataset.characterName || "";
   host.innerHTML = list.length ? list.map(item => `
-    <button type="button" class="character-button${item.name === voicesState.selected ? " active" : ""}" data-character-name="${escapeAttr(item.name)}">
+    <button type="button" class="character-button${item.name === voicesState.selected ? " active" : ""}" data-character-name="${escapeAttr(item.name)}"
+      aria-pressed="${item.name === voicesState.selected}" tabindex="${item.name === voicesState.selected ? "0" : "-1"}">
       <span class="mono">${escapeHtml(item.name)}</span><span class="count">${item.candidates}</span>
       ${item.source ? `<span class="source-badge ${item.source === "upload" ? "upload" : ""}">${item.source === "upload" ? "克隆" : "設計"}</span>` : ""}
       <span class="selection-state${item.finalized ? " done" : ""}">${item.finalized ? "已定音 ✓" : (item.candidates ? "待選音" : "未設計")}</span>
     </button>`).join("") : '<div class="dim">還沒有角色。<button type="button" data-voices-overview>前往總覽</button></div>';
+  host.scrollTop = previousScrollTop;
+  const selected = host.querySelector(`[data-character-name="${CSS.escape(voicesState.selected)}"]`);
+  if (ensureSelectedVisible) selected?.scrollIntoView({block: "nearest", inline: "nearest"});
+  if (focusedName) {
+    host.querySelector(`[data-character-name="${CSS.escape(focusedName)}"]`)?.focus({preventScroll: true});
+  }
   host.querySelector("[data-voices-overview]")?.addEventListener("click", () => { location.hash = "overview"; });
 }
 
-function selectVoicesCharacter(name) {
+function selectVoicesCharacter(name, options = {}) {
   voicesState.selected = name;
   auditionState.pins = {A: null, B: null};
   auditionState.characterIndex = auditionState.groups.findIndex(group => group.character_id === name);
   auditionState.sampleIndex = 0;
   auditionState.candidateIndex = 0;
   positionOnSavedSelection();
-  renderVoicesWorkspace();
+  renderVoicesWorkspace({ensureSelectedVisible: options.ensureVisible !== false});
 }
 
-function renderVoicesWorkspace() {
+function renderVoicesWorkspace(options = {}) {
   const list = voicesCharacterList();
   if (!voicesState.selected || !list.some(item => item.name === voicesState.selected)) {
     voicesState.selected = list[0]?.name || "";
   }
   auditionState.characterIndex = auditionState.groups.findIndex(group => group.character_id === voicesState.selected);
-  renderVoicesCharacters(list);
-  renderDesignZone();
+  renderVoicesCharacters(list, !!options.ensureSelectedVisible);
+  const preserveDesignInput = options.preserveDesignInput
+    && document.activeElement?.closest("#design-guided")
+    && list.some(item => item.name === voicesState.selected);
+  if (!preserveDesignInput) renderDesignZone();
   renderFinalizedBar();
   renderSelectionView();
   renderAudition();
@@ -5086,6 +5500,16 @@ function updateDesignDirtyHint() {
   if (hint) hint.textContent = voiceDesignEditor.dirty ? "有未儲存的設計變更；按「生成候選」會先自動儲存。" : "";
 }
 
+function syncVoiceDesignExpertCell(rowIndex, column, value) {
+  const expertInput = voiceDesignEditor.host.querySelector(
+    `[data-row="${rowIndex}"][data-column="${CSS.escape(column)}"]`
+  );
+  if (!expertInput) return;
+  expertInput.value = value;
+  if (column === "voice_design_prompt") renderVoiceDescriptionCounter(expertInput, value);
+  voiceDesignEditor.refreshDerived();
+}
+
 function renderDesignZone() {
   const host = $("#design-guided");
   if (!host) return;
@@ -5100,13 +5524,15 @@ function renderDesignZone() {
     return;
   }
   const entries = designEntriesForCharacter(name);
-  const promptValue = entries.length
-    ? (String(entries[0].row.voice_design_prompt || "").trim() || entries[0].meta.voice_design_prompt)
-    : "";
+  const explicitPrompt = entries.length ? String(entries[0].row.voice_design_prompt || "") : "";
+  const promptValue = normalizeVoiceDescription(explicitPrompt)
+    ? explicitPrompt
+    : (entries[0]?.meta.voice_design_prompt || "");
   host.innerHTML = `
     <div class="final-fields" style="margin-bottom:10px">
       <label>音色描述（英文較穩）
-        <textarea id="design-prompt-input" placeholder="例：Deep, husky male voice with a slow pace…">${escapeHtml(promptValue)}</textarea>
+        <textarea id="design-prompt-input" placeholder="例：Deep, husky male voice with a slow pace…" aria-label="${escapeAttr(`${name}的音色描述`)}">${escapeHtml(promptValue)}</textarea>
+        ${voiceDescriptionCounterHtml(promptValue, "voice-description-counter-guided")}
       </label>
     </div>
     <div class="design-sentences">
@@ -5139,6 +5565,8 @@ $("#design-guided").addEventListener("input", event => {
     // 描述一律寫回該角色第一列（顯式值），其餘列留空沿用。
     voiceDesignEditor.rows[entries[0].index].voice_design_prompt = event.target.value;
     voiceDesignEditor.setDirty(true);
+    renderVoiceDescriptionCounter(event.target, event.target.value);
+    syncVoiceDesignExpertCell(entries[0].index, "voice_design_prompt", event.target.value);
     updateDesignDirtyHint();
     return;
   }
@@ -5146,6 +5574,7 @@ $("#design-guided").addEventListener("input", event => {
   if (textIndex !== undefined) {
     voiceDesignEditor.rows[Number(textIndex)].audition_text = event.target.value;
     voiceDesignEditor.setDirty(true);
+    syncVoiceDesignExpertCell(Number(textIndex), "audition_text", event.target.value);
     updateDesignDirtyHint();
     return;
   }
@@ -5153,6 +5582,7 @@ $("#design-guided").addEventListener("input", event => {
   if (countIndex !== undefined) {
     voiceDesignEditor.rows[Number(countIndex)].audition_count = event.target.value;
     voiceDesignEditor.setDirty(true);
+    syncVoiceDesignExpertCell(Number(countIndex), "audition_count", event.target.value);
     updateDesignDirtyHint();
   }
 });
@@ -5191,23 +5621,15 @@ $("#design-guided").addEventListener("click", event => {
   const deleteButton = event.target.closest("[data-design-delete]");
   if (deleteButton) {
     const rowIndex = Number(deleteButton.dataset.designDelete);
-    const [removed] = voiceDesignEditor.rows.splice(rowIndex, 1);
-    // 若刪掉的是角色第一列（帶顯式值），把顯式值搬到下一列，避免留空沿用斷鏈。
-    const next = voiceDesignEditor.rows[rowIndex];
-    if (removed && next !== undefined) {
-      for (const column of ["voice_id", "character_id", "voice_design_prompt"]) {
-        if (String(removed[column] || "").trim() && !String(next[column] || "").trim()) {
-          next[column] = removed[column];
-        }
-      }
-    }
+    const originalRows = voiceDesignEditor.rows.map(row => ({...row}));
+    voiceDesignEditor.rows = removeVoiceDesignRow(voiceDesignEditor.rows, rowIndex);
     voiceDesignEditor.setDirty(true);
     if (voiceDesignEditor.columns.length) voiceDesignEditor.renderRows();
     renderDesignZone();
     toast("已刪除試音句（儲存前不影響磁碟）。", "warn", 8000, {
       label: "復原",
       run: () => {
-        voiceDesignEditor.rows.splice(Math.min(rowIndex, voiceDesignEditor.rows.length), 0, removed);
+        voiceDesignEditor.rows = originalRows;
         voiceDesignEditor.setDirty(true);
         if (voiceDesignEditor.columns.length) voiceDesignEditor.renderRows();
         renderDesignZone();
@@ -5257,16 +5679,30 @@ function renderSelectionView() {
   }
   host.innerHTML = `<div class="csv-table-wrap"><table class="csv-table">
     <thead><tr><th>character_id</th><th>selected_candidate_path</th><th>ref_text</th><th>language</th><th>profile_id</th></tr></thead>
-    <tbody>${rows.map(row => `<tr>
-      <td class="mono" style="padding:7px 8px">${escapeHtml(row.character_id)}</td>
-      <td class="mono" style="padding:7px 8px;word-break:break-all">${escapeHtml(row.selected_candidate_path || "—")}</td>
-      <td style="padding:7px 8px">${escapeHtml(row.ref_text)}</td>
-      <td class="mono" style="padding:7px 8px">${escapeHtml(row.language)}</td>
-      <td class="mono" style="padding:7px 8px">${escapeHtml(row.profile_id)}</td>
+    <tbody>${rows.map((row, rowIndex) => `<tr>
+      <td><input class="mono" data-expert-selection-row="${rowIndex}" data-expert-selection-column="character_id" value="${escapeAttr(row.character_id)}" aria-label="第 ${rowIndex + 1} 列 character_id"></td>
+      <td><input class="mono" data-expert-selection-row="${rowIndex}" data-expert-selection-column="selected_candidate_path" value="${escapeAttr(row.selected_candidate_path || "")}" aria-label="第 ${rowIndex + 1} 列候選路徑"></td>
+      <td><textarea data-expert-selection-row="${rowIndex}" data-expert-selection-column="ref_text" aria-label="第 ${rowIndex + 1} 列參考文字">${escapeHtml(row.ref_text)}</textarea></td>
+      <td><input class="mono" data-expert-selection-row="${rowIndex}" data-expert-selection-column="language" value="${escapeAttr(row.language)}" aria-label="第 ${rowIndex + 1} 列語言"></td>
+      <td><input class="mono" data-expert-selection-row="${rowIndex}" data-expert-selection-column="profile_id" value="${escapeAttr(row.profile_id)}" aria-label="第 ${rowIndex + 1} 列 profile_id"></td>
     </tr>`).join("")}</tbody>
   </table></div>
-  <p class="dim" style="margin:8px 0 0">此表由候選區的定音動作自動維護；需要手動改值請直接編輯定音資料欄位或使用「套用選音」。</p>`;
+  <p class="dim" style="margin:8px 0 0">修改後會沿用候選區的延遲儲存佇列；「套用選音」可把全部有效列手動套用到正式音色。</p>
+  <div class="selection-save-state" id="expert-selection-save-state">已與磁碟同步</div>`;
 }
+
+$("#selection-view").addEventListener("input", event => {
+  const input = event.target.closest("[data-expert-selection-column]");
+  if (!input) return;
+  const row = auditionState.selectionRows[Number(input.dataset.expertSelectionRow)];
+  if (!row) return;
+  row[input.dataset.expertSelectionColumn] = input.value;
+  auditionState.revision += 1;
+  renderAudition();
+  clearTimeout(auditionState.saveTimer);
+  setSelectionSaveState("等待寫入…", "");
+  auditionState.saveTimer = setTimeout(() => queueSelectionSave(), 350);
+});
 
 /* ===== 專家模式開關（狀態記憶於 webui_config.json）===== */
 function applyExpertMode() {
@@ -5421,16 +5857,25 @@ function updateSelectionRow(changes) {
   }
   Object.assign(row, changes);
   auditionState.revision += 1;
+  if (expertModeEnabled) renderSelectionView();
   return row;
 }
 
+function setSelectionSaveState(text, className = "") {
+  for (const selector of ["#selection-save-state", "#expert-selection-save-state"]) {
+    const state = $(selector);
+    if (!state) continue;
+    state.className = `selection-save-state${className ? ` ${className}` : ""}`;
+    state.textContent = text;
+  }
+}
+
 function queueSelectionSave(showToast = false, propagate = false) {
+  auditionState.saveTimer = null;
   const operation = auditionState.saveQueue.then(async () => {
     const revision = auditionState.revision;
     const rows = auditionState.selectionRows.map(row => ({...row}));
-    const state = $("#selection-save-state");
-    state.className = "selection-save-state";
-    state.textContent = "儲存選音中…";
+    setSelectionSaveState("儲存選音中…");
     const response = await fetch("/api/csv/voice_selection", {
       method: "PUT",
       headers: {"Content-Type": "application/json"},
@@ -5439,13 +5884,11 @@ function queueSelectionSave(showToast = false, propagate = false) {
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
       const message = payload.errors?.[0]?.message || `HTTP ${response.status}`;
-      state.className = "selection-save-state err";
-      state.textContent = `寫入失敗：${message}`;
+      setSelectionSaveState(`寫入失敗：${message}`, "err");
       throw new Error(message);
     }
     if (revision === auditionState.revision && Array.isArray(payload.rows)) auditionState.selectionRows = payload.rows;
-    state.className = "selection-save-state ok";
-    state.textContent = "已儲存選音";
+    setSelectionSaveState("已儲存選音", "ok");
     if (showToast) toast("已記錄選音。", "ok");
   });
   auditionState.saveQueue = operation.catch(error => {
@@ -5962,6 +6405,24 @@ $("#audition-characters").addEventListener("click", event => {
   if (button) selectVoicesCharacter(button.dataset.characterName);
 });
 
+$("#audition-characters").addEventListener("keydown", event => {
+  const button = event.target.closest("[data-character-name]");
+  if (!button || !["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
+  const buttons = Array.from(event.currentTarget.querySelectorAll("[data-character-name]"));
+  const current = buttons.indexOf(button);
+  if (current < 0) return;
+  event.preventDefault();
+  let next = current;
+  if (event.key === "ArrowUp") next = Math.max(0, current - 1);
+  if (event.key === "ArrowDown") next = Math.min(buttons.length - 1, current + 1);
+  if (event.key === "Home") next = 0;
+  if (event.key === "End") next = buttons.length - 1;
+  selectVoicesCharacter(buttons[next].dataset.characterName, {ensureVisible: true});
+  $("#audition-characters").querySelector(
+    `[data-character-name="${CSS.escape(voicesState.selected)}"]`
+  )?.focus({preventScroll: true});
+});
+
 $("#audition-samples").addEventListener("click", event => {
   const button = event.target.closest("[data-sample-index]");
   if (!button) return;
@@ -6062,8 +6523,7 @@ for (const field of ["#selection-ref-text", "#selection-language", "#selection-p
       profile_id: $("#selection-profile-id").value,
     });
     clearTimeout(auditionState.saveTimer);
-    $("#selection-save-state").className = "selection-save-state";
-    $("#selection-save-state").textContent = "等待寫入…";
+    setSelectionSaveState("等待寫入…");
     auditionState.saveTimer = setTimeout(() => queueSelectionSave(), 350);
   });
 }
@@ -6268,6 +6728,21 @@ const profilesEditor = new CsvEditor({
   mono: ["character_id", "profile_id", "ref_audio_path", "language"],
   validate: validateProfileRows,
   decorateInput: decorateProfileInput,
+  onChange: rows => {
+    setProfileCharacters(rows);
+    renderVoicesWorkspace({preserveDesignInput: true});
+    if (scriptEditor.columns.length) scriptEditor.refreshDerived();
+  },
+  afterLoad: editor => {
+    setProfileCharacters(editor.rows);
+    renderVoicesWorkspace({preserveDesignInput: true});
+  },
+  afterSave: async editor => {
+    setProfileCharacters(editor.rows);
+    renderVoicesWorkspace({preserveDesignInput: true});
+    if (scriptEditor.columns.length) scriptEditor.refreshDerived();
+    await loadProductionPlan();
+  },
   computedColumns: [
     {key: "reference", label: "檔案狀態／試聽", render: renderProfileReference},
   ],
@@ -6382,6 +6857,7 @@ function renderWizard() {
     body.innerHTML = routeChoices + (wizardState.route === "design" ? `<div class="final-fields">
       <label>音色描述（英文較穩）
         <textarea id="wizard-prompt" placeholder="例：Deep, husky male voice with a slow pace…">${escapeHtml(wizardState.prompt)}</textarea>
+        ${voiceDescriptionCounterHtml(wizardState.prompt, "voice-description-counter-wizard")}
       </label>
       <label>每句候選數
         <input id="wizard-count" class="mono" type="number" min="1" value="${escapeAttr(String(wizardState.count))}" style="width:110px">
@@ -6706,8 +7182,9 @@ $("#btn-wizard-next").addEventListener("click", async () => {
       }
       return;
     }
-    if (!wizardState.prompt.trim()) {
-      toast("請填音色描述。", "err");
+    const promptResult = validateVoiceDescription(wizardState.prompt);
+    if (promptResult.message) {
+      toast(promptResult.message, "err", 6000);
       return;
     }
     if (!wizardState.sentences.some(text => text.trim())) {
@@ -6823,6 +7300,12 @@ $("#wizard-body").addEventListener("click", event => {
     wizardState.chosen = entry;
     renderWizard();
   }
+});
+
+$("#wizard-body").addEventListener("input", event => {
+  if (event.target.id !== "wizard-prompt") return;
+  wizardState.prompt = event.target.value;
+  renderVoiceDescriptionCounter(event.target, event.target.value);
 });
 
 $("#wizard-body").addEventListener("change", event => {

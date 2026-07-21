@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from src.webui.csv_store import CsvStore, CsvValidationError
+from src.voice_design_rules import VOICE_DESCRIPTION_MAX_LENGTH
 
 
 def _design_rows(count: str = '1') -> list[dict[str, str]]:
@@ -63,6 +64,32 @@ def test_voice_design_rejects_missing_inheritance_source(tmp_path: Path) -> None
 
     assert caught.value.issues[0].row == 1
     assert any(issue.column == 'character_id' for issue in caught.value.issues)
+
+
+def test_voice_description_normalizes_whitespace_and_preserves_newlines(tmp_path: Path) -> None:
+    '''描述前後空白需統一移除，中文、日文與內容內換行必須保留。'''
+    store = CsvStore(tmp_path)
+    rows = _design_rows()
+    rows[0]['voice_design_prompt'] = '  中文\n日本語\nEnglish  '
+
+    saved = store.write('voice_design', rows)
+
+    assert saved[0]['voice_design_prompt'] == '中文\n日本語\nEnglish'
+    assert store.read('voice_design')[0]['voice_design_prompt'] == '中文\n日本語\nEnglish'
+
+
+def test_voice_description_rejects_over_limit_without_truncation(tmp_path: Path) -> None:
+    '''超長描述必須完整進入驗證並拒絕，不可先截斷成看似合法。'''
+    store = CsvStore(tmp_path)
+    rows = _design_rows()
+    rows[0]['voice_design_prompt'] = '聲' * (VOICE_DESCRIPTION_MAX_LENGTH + 1)
+
+    with pytest.raises(CsvValidationError) as caught:
+        store.write('voice_design', rows)
+
+    issue = next(item for item in caught.value.issues if item.column == 'voice_design_prompt')
+    assert str(VOICE_DESCRIPTION_MAX_LENGTH + 1) in issue.message
+    assert not store.path('voice_design').exists()
 
 
 def test_invalid_write_keeps_original_file(tmp_path: Path) -> None:

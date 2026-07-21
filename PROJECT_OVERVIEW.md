@@ -362,6 +362,8 @@ v1.1 依 `docs/archive/WEBUI_UX_TASKS.md` 完成 UX 簡化：角色為中心、�
 3. **台詞工作區**：引導層欄位只有 台詞｜角色（下拉）｜情緒（chips）｜狀態；新列自動帶入上一列角色與情緒；line_id 於儲存／生成時依前綴自動補齊（專家層可手改）；take 數用表頭全域預設（記憶）。**狀態欄＝行內成品**：`草稿→待生成→✓N takes（點擊行內展開試聽）→⚠（點擊展開最近一筆錯誤）`；主按鈕「生成」旁常駐預估，完整預估預設收為「共 N take・略過 M・缺音色 K」並可展開；「重試失敗」按鈕（skip-exists 補洞）；**畫廊檢視**（v1.1.1 規格）：列首＝line_id＋台詞單行截斷（hover 顯全文）＋情緒＋角色，takes 為橫排**緊湊卡（約 72px 固定高）**——播放鍵｜波形條（即進度條，點按拖曳 seek）｜時長｜重複徽章｜聽過小圓點，**中繼資料（路徑／取樣率／聲道／hash）按需展開**（`Enter`／`i`，絕對定位浮層不擠壓版面）；篩選列含角色／關鍵字／重複／**只看未聽過**；**連續播放**（`C`）播畢自動接下一個＋預載消除間隙＋「第 n／N 個 take」進度；列數 >60 時以列視窗分頁。
 4. **工具抽屜**（齒輪／`Alt+0`）收為四組：**連線與檢查**（session server 覆寫、機器設定、round-trip、完整 doctor 報告）／**引擎**（active 切換、能力一覽、逐引擎 doctor）／**紀錄**（單頁類型 chips、伺服器端分頁、traceback、最近錯誤）／**維護**（回收站、開資料夾、重建靜態頁、冒煙系統診斷、唯讀常數）。Phase C 舊版操作區不重建；舊網址相容映射與 append-only 歷史紀錄保留。
 
+2026-07-21 整合補強：音色工作區桌面左欄改為 sticky 且角色清單獨立垂直捲動，窄視窗退回單欄；選角與方向鍵只把目標捲入左欄可視範圍。一般／專家模式共用同一份 voice-design state、dirty 狀態與音色描述驗證；描述上限由後端單一常數提供（2,000 個 Unicode code point），兩側都即時計數且不截斷。角色移入回收站後會清除該角色播放／A-B／聽過／畫廊索引與掃描 hash 快取，強制重掃候選、production 與 plan；還原亦循同一路徑重建。歷史 manifest／errors 不動，詳細對照與人工驗收見 `docs/VOICE_WORKSPACE_INTEGRATION_QA.md`。
+
 **能力感知（v1.2 E4；v1.3 R3 擴充）**：active 引擎無 `voice_design` 能力時，音色工作區設計區降級顯示說明，替代路徑「**上傳參考音檔克隆**」成為主要入口；此面板對所有引擎常駐開放。流程為上傳或選擇白名單音檔→填逐字內容→產生單句克隆試聽→滿意後才寫入正式 profile，手上已有錄音時不必跑階段①。台詞工作區常駐預估在 profile 的 engine 與 active 引擎不符時顯示 ⚠ 警告（可續跑，由使用者判斷 ref 通用性）。
 
 **新增角色精靈**：四步 stepper 的第 2 步分成 A／B：A「文字描述設計」維持命名→描述＋試音句〔模板句一鍵套用〕→生成並內嵌候選→定音；B「上傳音檔克隆」為命名→上傳／逐字內容→內嵌克隆試聽→完成建立。兩路完成 CTA 都是「去寫台詞」，B 路不建立 voice_design 列，正式 profile 寫入前不會提前定案；落盤與工作區 API 完全一致。
@@ -379,6 +381,7 @@ v1.1 依 `docs/archive/WEBUI_UX_TASKS.md` 完成 UX 簡化：角色為中心、�
 - `src/webui/security.py`：audio／open-folder 的 `out`、`data`、`logs` 路徑白名單與穿越防護。
 - `src/webui/settings.py`：`webui_config.json` 的首次建立、驗證與原子寫入。
 - `src/webui/trash.py`：回收站 batch 的移入、還原、列表與永久清空；音訊刪除一律先進 `out/trash/`。
+- `src/voice_design_rules.py`：一般 UI、專家 UI、CSV API 與階段①共用的音色描述正規化、Unicode 計數與長度上限。
 - `src/webui/ref_audio.py`：multipart 參考音檔上傳、格式驗證、單聲道／PCM16 正規化、hash 去重與不覆寫落地。
 - `src/clone_preview.py`：讀取正式 profile 或未定案 ref 參數，經 active 引擎產生 30 秒內單句試聽，只寫 `out/clone_preview/preview_log.csv`。
 - `src/pipeline_common.py`：兩階段共用檔名清理、檔名組字與穩定 seed。

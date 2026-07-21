@@ -17,6 +17,7 @@ from pipeline_common import (
     finalize_engine_wav,
     safe_filename_part,
 )
+from voice_design_rules import normalize_voice_description, voice_description_length_error
 
 
 # 專案根目錄與第一階段 Voice Design 相關路徑。
@@ -100,7 +101,7 @@ def load_voice_design() -> list[dict[str, Any]]:
     for row_number, row in enumerate(design, start=2):
         voice_id = str(row.get("voice_id", "")).strip()
         character_id = str(row.get("character_id", "")).strip()
-        voice_design_prompt = str(row.get("voice_design_prompt", "")).strip()
+        voice_design_prompt = normalize_voice_description(row.get("voice_design_prompt", ""))
         audition_text = str(row.get("audition_text", "")).strip()
         audition_count_text = str(row.get("audition_count", "")).strip()
 
@@ -115,6 +116,9 @@ def load_voice_design() -> list[dict[str, Any]]:
             raise ValueError(f"voice_design.csv 第 {row_number} 列 character_id 不可為空，或前一列必須已有 character_id 可沿用")
         if not voice_design_prompt:
             raise ValueError(f"voice_design.csv 第 {row_number} 列 voice_design_prompt 不可為空，或前一列必須已有 voice_design_prompt 可沿用")
+        prompt_error = voice_description_length_error(voice_design_prompt)
+        if prompt_error:
+            raise ValueError(f"voice_design.csv 第 {row_number} 列 {prompt_error}")
         if not audition_text:
             raise ValueError(f"voice_design.csv 第 {row_number} 列 audition_text 不可為空")
         if not audition_count_text:

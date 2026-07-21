@@ -11,6 +11,19 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
+try:
+    from voice_design_rules import (
+        VOICE_DESCRIPTION_MAX_LENGTH,
+        normalize_voice_description,
+        voice_description_length_error,
+    )
+except ModuleNotFoundError:  # pytest 以 src.webui 套件路徑匯入時的相容入口。
+    from src.voice_design_rules import (
+        VOICE_DESCRIPTION_MAX_LENGTH,
+        normalize_voice_description,
+        voice_description_length_error,
+    )
+
 
 # 備份數量依規格固定為每張表最近三十份。
 BACKUP_LIMIT = 30
@@ -103,6 +116,9 @@ def _validate_voice_design(rows: list[dict[str, str]]) -> list[CsvValidationIssu
                 inherited[column] = value
             elif not inherited[column]:
                 issues.append(CsvValidationIssue(row_number, column, f'{column} 不可為空，且沒有前一列可沿用'))
+        prompt_error = voice_description_length_error(row.get('voice_design_prompt', ''))
+        if prompt_error:
+            issues.append(CsvValidationIssue(row_number, 'voice_design_prompt', prompt_error))
         issues.extend(_required(row, row_number, ('audition_text',)))
         issues.extend(_positive_integer(row, row_number, 'audition_count'))
     return issues
@@ -187,6 +203,9 @@ CSV_IDENTITY_COLUMNS: dict[str, str] = {
 class CsvStore:
     '''管理指定專案根目錄下的 Web UI CSV 資料。'''
 
+    # 前端透過 CSV API 取得此值，避免在兩端各自維護魔術數字。
+    voice_description_max_length = VOICE_DESCRIPTION_MAX_LENGTH
+
     def __init__(self, root_dir: Path, backup_limit: int = BACKUP_LIMIT) -> None:
         self.root_dir = Path(root_dir).resolve()
         self.data_dir = self.root_dir / 'data'
@@ -226,6 +245,11 @@ class CsvStore:
             for row in clean_rows:
                 if not row.get('ref_source', '').strip():
                     row['ref_source'] = 'candidate'
+        elif name == 'voice_design':
+            for row in clean_rows:
+                row['voice_design_prompt'] = normalize_voice_description(
+                    row.get('voice_design_prompt', '')
+                )
 
         issues = [*structural_issues, *schema.validator(clean_rows)]
         if issues:
