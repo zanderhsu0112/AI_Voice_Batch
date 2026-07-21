@@ -249,6 +249,10 @@ def test_main_emits_complete_progress_without_real_engine(
         for line in capsys.readouterr().out.splitlines()
         if line.startswith(clone_preview.PROGRESS_PREFIX)
     ]
-    assert [item['event'] for item in progress] == ['run_start', 'item_done', 'run_summary']
-    assert progress[1]['output_path'] == 'out/clone_preview/AKI_mock.wav'
-    assert progress[2]['generated'] == 1
+    # UX3.2：phase 為疊加事件，既有骨幹事件的順序與語意不得改變。
+    core = [item for item in progress if item['event'] != 'phase']
+    assert [item['event'] for item in core] == ['run_start', 'item_done', 'run_summary']
+    assert core[1]['output_path'] == 'out/clone_preview/AKI_mock.wav'
+    assert core[2]['generated'] == 1
+    # 送出後先報 queued；本測試不連真實 ComfyUI，故不會有 executing。
+    assert [item['phase'] for item in progress if item['event'] == 'phase'] == ['queued']

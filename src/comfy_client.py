@@ -4,6 +4,7 @@ import copy
 import json
 import mimetypes
 import uuid
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
@@ -90,8 +91,31 @@ def open_websocket(server: str, client_id: str) -> websocket.WebSocket:
         raise ComfyUIError(f"無法連線到 ComfyUI WebSocket {ws_url}: {error}") from error
 
 
+# UX3.2：相位標記用的模組級掛鉤。用掛鉤而非改 run_workflow 簽章，
+# 是為了讓 src/engines/* 完全不必更動（引擎介面維持原狀）。
+_execution_start_hook: Callable[[str], None] | None = None
+
+
+def set_execution_start_hook(hook: Callable[[str], None] | None) -> None:
+    """註冊「ComfyUI 開始執行某個 prompt」時要呼叫的回呼；傳 None 取消註冊。"""
+    global _execution_start_hook
+    _execution_start_hook = hook
+
+
+def _notify_execution_start(prompt_id: str) -> None:
+    """通知掛鉤；回呼自身的例外絕不可影響生成流程。"""
+    hook = _execution_start_hook
+    if hook is None:
+        return
+    try:
+        hook(prompt_id)
+    except Exception:  # noqa: BLE001 - 進度回報失敗不得中斷生成
+        pass
+
+
 def wait_for_prompt_on_websocket(ws: websocket.WebSocket, prompt_id: str) -> None:
     """透過既有 WebSocket 連線等待指定 prompt 執行完成。"""
+    notified = False
     while True:
         raw_message = ws.recv()
         if isinstance(raw_message, bytes):
@@ -110,9 +134,15 @@ def wait_for_prompt_on_websocket(ws: websocket.WebSocket, prompt_id: str) -> Non
             error_message = data.get("exception_message", data)
             raise ComfyUIError(f"ComfyUI workflow 執行失敗 node={node_id}: {error_message}")
 
-        # ComfyUI 在目前 prompt 最後一個節點完成後，會送 executing 且 node 為 None。
-        if message_type == "executing" and data.get("prompt_id") == prompt_id and data.get("node") is None:
-            return
+        if message_type == "executing" and data.get("prompt_id") == prompt_id:
+            # UX3.2：第一則 executing＝ComfyUI 已接手並開始跑這張圖（模型載入發生在節點內部，
+            # 因此這裡只敢說「已開始執行」，不宣稱「模型已載入完成」）。
+            if not notified:
+                notified = True
+                _notify_execution_start(prompt_id)
+            # ComfyUI 在目前 prompt 最後一個節點完成後，會送 executing 且 node 為 None。
+            if data.get("node") is None:
+                return
 
 
 def wait_for_prompt(server: str, client_id: str, prompt_id: str) -> None:

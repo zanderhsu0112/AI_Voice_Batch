@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from app_config import get_app_config
-from comfy_client import DEFAULT_SERVER
+from comfy_client import DEFAULT_SERVER, set_execution_start_hook
 from engines import SynthesizeRequest, TTSEngine, get_active_engine
 from pipeline_common import (
     build_production_filename as build_filename,
@@ -40,6 +40,19 @@ def emit_progress(enabled: bool, event: str, **payload: Any) -> None:
         return
     message = {"event": event, **payload}
     print(PROGRESS_PREFIX + json.dumps(message, ensure_ascii=False, separators=(",", ":")))
+
+
+def register_execution_phase_hook(progress: dict[str, Any]) -> None:
+    """UX3.2：ComfyUI 開始執行第一張圖時回報一次相位事件；同一輪只回報一次。"""
+    state = {"notified": False}
+
+    def on_execution_start(_prompt_id: str) -> None:
+        if state["notified"]:
+            return
+        state["notified"] = True
+        emit_progress(progress["enabled"], "phase", phase="executing")
+
+    set_execution_start_hook(on_execution_start)
 
 
 def progress_output_path(path: Path) -> str:
@@ -363,8 +376,13 @@ def main() -> None:
         "failed": 0,
     }
     emit_progress(progress["enabled"], "run_start", total=progress["total"])
+    # UX3.2：run_start 之後、第一筆結果之前這段沉默期，再細分成「已送出等待 ComfyUI 接手」
+    # 與「ComfyUI 已開始執行」兩個相位，讓等待有依據可判斷而非全靠猜測。
+    emit_progress(progress["enabled"], "phase", phase="queued")
+    register_execution_phase_hook(progress)
     for line in script:
         generate_line(engine, profiles, line, progress)
+    set_execution_start_hook(None)
     emit_progress(
         progress["enabled"],
         "run_summary",

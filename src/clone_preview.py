@@ -14,7 +14,7 @@ from typing import Any
 import soundfile
 
 from app_config import get_app_config
-from comfy_client import DEFAULT_SERVER
+from comfy_client import DEFAULT_SERVER, set_execution_start_hook
 from engines import SynthesizeRequest, TTSEngine, get_active_engine
 from pipeline_common import (
     build_clone_preview_seed,
@@ -251,6 +251,11 @@ def main() -> int:
     character = str(args.character or '').strip()
     profile: dict[str, str] = {}
     emit_progress(args.progress_json, 'run_start', total=1)
+    # UX3.2：克隆試聽同樣是「送出後長時間沉默」的情境，沿用相同的相位標記。
+    emit_progress(args.progress_json, 'phase', phase='queued')
+    set_execution_start_hook(
+        lambda _prompt_id: emit_progress(args.progress_json, 'phase', phase='executing')
+    )
     try:
         profile = build_preview_profile(
             character,

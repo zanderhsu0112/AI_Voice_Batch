@@ -147,3 +147,45 @@ def test_production_progress_counts_missing_profile_per_take(tmp_path: Path, mon
         'skipped': 1,
         'failed': 2,
     }
+
+
+def test_phase_events_are_additive_and_do_not_disturb_core_protocol() -> None:
+    '''UX3.2：phase 為疊加事件——骨幹事件語意不變，且 executing 由 ComfyUI 掛鉤觸發。'''
+    import comfy_client
+
+    emitted: list[dict[str, object]] = []
+    progress = {'enabled': True}
+    # 兩支 batch 腳本各自註冊掛鉤，行為必須一致。
+    for module in (voice_design, production):
+        emitted.clear()
+        original_emit = module.emit_progress
+        try:
+            module.emit_progress = lambda enabled, event, **payload: emitted.append(
+                {'event': event, **payload}
+            )
+            module.register_execution_phase_hook(progress)
+            # 模擬 ComfyUI 送來同一個 prompt 的多則 executing：只回報一次。
+            comfy_client._notify_execution_start('prompt-1')
+            comfy_client._notify_execution_start('prompt-1')
+        finally:
+            module.emit_progress = original_emit
+            comfy_client.set_execution_start_hook(None)
+        assert emitted == [{'event': 'phase', 'phase': 'executing'}]
+
+    # 取消註冊後不得再回報。
+    comfy_client._notify_execution_start('prompt-2')
+    assert emitted == [{'event': 'phase', 'phase': 'executing'}]
+
+
+def test_execution_start_hook_failure_never_breaks_generation() -> None:
+    '''掛鉤自身丟例外時必須被吞掉——進度回報不得中斷生成。'''
+    import comfy_client
+
+    def exploding_hook(_prompt_id: str) -> None:
+        raise RuntimeError('進度回報壞掉了')
+
+    comfy_client.set_execution_start_hook(exploding_hook)
+    try:
+        comfy_client._notify_execution_start('prompt-1')
+    finally:
+        comfy_client.set_execution_start_hook(None)

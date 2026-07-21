@@ -1575,17 +1575,23 @@ function updateJobElapsed() {
   const seconds = jobElapsedSeconds();
   const host = $("#job-elapsed");
   if (host) host.textContent = active && seconds !== null ? `已經過 ${formatElapsed(seconds)}` : "";
-  // 尚未收到第一筆進度＝多半還在載模型；有進度後提示自動收起。
+  // UX3.2 修正 UX3.1：run_start 在讀完 CSV 後幾秒內就送出（早於模型載入），
+  // 所以不能用「有沒有收到事件」判斷；真正的沉默期是「已開跑但還沒有任何一筆結果」。
   const progress = jobSnapshot.progress || {};
-  const warmingUp = active
-    && MODEL_WARMUP_JOBS.has(jobSnapshot.type)
-    && !progress.event
-    && !Number(progress.total || 0);
+  const settled = Number(progress.generated || 0) + Number(progress.skipped || 0) + Number(progress.failed || 0);
+  const warmingUp = active && MODEL_WARMUP_JOBS.has(jobSnapshot.type) && settled === 0;
   const warmup = $("#job-warmup");
-  if (warmup) warmup.hidden = !warmingUp;
+  if (warmup) {
+    warmup.hidden = !warmingUp;
+    // UX3.2：相位由後端 additive 的 phase 事件決定，不再靠「第一筆很久」推測。
+    warmup.textContent = progress.phase === "executing"
+      ? "ComfyUI 已開始執行；首次載入模型較久，請稍候——開始逐項產出後這裡會轉為進度。"
+      : "已送出，等待 ComfyUI 接手…若遲遲沒有動靜，請確認 ComfyUI 仍在執行且佇列沒有塞住。";
+  }
   const wizardProgress = $("#wizard-progress-label");
   if (wizardProgress && warmingUp) {
-    wizardProgress.textContent = `首次載入模型較久，請稍候…（已經過 ${formatElapsed(seconds || 0)}）`;
+    const phaseLabel = progress.phase === "executing" ? "ComfyUI 執行中，首次載入模型較久" : "已送出，等待 ComfyUI 接手";
+    wizardProgress.textContent = `${phaseLabel}…（已經過 ${formatElapsed(seconds || 0)}）`;
   }
   // 膠囊在「還沒有任何進度可顯示」的那段沉默期改秀經過時間，讓人看得出系統仍在動。
   const pillText = $("#pill-job-text");
