@@ -36,3 +36,4 @@ python src/test_one_line.py
 10. 平台化（清理／可攜性／多引擎）任務以 `PLATFORM_TASKS.md` 為準。
 11. 角色刪除、參考音檔克隆、UX 精煉任務以 `CHARACTER_LIFECYCLE_TASKS.md` 為準。
 12. 儲存空間盤點與安全回收任務以 `STORAGE_TASKS.md` 為準；音訊回收一律複用 Phase D 回收站（移入 `out/trash/`），不新增任何直接刪除音訊的路徑。
+13. UX 全流程走查與優化任務以 `UX_AUDIT_TASKS.md` 為準；與 `CHARACTER_LIFECYCLE_TASKS.md` Phase S 重疊者以 Phase S 為準並於 `WEBUI_PROGRESS.md` 註記。

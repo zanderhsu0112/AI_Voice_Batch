@@ -442,6 +442,10 @@
     color: var(--err); border-color: rgba(229,72,77,.5);
   }
   .line-error-button:hover { border-color: var(--err); }
+  /* UX2.1：缺音色屬「還沒準備好」而非錯誤，用 VU 琥珀警示色與生成失敗的紅色區隔。 */
+  .line-error-button.warn { color: var(--warn); border-color: rgba(217,160,54,.55); }
+  .line-error-button.warn:hover { border-color: var(--warn); }
+  #production-plan-details.has-missing > summary { color: var(--warn); }
   .inline-error-row td {
     padding: 10px 12px !important;
     background: rgba(229,72,77,.05);
@@ -1050,6 +1054,8 @@
         <span class="dim" id="plan-inline">預估載入中…</span>
         <button type="button" id="btn-retry-failed" data-job-type="production" hidden
           title="重跑整批：已存在的成品自動略過，只補失敗與缺漏">重試失敗</button>
+        <button type="button" class="line-error-button warn" id="btn-production-generate-anyway" data-job-type="production" hidden
+          title="略過未定音角色的台詞，先生成其餘句子">仍要生成其餘台詞</button>
         <button type="button" class="primary" id="btn-production-generate" data-job-type="production">生成</button>
       </div>
 
@@ -4593,10 +4599,14 @@ function renderPlanInline(payload) {
         mismatches.map(item => `${item.character_id}（${item.profile_engine}）`).join("、")
       )}；目前 active 引擎為 ${escapeAttr(payload.active_engine || "")}。可續跑，但建議確認 ref 音檔通用性。">⚠ ${mismatches.length} 角色音色來自其他引擎</span>`
     : "";
+  // UX2.1：缺音色不必展開預估卡就看得到，並直接寫出「會有幾個 take 生不出來」的代價。
+  const missingTakes = Number(payload.missing_profile_takes) || 0;
   host.innerHTML = `${payload.pending} 個 take 待生成、${payload.skipped_exists} 個已存在將略過` + (
     missing.length
-      ? `、<button type="button" class="line-error-button" data-plan-missing="${escapeAttr(missing[0])}"
-          title="點擊直達該角色的選音">${missing.length} 角色未定音</button>`
+      ? `、<button type="button" class="line-error-button warn" data-plan-missing="${escapeAttr(missing[0])}"
+          title="尚未定音：${escapeAttr(missing.join("、"))}；點擊直達該角色的選音">⚠ ${missing.length} 角色未定音${
+            missingTakes ? `（${missingTakes} 個 take 生不出來）` : ""
+          }</button>`
       : ""
   ) + mismatchNote;
   host.querySelector("[data-plan-missing]")?.addEventListener("click", event => {
@@ -4623,6 +4633,12 @@ async function loadProductionPlan() {
     $("#plan-missing").textContent = payload.missing_profile_count;
     $("#production-plan-summary").textContent = `共 ${payload.total} take・略過 ${payload.skipped_exists}・缺音色 ${payload.missing_profile_count}`;
     const missing = payload.missing_profiles || [];
+    // UX2.1：K>0 時預估卡自動展開並標警示色，不必使用者自己去點開才發現。
+    const planDetails = $("#production-plan-details");
+    planDetails.classList.toggle("has-missing", missing.length > 0);
+    if (missing.length > 0) planDetails.open = true;
+    // 缺音色已排除，收回上一輪的「仍要生成」讓步按鈕。
+    if (!missing.length) $("#btn-production-generate-anyway").hidden = true;
     $("#production-plan-detail").textContent = missing.length
       ? `待處理 ${payload.pending} take；尚未定音：${missing.join("、")}`
       : `待處理 ${payload.pending} take；所有角色都已定音。`;
@@ -4784,41 +4800,78 @@ $("#btn-fill-line-ids").addEventListener("click", async () => {
   toast(`已補齊 ${filled} 個台詞編號，請確認後儲存。`, "ok");
 });
 
-$("#btn-production-generate").addEventListener("click", async () => {
+// UX2.1：缺音色的台詞送出去只會逐句失敗，先擋下並定位到第一列，
+// 再由「仍要生成其餘台詞」讓使用者明確選擇略過它們——不新增確認對話框。
+function blockOnMissingProfiles(plan) {
+  const missing = plan.missing_profiles || [];
+  if (!missing.length) return false;
+  const missingSet = new Set(missing);
+  const rowIndex = scriptEditor.rows.findIndex(
+    row => missingSet.has(String(row.character_id || "").trim())
+  );
+  if (rowIndex >= 0) {
+    setLinesView("table");
+    scriptEditor.focusIssue({row: rowIndex + 1, column: "character_id"});
+  }
+  const takes = Number(plan.missing_profile_takes) || 0;
+  toast(
+    `「${missing.join("、")}」還沒有正式音色${takes ? `，${takes} 個 take 生不出來` : ""}。`
+    + "請先完成定音，或按「仍要生成其餘台詞」略過這些句子。",
+    "warn",
+    9000,
+  );
+  $("#btn-production-generate-anyway").hidden = false;
+  return true;
+}
+
+// 送出前共用準備：補存、欄位驗證、重新預估；回傳 plan 或 null（已擋下）。
+async function prepareProductionRun() {
   if (!scriptEditor.columns.length) await scriptEditor.load();
-  if (scriptEditor.dirty && !(await scriptEditor.save())) return;
+  if (scriptEditor.dirty && !(await scriptEditor.save())) return null;
   const issues = scriptEditor.validateRows();
   if (issues.length) {
     scriptEditor.focusIssue(issues[0]);
-    return;
+    return null;
   }
-  const plan = await loadProductionPlan();
-  if (!plan) return;
+  return await loadProductionPlan();
+}
+
+async function runProductionJob() {
   const lastTake = Number.parseInt(scriptEditor.rows[scriptEditor.rows.length - 1]?.take_count, 10);
   const usedEmotions = scriptEditor.rows.map(row => String(row.emotion || "").trim()).filter(Boolean);
   saveUiDefaults({
     ...(Number.isInteger(lastTake) && lastTake > 0 ? {take_count: lastTake} : {}),
     emotions: Array.from(new Set([...usedEmotions, ...uiDefaults.emotions])),
   });
+  $("#btn-production-generate-anyway").hidden = true;
   await startWebJob("production");
+}
+
+$("#btn-production-generate").addEventListener("click", async () => {
+  const plan = await prepareProductionRun();
+  if (!plan) return;
+  if (blockOnMissingProfiles(plan)) return;
+  await runProductionJob();
+});
+
+// UX2.1：使用者已看過缺音色警告後的明確讓步——缺音色的句子照舊由 skip／失敗處理，其餘正常生成。
+$("#btn-production-generate-anyway").addEventListener("click", async () => {
+  const plan = await prepareProductionRun();
+  if (!plan) return;
+  await runProductionJob();
 });
 
 $("#btn-retry-failed").addEventListener("click", async () => {
-  if (!scriptEditor.columns.length) await scriptEditor.load();
-  if (scriptEditor.dirty && !(await scriptEditor.save())) return;
-  const issues = scriptEditor.validateRows();
-  if (issues.length) {
-    scriptEditor.focusIssue(issues[0]);
-    return;
-  }
-  const plan = await loadProductionPlan();
+  const plan = await prepareProductionRun();
   if (!plan) return;
   if (!plan.pending) {
     toast("沒有待補的 take，全部成品都已存在。", "warn");
     return;
   }
+  // UX2.1：補洞同樣走缺音色前置檢查，否則缺音色的洞每次重試都會再失敗一輪。
+  if (blockOnMissingProfiles(plan)) return;
   // 重試＝重跑整批；既有成品由 skip-exists 規則自動略過，效果等於只補洞。
-  await startWebJob("production");
+  await runProductionJob();
 });
 
 $("#btn-refresh-production-plan").addEventListener("click", async () => {
