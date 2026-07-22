@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 
 import run_pipeline
 from app_config import ConfigError, get_app_config, save_machine_config
-from pipeline_common import build_production_filename, safe_filename_part
+from pipeline_common import build_production_filename, build_voice_design_filename, safe_filename_part
 
 from webui.csv_store import CsvStore, CsvValidationError, csv_store
 from webui.jobs import (
@@ -437,8 +437,87 @@ def build_production_plan(
     }
 
 
+def _flow_count(value: Any) -> int:
+    '''把流程 CSV 的數量欄轉成非負整數；無效值留給健康檢查呈現，不讓總覽失效。'''
+    try:
+        return max(0, int(str(value or '0').strip()))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _flow_wav_count(directory: Path) -> int:
+    '''計算階段目錄內已落地的 wav，排除尚未完成搬檔的 ComfyUI 暫存音訊。'''
+    if not directory.is_dir():
+        return 0
+    return sum(
+        1
+        for path in directory.rglob('*.wav')
+        if path.is_file() and '__comfy_tmp' not in path.name
+    )
+
+
+def _voice_design_flow_progress(
+    design_rows: list[dict[str, str]],
+) -> dict[str, dict[str, int]]:
+    '''依階段①實際檔名規則，統計各角色目前設計表要求與已存在的候選數。'''
+    current_voice_id = ''
+    current_character_id = ''
+    sample_counters: dict[tuple[str, str], int] = {}
+    progress: dict[str, dict[str, int]] = {}
+
+    for source_row in design_rows:
+        voice_id = str(source_row.get('voice_id') or '').strip() or current_voice_id
+        character_id = str(source_row.get('character_id') or '').strip() or current_character_id
+        if str(source_row.get('voice_id') or '').strip():
+            current_voice_id = voice_id
+        if str(source_row.get('character_id') or '').strip():
+            current_character_id = character_id
+        if not voice_id or not character_id:
+            continue
+
+        key = (voice_id, character_id)
+        sample_counters[key] = sample_counters.get(key, 0) + 1
+        target = _flow_count(source_row.get('audition_count'))
+        item = progress.setdefault(character_id, {'target': 0, 'completed': 0})
+        item['target'] += target
+
+        # 與 batch_voice_design.build_output_path 完全相同，避免舊檔或其他 wav 冒充本次完成數。
+        planned_row = {
+            **source_row,
+            'voice_id': voice_id,
+            'character_id': character_id,
+            'sample_number': sample_counters[key],
+        }
+        character_dir = run_pipeline.VOICE_DESIGN_OUT / safe_filename_part(character_id)
+        item['completed'] += sum(
+            int((character_dir / build_voice_design_filename(planned_row, number)).is_file())
+            for number in range(1, target + 1)
+        )
+    return progress
+
+
+def _production_flow_progress(
+    script_rows: list[dict[str, str]],
+) -> dict[str, dict[str, int]]:
+    '''依階段②實際檔名規則，統計各角色目前台詞要求與已存在的正式 take。'''
+    progress: dict[str, dict[str, int]] = {}
+    for row in script_rows:
+        character_id = str(row.get('character_id') or '').strip()
+        if not character_id:
+            continue
+        target = _flow_count(row.get('take_count'))
+        item = progress.setdefault(character_id, {'target': 0, 'completed': 0})
+        item['target'] += target
+        character_dir = run_pipeline.PRODUCTION_OUT / safe_filename_part(character_id)
+        item['completed'] += sum(
+            int((character_dir / build_production_filename(row, number)).is_file())
+            for number in range(1, target + 1)
+        )
+    return progress
+
+
 def character_flow_status() -> list[dict[str, Any]]:
-    """統計每個角色在兩階段流程中的進度，供儀表板流程訊號條使用。"""
+    """統計每個角色在兩階段流程中的實際完成度，供儀表板流程訊號條使用。"""
     design_rows = run_pipeline.read_csv_rows(run_pipeline.VOICE_DESIGN_CSV)
     selection_rows = run_pipeline.read_csv_rows(run_pipeline.VOICE_SELECTION_CSV)
     profile_rows = run_pipeline.read_csv_rows(run_pipeline.VOICE_PROFILES_CSV)
@@ -446,6 +525,8 @@ def character_flow_status() -> list[dict[str, Any]]:
 
     selection_by_character = {row.get("character_id", "").strip(): row for row in selection_rows}
     profiles_by_character = {row.get("character_id", "").strip(): row for row in profile_rows}
+    design_progress = _voice_design_flow_progress(design_rows)
+    production_progress = _production_flow_progress(script_rows)
 
     # 角色來源：voice_design、script 與 voice_profiles 的聯集（保留出現順序）。
     characters: list[str] = []
@@ -456,13 +537,21 @@ def character_flow_status() -> list[dict[str, Any]]:
 
     flow: list[dict[str, Any]] = []
     for character_id in characters:
-        candidate_dir = run_pipeline.VOICE_DESIGN_OUT / character_id
-        production_dir = run_pipeline.PRODUCTION_OUT / character_id
-        candidate_count = len(list(candidate_dir.rglob("*.wav"))) if candidate_dir.exists() else 0
-        production_count = len(list(production_dir.rglob("*.wav"))) if production_dir.exists() else 0
+        safe_character_id = safe_filename_part(character_id)
+        candidate_dir = run_pipeline.VOICE_DESIGN_OUT / safe_character_id
+        production_dir = run_pipeline.PRODUCTION_OUT / safe_character_id
+        candidate_count = _flow_wav_count(candidate_dir)
+        production_count = _flow_wav_count(production_dir)
+        candidate_stage = design_progress.get(character_id, {'target': 0, 'completed': 0})
+        production_stage = production_progress.get(character_id, {'target': 0, 'completed': 0})
 
         selection = selection_by_character.get(character_id, {})
         selected_path = selection.get("selected_candidate_path", "").strip()
+        selected_ref_exists = False
+        if selected_path:
+            path = Path(selected_path)
+            resolved = path if path.is_absolute() else ROOT_DIR / path
+            selected_ref_exists = resolved.is_file()
         profile = profiles_by_character.get(character_id)
 
         ref_exists = False
@@ -479,24 +568,22 @@ def character_flow_status() -> list[dict[str, Any]]:
             if ref_audio_path:
                 path = Path(ref_audio_path)
                 resolved = path if path.is_absolute() else ROOT_DIR / path
-                ref_exists = resolved.exists()
-
-        script_take_total = sum(
-            int(row.get("take_count", "0") or 0)
-            for row in script_rows
-            if row.get("character_id", "").strip() == character_id
-        )
+                ref_exists = resolved.is_file()
 
         flow.append(
             {
                 "character_id": character_id,
                 "candidates": candidate_count,
+                "candidate_target": candidate_stage['target'],
+                "candidate_completed": candidate_stage['completed'],
                 "selected": bool(selected_path),
+                "selected_ref_exists": selected_ref_exists,
                 "profile": profile is not None,
                 "profile_ref_exists": ref_exists,
                 "ref_source": ref_source,
                 "production_takes": production_count,
-                "script_take_total": script_take_total,
+                "production_completed": production_stage['completed'],
+                "script_take_total": production_stage['target'],
             }
         )
     return flow

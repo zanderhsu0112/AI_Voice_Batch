@@ -624,3 +624,46 @@ def test_d5_removed_audio_uses_status_labels_without_trash_playback() -> None:
         'take => !take.removed_state',
     ):
         assert marker in html
+
+
+def test_flow_signal_bar_renders_actual_fraction_and_clone_route() -> None:
+    '''流程訊號條需以六格呈現實際分數，並區分缺檔與免選音的克隆路徑。'''
+    html = INDEX_HTML.read_text(encoding='utf-8')
+
+    for marker in (
+        'function flowLitSegments(completed, total)',
+        'Math.ceil(safeCompleted * FLOW_METER_SEGMENTS / safeTotal)',
+        'class="seg${index < lit ? " lit" : ""}"',
+        'role="progressbar"',
+        'c.candidate_completed',
+        'c.production_completed',
+        '${candidateCompleted} / ${candidateTarget} 候選',
+        '${productionCompleted} / ${productionTarget} take',
+        '"選音檔缺檔"',
+        '"克隆免選音"',
+        'openCloneWorkspaceForCharacter(characterId)',
+    ):
+        assert marker in html
+
+
+def test_flow_signal_segment_math_matches_six_led_meter() -> None:
+    '''六格 LED 的 0%、部分與完成狀態需精確映射，超額成品不得溢出。'''
+    html = INDEX_HTML.read_text(encoding='utf-8')
+    start = html.index('const FLOW_METER_SEGMENTS = 6;')
+    end = html.index('function stageCell(', start)
+    source = html[start:end]
+    checks = '''
+if (flowLitSegments(0, 6) !== 0) process.exit(1);
+if (flowLitSegments(1, 6) !== 1) process.exit(2);
+if (flowLitSegments(3, 6) !== 3) process.exit(3);
+if (flowLitSegments(6, 6) !== 6) process.exit(4);
+if (flowLitSegments(99, 6) !== 6) process.exit(5);
+'''
+    result = subprocess.run(
+        ['node', '-'],
+        input=f'{source}\n{checks}'.encode('utf-8'),
+        capture_output=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr.decode('utf-8', errors='replace')

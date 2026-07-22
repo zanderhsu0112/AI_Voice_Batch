@@ -214,10 +214,12 @@
     flex: 1; height: 6px; border-radius: 1px;
     background: var(--line);
   }
-  .stage.on .seg { background: var(--accent); box-shadow: 0 0 4px rgba(240,166,60,.4); }
-  .stage.warn .seg { background: var(--warn); }
+  .stage .seg.lit { background: var(--accent); box-shadow: 0 0 4px rgba(240,166,60,.4); }
+  .stage.warn { border-color: rgba(217,160,54,.55); background: rgba(217,160,54,.06); }
+  .stage.warn .seg.lit { background: var(--warn); }
   .stage .label { font-size: 11px; color: var(--ink-dim); }
   .stage.on .label { color: var(--ink); }
+  .stage.warn .label { color: var(--warn); }
 
   /* ===== 最近錯誤 ===== */
   .err-row {
@@ -4104,12 +4106,27 @@ function updateCharacterWallProgress() {
   });
 }
 
-/* ===== 流程訊號條（每段可點直達該角色，U1.2）===== */
-function stageCell(lit, label, targetTab, warn = false, characterId = "") {
+/* ===== 流程訊號條（LED 亮起段數＝實際完成度；每段可點直達該角色）===== */
+const FLOW_METER_SEGMENTS = 6;
+
+function flowLitSegments(completed, total) {
+  const safeCompleted = Math.max(0, Number(completed || 0));
+  const safeTotal = Math.max(0, Number(total || 0));
+  if (!safeCompleted || !safeTotal) return 0;
+  return Math.min(FLOW_METER_SEGMENTS, Math.ceil(safeCompleted * FLOW_METER_SEGMENTS / safeTotal));
+}
+
+function stageCell(completed, total, label, targetTab, warn = false, characterId = "", detail = "") {
+  const safeCompleted = Math.max(0, Number(completed || 0));
+  const safeTotal = Math.max(0, Number(total || 0));
+  const lit = flowLitSegments(safeCompleted, safeTotal);
   const cls = `stage${lit ? " on" : ""}${warn ? " warn" : ""}`;
-  const segs = '<span class="seg"></span>'.repeat(6);
-  return `<button class="${cls}" data-goto="${targetTab}" data-character="${escapeAttr(characterId)}">
-    <span class="meter">${segs}</span>
+  const segs = Array.from({length: FLOW_METER_SEGMENTS}, (_, index) =>
+    `<span class="seg${index < lit ? " lit" : ""}"></span>`
+  ).join("");
+  const title = detail || `${label}（${safeCompleted} / ${safeTotal}）`;
+  return `<button type="button" class="${cls}" data-goto="${targetTab}" data-character="${escapeAttr(characterId)}" title="${escapeAttr(title)}" aria-label="${escapeAttr(`${characterId}：${label}`)}">
+    <span class="meter" role="progressbar" aria-label="${escapeAttr(label)}" aria-valuemin="0" aria-valuemax="${safeTotal || 1}" aria-valuenow="${Math.min(safeCompleted, safeTotal || 1)}">${segs}</span>
     <span class="label">${escapeHtml(label)}</span>
   </button>`;
 }
@@ -4121,13 +4138,69 @@ function renderFlow(flow) {
     return;
   }
   host.innerHTML = flow.map(c => {
+    const uploadRoute = c.ref_source === "upload" && c.profile;
     const applyWarn = c.profile && !c.profile_ref_exists;
+    const candidateTarget = Math.max(0, Number(c.candidate_target || 0));
+    const candidateCompleted = Math.max(0, Number(c.candidate_completed ?? Math.min(Number(c.candidates || 0), candidateTarget)));
+    const productionTarget = Math.max(0, Number(c.script_take_total || 0));
+    const productionCompleted = Math.max(0, Number(c.production_completed ?? Math.min(Number(c.production_takes || 0), productionTarget)));
+
+    let designStage;
+    if (uploadRoute) {
+      designStage = stageCell(1, 1, "參考音檔建立", "clone", false, c.character_id, "此角色走參考音檔克隆路徑，不需生成設計候選");
+    } else if (candidateTarget > 0) {
+      const extra = Math.max(0, Number(c.candidates || 0) - candidateCompleted);
+      designStage = stageCell(
+        candidateCompleted, candidateTarget, `${candidateCompleted} / ${candidateTarget} 候選`, "design", false, c.character_id,
+        extra ? `目前設計完成 ${candidateCompleted} / ${candidateTarget}；另有 ${extra} 個非本次設計表要求的既有候選` : `目前設計完成 ${candidateCompleted} / ${candidateTarget}`,
+      );
+    } else if (Number(c.candidates || 0) > 0) {
+      designStage = stageCell(1, 1, `${c.candidates} 舊候選`, "audition", false, c.character_id, "目前設計表沒有要求候選，但目錄仍有既有候選可試聽");
+    } else {
+      designStage = stageCell(0, 1, "未設定", "design", false, c.character_id);
+    }
+
+    let selectionStage;
+    if (uploadRoute) {
+      selectionStage = stageCell(1, 1, "克隆免選音", "clone", false, c.character_id, "參考音檔克隆路徑不經候選選音");
+    } else if (c.selected && !c.selected_ref_exists) {
+      selectionStage = stageCell(0, 1, "選音檔缺檔", "audition", true, c.character_id, "選音表已有路徑，但實際候選音檔不存在");
+    } else if (c.selected_ref_exists || (c.profile && c.profile_ref_exists && c.ref_source === "candidate")) {
+      selectionStage = stageCell(1, 1, "已選音", "audition", false, c.character_id);
+    } else {
+      selectionStage = stageCell(0, 1, "待選音", "audition", false, c.character_id);
+    }
+
+    const profileTarget = uploadRoute ? "clone" : "audition";
+    const profileStage = stageCell(
+      c.profile && c.profile_ref_exists ? 1 : 0,
+      1,
+      c.profile ? (applyWarn ? "音檔缺檔" : "已定音") : "未定音",
+      profileTarget,
+      applyWarn,
+      c.character_id,
+      applyWarn ? "角色檔案已建立，但 reference audio 實際不存在" : "",
+    );
+
+    let productionStage;
+    if (productionTarget > 0) {
+      const extra = Math.max(0, Number(c.production_takes || 0) - productionCompleted);
+      productionStage = stageCell(
+        productionCompleted, productionTarget, `${productionCompleted} / ${productionTarget} take`, "lines", false, c.character_id,
+        extra ? `目前台詞完成 ${productionCompleted} / ${productionTarget}；另有 ${extra} 個非本次台詞表要求的既有 take` : `目前台詞完成 ${productionCompleted} / ${productionTarget}`,
+      );
+    } else if (Number(c.production_takes || 0) > 0) {
+      productionStage = stageCell(1, 1, `${c.production_takes} 舊 take`, "lines", false, c.character_id, "目前台詞表沒有要求 take，但目錄仍有既有成品");
+    } else {
+      productionStage = stageCell(0, 1, "尚無台詞", "lines", false, c.character_id);
+    }
+
     return `<div class="flow-row">
       <span class="name">${escapeHtml(c.character_id)}</span>
-      ${stageCell(c.candidates > 0, c.candidates > 0 ? `${c.candidates} 候選` : "未生成", "design", false, c.character_id)}
-      ${stageCell(c.selected, c.selected ? "已選音" : "待選音", "audition", false, c.character_id)}
-      ${stageCell(c.profile, c.profile ? (applyWarn ? "音檔缺檔" : "已定音") : "未定音", applyWarn ? "profiles" : "audition", applyWarn, c.character_id)}
-      ${stageCell(c.production_takes > 0, c.production_takes > 0 ? `${c.production_takes} take` : "未生成", "lines", false, c.character_id)}
+      ${designStage}
+      ${selectionStage}
+      ${profileStage}
+      ${productionStage}
     </div>`;
   }).join("");
   host.querySelectorAll("[data-goto]").forEach(btn => {
@@ -4135,8 +4208,12 @@ function renderFlow(flow) {
   });
 }
 
-// 訊號條與卡片牆共用的跳轉：design／audition／profiles → 音色工作區對應區塊，lines → 台詞工作區。
+// 訊號條與卡片牆共用的跳轉：克隆角色回到參考音檔面板，其餘直達實際工作區。
 function gotoFlowTarget(target, characterId = "") {
+  if (target === "clone") {
+    openCloneWorkspaceForCharacter(characterId);
+    return;
+  }
   if (target === "audition") {
     gotoAuditionCharacter(characterId);
     return;
