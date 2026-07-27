@@ -123,3 +123,25 @@ def test_voice_design_rebump_and_generate_share_job_availability() -> None:
         'syncJobActionButtons();\n    toast(`已把「${name}」換到新版號',
     ):
         assert marker in HTML
+
+
+def test_character_display_name_is_editable_and_shared_without_renaming_ids() -> None:
+    '''總覽可改顯示名稱，各工作頁共用對照，但 API 與 data attribute 仍傳技術 ID。'''
+    for marker in (
+        'const characterLabels = new Map()',
+        'function characterDisplayName(characterId)',
+        'fetch("/api/character-labels")',
+        '`/api/character/${encodeURIComponent(characterId)}/display-name`',
+        'data-char-edit-name=',
+        'function beginCharacterNameEdit(card)',
+        'characterLabels.set(characterId, payload.display_name)',
+        'renderFlow(characterFlowSnapshot)',
+        'renderVoicesWorkspace({preserveDesignInput: true})',
+        'refreshProductionCharacterFilter()',
+        'if (logState?.loaded) renderLogTable()',
+        'characterDisplayName(row.character_id)',
+        '{key: "display_name", label: "角色名稱", render: renderScriptCharacterDisplay}',
+        'data-character="${escapeAttr(item.character_id)}"',
+        'data-character-name="${escapeAttr(item.name)}"',
+    ):
+        assert marker in HTML

@@ -348,6 +348,10 @@
   .char-card.needs-action { border-color: rgba(240,166,60,.45); }
   .char-card-head { display: flex; align-items: center; gap: 8px; }
   .char-card-head b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 14px var(--font-mono); }
+  .char-card-head .char-name-input {
+    flex: 1; min-width: 0; padding: 4px 6px; color: var(--ink); background: var(--bg);
+    border: 1px solid var(--accent); border-radius: 4px; font: 14px var(--font-body);
+  }
   .char-badge {
     flex: none; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px;
     font-size: 10px; color: var(--ink-dim); white-space: nowrap;
@@ -1495,6 +1499,119 @@ function escapeAttr(text) {
   })[char]);
 }
 
+/* ===== 角色顯示名稱：技術 ID 保持不變，只同步各頁展示文字 ===== */
+const characterLabels = new Map();
+let characterFlowSnapshot = [];
+let recentErrorsSnapshot = [];
+
+function characterDisplayName(characterId) {
+  const id = String(characterId || "").trim();
+  return characterLabels.get(id) || id;
+}
+
+function characterNameTitle(characterId) {
+  const id = String(characterId || "").trim();
+  const displayName = characterDisplayName(id);
+  return displayName === id ? id : `${displayName}（技術 ID：${id}）`;
+}
+
+async function loadCharacterLabels() {
+  const response = await fetch("/api/character-labels");
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.errors?.[0]?.message || payload.message || `HTTP ${response.status}`);
+  characterLabels.clear();
+  Object.entries(payload.labels || {}).forEach(([characterId, displayName]) => {
+    if (characterId && displayName) characterLabels.set(characterId, displayName);
+  });
+}
+
+function refreshCharacterLabelViews() {
+  if (characterFlowSnapshot.length) {
+    renderFlow(characterFlowSnapshot);
+    renderCharacterWall(characterFlowSnapshot);
+  }
+  renderRecentErrors(recentErrorsSnapshot);
+  if (typeof renderVoicesWorkspace === "function") {
+    renderVoicesWorkspace({preserveDesignInput: true});
+  }
+  if (typeof renderProfileCharacterOptions === "function") renderProfileCharacterOptions();
+  if (typeof refreshProductionCharacterFilter === "function") refreshProductionCharacterFilter();
+  if (productionAuditionState?.loaded) renderProductionAudition();
+  if (logState?.loaded) renderLogTable();
+  if (scriptEditor?.columns?.length) scriptEditor.refreshDerived();
+}
+
+async function saveCharacterDisplayName(characterId, displayName) {
+  const response = await fetch(`/api/character/${encodeURIComponent(characterId)}/display-name`, {
+    method: "PUT",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({display_name: displayName}),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.errors?.[0]?.message || payload.message || `HTTP ${response.status}`);
+  characterLabels.set(characterId, payload.display_name);
+  refreshCharacterLabelViews();
+  return payload.display_name;
+}
+
+function beginCharacterNameEdit(card) {
+  if (!card || card.querySelector(".char-name-input")) return;
+  const characterId = card.dataset.character || "";
+  const heading = card.querySelector(".char-card-head b");
+  const menu = card.querySelector(".char-menu");
+  if (!characterId || !heading) return;
+  menu.hidden = true;
+  card.querySelector("[data-char-menu-trigger]")?.setAttribute("aria-expanded", "false");
+  heading.hidden = true;
+  const input = document.createElement("input");
+  input.className = "char-name-input";
+  input.value = characterDisplayName(characterId);
+  input.maxLength = 80;
+  input.setAttribute("aria-label", `編輯${characterDisplayName(characterId)}的顯示名稱`);
+  heading.after(input);
+  let finished = false;
+  const cancel = () => {
+    if (finished) return;
+    finished = true;
+    input.remove();
+    heading.hidden = false;
+    heading.focus?.();
+  };
+  const save = async () => {
+    if (finished) return;
+    const value = input.value.trim();
+    if (value === characterDisplayName(characterId)) {
+      cancel();
+      return;
+    }
+    input.disabled = true;
+    try {
+      finished = true;
+      const saved = await saveCharacterDisplayName(characterId, value);
+      toast(`角色名稱已更新為「${saved}」；技術 ID ${characterId} 保持不變。`, "ok", 5500);
+    } catch (error) {
+      finished = false;
+      input.disabled = false;
+      input.focus();
+      input.select();
+      toast(`更新角色名稱失敗：${error.message}`, "err", 6500);
+    }
+  };
+  input.addEventListener("keydown", event => {
+    event.stopPropagation();
+    if (event.key === "Enter") {
+      event.preventDefault();
+      save();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      cancel();
+    }
+  });
+  input.addEventListener("blur", () => save());
+  input.focus();
+  input.select();
+}
+
 /* ===== 全站單一播放（§2.6）：播新的自動停舊的 ===== */
 document.addEventListener("play", event => {
   if (!(event.target instanceof HTMLMediaElement)) return;
@@ -1638,7 +1755,7 @@ function renderJobFailures() {
   $("#job-failures-summary").textContent = `失敗項目（${jobFailedItems.length}）`;
   $("#job-failures-list").innerHTML = jobFailedItems.map(item => `
     <div class="job-failure-item">
-      ${item.index ? `#${item.index} ` : ""}${escapeHtml(item.character || "（未知角色）")}
+      ${item.index ? `#${item.index} ` : ""}${escapeHtml(item.character ? characterDisplayName(item.character) : "（未知角色）")}
       ${item.output ? `／${escapeHtml(item.output)}` : ""}
       <span class="why">${escapeHtml(item.error)}</span>
     </div>`).join("");
@@ -2086,7 +2203,7 @@ function reclaimCandidates() {
   const detail = ((storageReport?.categories || []).find(c => c.key === "candidates") || {}).detail || {};
   const chars = (detail.characters || []).filter(c => c.reclaimable_count > 0);
   if (!chars.length) { toast("目前沒有可回收的未選用候選（未定音角色不列入）。", "warn", 6000); return; }
-  const rows = chars.map(c => `<div class="trash-file-row"><span>${escapeHtml(c.character_id)}</span><span>${c.reclaimable_count} 個・${formatTrashBytes(c.reclaimable_bytes)}</span></div>`).join("");
+  const rows = chars.map(c => `<div class="trash-file-row"><span title="${escapeAttr(characterNameTitle(c.character_id))}">${escapeHtml(characterDisplayName(c.character_id))}</span><span>${c.reclaimable_count} 個・${formatTrashBytes(c.reclaimable_bytes)}</span></div>`).join("");
   openStorageConfirm({
     title: "回收未選用候選",
     bodyHtml: `<p>下列已定音角色的<b>未選用</b>候選會移入回收站；選用者與 profile 參考音一律保護。</p><div style="margin:8px 0;max-height:220px;overflow:auto">${rows}</div><p class="dim">移入回收站後仍占空間，清空回收站才會釋放。</p>`,
@@ -2173,7 +2290,8 @@ function renderTrashList(payload) {
   host.innerHTML = batches.map(batch => {
     const created = batch.created_at ? new Date(batch.created_at).toLocaleString() : "時間未知";
     const label = batch.action_type === "character" ? "角色" : batch.action_type === "files" ? "單檔" : "未知";
-    const name = batch.character_id || batch.safe_name || batch.batch_id;
+    const rawName = batch.character_id || batch.safe_name || batch.batch_id;
+    const name = batch.action_type === "character" ? characterDisplayName(rawName) : rawName;
     const files = (batch.files || []).map(file => `<div class="trash-file-row">
       <span title="${escapeAttr(file.source_path)}">${escapeHtml(file.source_path)}</span>
       <span>${formatTrashBytes(file.size)}・${escapeHtml(file.status)}</span>
@@ -3520,6 +3638,8 @@ function refAudioUploadError(payload, response) {
 }
 
 function renderCheck(report) {
+  characterFlowSnapshot = report.flow || [];
+  recentErrorsSnapshot = report.recent_errors || [];
   $("#check-time").textContent = `檢查時間：${report.generated_at}`;
   // 由既有 check 報告推得 ffmpeg 有無，不新增 API。
   const ffmpegItem = (report.sections || [])
@@ -3559,10 +3679,10 @@ function renderCheck(report) {
     host.appendChild(panel);
   }
 
-  renderFlow(report.flow || []);
-  renderRecentErrors(report.recent_errors || []);
+  renderFlow(characterFlowSnapshot);
+  renderRecentErrors(recentErrorsSnapshot);
   renderBlockingBanner(report);
-  renderCharacterWall(report.flow || []);
+  renderCharacterWall(characterFlowSnapshot);
 }
 
 /* ===== 阻斷橫幅（U2.2）：只在有 A 級健康問題時出現 ===== */
@@ -3684,20 +3804,22 @@ function renderCharacterWall(flow) {
     ? characterWallFocus
     : cards[0].item.character_id;
   host.innerHTML = `<div class="char-wall">${cards.map(({item, model}) => {
+    const displayName = characterDisplayName(item.character_id);
     const refPath = item.profile_ref_exists ? (profileRefPaths.get(item.character_id) || "") : "";
     const source = item.ref_source || profileSources.get(item.character_id) || "";
     const sourceLabel = source === "upload" ? "克隆" : (source ? "設計" : "");
     const folderPath = item.production_takes > 0
       ? `out/production/${item.character_id}`
       : (item.candidates > 0 ? `out/voice_design_candidates/${item.character_id}` : (source === "upload" ? "data/ref_audio" : "out"));
-    return `<article class="char-card${model.weight === 0 ? " needs-action" : ""}" data-character="${escapeAttr(item.character_id)}" tabindex="${item.character_id === focusedCharacter ? "0" : "-1"}" aria-label="角色 ${escapeAttr(item.character_id)}；${escapeAttr(model.badge)}；下一步：${escapeAttr(model.next.label)}">
+    return `<article class="char-card${model.weight === 0 ? " needs-action" : ""}" data-character="${escapeAttr(item.character_id)}" tabindex="${item.character_id === focusedCharacter ? "0" : "-1"}" aria-label="角色 ${escapeAttr(displayName)}；${escapeAttr(model.badge)}；下一步：${escapeAttr(model.next.label)}">
       <div class="char-card-head">
-        <b title="${escapeAttr(item.character_id)}">${escapeHtml(item.character_id)}</b>
+        <b title="${escapeAttr(characterNameTitle(item.character_id))}">${escapeHtml(displayName)}</b>
         <span class="char-badge ${model.badgeClass}">${escapeHtml(model.badge)}</span>
         ${sourceLabel ? `<span class="source-badge ${source === "upload" ? "upload" : ""}">${sourceLabel}</span>` : ""}
-        <button type="button" class="char-menu-trigger" data-char-menu-trigger aria-label="${escapeAttr(item.character_id)}的更多動作" aria-haspopup="menu" aria-expanded="false">⋯</button>
+        <button type="button" class="char-menu-trigger" data-char-menu-trigger aria-label="${escapeAttr(displayName)}的更多動作" aria-haspopup="menu" aria-expanded="false">⋯</button>
       </div>
       <div class="char-menu" role="menu" hidden>
+        <button type="button" role="menuitem" data-char-edit-name="${escapeAttr(item.character_id)}">編輯顯示名稱</button>
         ${refPath ? `<button type="button" role="menuitem" data-char-play-ref="${escapeAttr(refPath)}">播放正式音色</button>` : ""}
         ${item.profile ? `<button type="button" role="menuitem" data-char-replace-ref="${escapeAttr(item.character_id)}">更換參考音檔…</button>
         <button type="button" role="menuitem" data-char-clone-preview="${escapeAttr(item.character_id)}">克隆試聽</button>` : ""}
@@ -3791,6 +3913,9 @@ function renderCharacterWall(flow) {
   host.querySelectorAll("[data-char-delete]").forEach(button => {
     button.addEventListener("click", () => openCharacterDelete(button.dataset.charDelete));
   });
+  host.querySelectorAll("[data-char-edit-name]").forEach(button => {
+    button.addEventListener("click", () => beginCharacterNameEdit(button.closest(".char-card")));
+  });
   host.querySelectorAll("[data-char-replace-ref], [data-char-clone-preview]").forEach(button => {
     button.addEventListener("click", () => {
       const character = button.dataset.charReplaceRef || button.dataset.charClonePreview;
@@ -3811,7 +3936,7 @@ const characterDeleteState = {character: "", impact: null};
 function renderCharacterDeleteImpact() {
   const impact = characterDeleteState.impact;
   if (!impact) return;
-  $("#character-delete-summary").textContent = `「${characterDeleteState.character}」的下列內容將依勾選範圍移至回收站。`;
+  $("#character-delete-summary").textContent = `「${characterDisplayName(characterDeleteState.character)}」的下列內容將依勾選範圍移至回收站。`;
   const protectedCount = Number(impact.production?.protected_count || 0);
   $("#character-delete-production-label").classList.toggle("impact-protected", protectedCount > 0);
   $("#character-delete-impact").innerHTML = `
@@ -3822,7 +3947,7 @@ function renderCharacterDeleteImpact() {
       <div class="impact-item"><b>核心 CSV 列</b><span class="mono">設計 ${impact.csv_rows?.voice_design || 0}・選音 ${impact.csv_rows?.voice_selection || 0}・音色 ${impact.csv_rows?.voice_profiles || 0}・台詞 ${impact.csv_rows?.script || 0}</span></div>
       <div class="impact-item"><b>歷史紀錄（不會刪除）</b><span class="mono">manifest ${impact.history?.manifest_total || 0}・errors ${impact.history?.errors || 0}</span></div>
       <div class="impact-item"><b>ComfyUI input（僅列出，不動作）</b>${impact.comfy_input_copies?.length ? `<div class="impact-comfy-list">${impact.comfy_input_copies.map(path => `<div>${escapeHtml(path)}</div>`).join("")}</div>` : `<span class="dim">未發現疑似副本</span>`}</div>
-      ${Array.from(CSV_EDITORS.values()).some(editor => editor.dirty) ? `<div class="impact-item impact-protected"><b>未儲存草稿</b><span>刪除成功只會捨棄「${escapeHtml(characterDeleteState.character)}」的草稿；其他角色草稿與 dirty 狀態會保留。</span></div>` : ""}
+      ${Array.from(CSV_EDITORS.values()).some(editor => editor.dirty) ? `<div class="impact-item impact-protected"><b>未儲存草稿</b><span>刪除成功只會捨棄「${escapeHtml(characterDisplayName(characterDeleteState.character))}」的草稿；其他角色草稿與 dirty 狀態會保留。</span></div>` : ""}
     </div>`;
 }
 
@@ -3830,7 +3955,7 @@ async function openCharacterDelete(character) {
   const dialog = $("#character-delete-dialog");
   characterDeleteState.character = character;
   characterDeleteState.impact = null;
-  $("#character-delete-summary").textContent = `正在計算「${character}」的影響範圍…`;
+  $("#character-delete-summary").textContent = `正在計算「${characterDisplayName(character)}」的影響範圍…`;
   $("#character-delete-impact").innerHTML = `<p class="dim">載入中…</p>`;
   dialog.querySelectorAll("[data-delete-scope]").forEach(input => { input.checked = true; });
   if (!dialog.open) dialog.showModal();
@@ -4019,6 +4144,9 @@ async function refreshAfterCharacterMutation(options = {}) {
     editor.render();
     editor.setDirty(JSON.stringify(nextRows) !== JSON.stringify(diskRows));
   }
+  await loadCharacterLabels().catch(error => {
+    toast(`重新載入角色顯示名稱失敗：${error.message}`, "err", 6000);
+  });
   if (profilesEditor.dirty) setProfileCharacters(profilesEditor.rows);
   await Promise.all([
     loadAudition(true),
@@ -4059,6 +4187,7 @@ async function confirmCharacterDelete() {
   button.disabled = true;
   try {
     const character = characterDeleteState.character;
+    const displayName = characterDisplayName(character);
     const list = voicesCharacterList();
     const removedIndex = list.findIndex(item => item.name === character);
     const preferredCharacter = list[removedIndex + 1]?.name || list[removedIndex - 1]?.name || "";
@@ -4097,7 +4226,7 @@ async function confirmCharacterDelete() {
       removedCharacter: character,
       removedScopes: scopes,
     });
-    toast(`已將「${character}」移入回收站。`, "warn", 10000, {
+    toast(`已將「${displayName}」移入回收站。`, "warn", 10000, {
       label: "復原",
       run: () => restoreCharacterBatch(payload.batch_id),
     });
@@ -4219,7 +4348,7 @@ function renderFlow(flow) {
     }
 
     return `<div class="flow-row">
-      <span class="name">${escapeHtml(c.character_id)}</span>
+      <span class="name" title="${escapeAttr(characterNameTitle(c.character_id))}">${escapeHtml(characterDisplayName(c.character_id))}</span>
       ${designStage}
       ${selectionStage}
       ${profileStage}
@@ -4263,7 +4392,7 @@ function renderRecentErrors(errors) {
     <div class="err-row">
       <span class="when">${escapeHtml(e.created_at)}</span>
       <span class="stage-tag">${escapeHtml(e.stage || "-")}</span>
-      <span class="what mono" title="${escapeHtml(e.error)}">${escapeHtml((e.character_id ? e.character_id + "：" : "") + e.error)}</span>
+      <span class="what mono" title="${escapeHtml(e.error)}">${escapeHtml((e.character_id ? characterDisplayName(e.character_id) + "：" : "") + e.error)}</span>
     </div>`).join("");
 }
 
@@ -4307,6 +4436,9 @@ function renderLogTable() {
         const errorClass = column === "error" ? " log-error" : "";
         if (["output_path", "output_wav", "wav_path"].includes(column) && row._file_state && row._file_state !== "available") {
           return `<td title="${escapeAttr(value)}"><span class="removed-audio-status">${escapeHtml(row._file_status)}</span></td>`;
+        }
+        if (column === "character_id" && value) {
+          return `<td class="${errorClass}" title="${escapeAttr(characterNameTitle(value))}">${escapeHtml(characterDisplayName(value))}</td>`;
         }
         return `<td class="${errorClass}" title="${escapeAttr(value)}">${escapeHtml(value || "—")}</td>`;
       }).join("");
@@ -4745,8 +4877,12 @@ function setProfileCharacters(rows) {
       profileDetails.set(character, {...row});
     }
   });
+  renderProfileCharacterOptions();
+}
+
+function renderProfileCharacterOptions() {
   $("#profile-character-options").innerHTML = Array.from(profileCharacters)
-    .map(character => `<option value="${escapeAttr(character)}"></option>`).join("");
+    .map(character => `<option value="${escapeAttr(character)}">${escapeHtml(characterDisplayName(character))}</option>`).join("");
 }
 
 async function loadProfileCharacters() {
@@ -4798,6 +4934,12 @@ function renderScriptProfileBadge(row) {
   return profileCharacters.has(character)
     ? '<span class="profile-badge ok">已定音</span>'
     : '<span class="profile-badge warn">未定音</span>';
+}
+
+function renderScriptCharacterDisplay(row) {
+  const character = String(row.character_id || "").trim();
+  if (!character) return '<span class="dim">未填角色</span>';
+  return `<span class="mono" title="${escapeAttr(characterNameTitle(character))}">${escapeHtml(characterDisplayName(character))}</span>`;
 }
 
 function renderEmotionChips(editor) {
@@ -5107,6 +5249,7 @@ const scriptEditor = new CsvEditor({
     await loadProductionPlan();
   },
   computedColumns: [
+    {key: "display_name", label: "角色名稱", render: renderScriptCharacterDisplay},
     {key: "profile", label: "定音狀態", render: renderScriptProfileBadge, expertOnly: true},
     {key: "status", label: "狀態", render: renderScriptStatus},
   ],
@@ -5372,7 +5515,7 @@ function renderProductionAudition() {
   let lastCharacter = "";
   host.innerHTML = windowBar + rows.slice(galleryState.windowStart, windowEnd).map(row => {
     const heading = row.character_id !== lastCharacter
-      ? `<div class="production-character-head"><h3>${escapeHtml(row.character_id)}</h3></div>`
+      ? `<div class="production-character-head"><h3 title="${escapeAttr(characterNameTitle(row.character_id))}">${escapeHtml(characterDisplayName(row.character_id))}</h3></div>`
       : "";
     lastCharacter = row.character_id;
     return `${heading}<article class="production-line">
@@ -5380,7 +5523,7 @@ function renderProductionAudition() {
         <span class="production-line-id">${escapeHtml(row.line.line_id || "未辨識 line_id")}</span>
         <span class="production-emotion">${escapeHtml(row.line.emotion || "未填 emotion")}</span>
         <span class="production-text" title="${escapeAttr(row.line.text || "")}">${escapeHtml(row.line.text || "找不到對應台詞；請檢查 script.csv。")}</span>
-        <span class="dim mono">${escapeHtml(row.character_id)}</span>
+        <span class="dim mono" title="${escapeAttr(characterNameTitle(row.character_id))}">${escapeHtml(characterDisplayName(row.character_id))}</span>
       </div>
       <div class="production-takes">${row.takes.map(take =>
         buildTakeCardHtml(take, {pins: galleryState.pins, focusPath: galleryState.focusPath, download: true})
@@ -5541,12 +5684,7 @@ async function loadProductionAudition(force = false) {
     if (requestId !== productionAuditionState.requestId) return;
     productionAuditionState.payload = payload;
     productionAuditionState.loaded = true;
-    const select = $("#production-character-filter");
-    const selected = select.value;
-    select.innerHTML = '<option value="">全部角色</option>' + (productionAuditionState.payload.groups || [])
-      .map(group => `<option value="${escapeAttr(group.character_id)}">${escapeHtml(group.character_id)}（${group.take_count}）</option>`).join("");
-    const characters = new Set((productionAuditionState.payload.groups || []).map(group => group.character_id));
-    select.value = characters.has(selected) ? selected : "";
+    refreshProductionCharacterFilter();
     renderProductionAudition();
   } catch (error) {
     if (requestId !== productionAuditionState.requestId) return;
@@ -5556,6 +5694,16 @@ async function loadProductionAudition(force = false) {
   } finally {
     if (requestId === productionAuditionState.requestId) productionAuditionState.loading = false;
   }
+}
+
+function refreshProductionCharacterFilter() {
+  const select = $("#production-character-filter");
+  if (!select) return;
+  const selected = select.value;
+  select.innerHTML = '<option value="">全部角色</option>' + (productionAuditionState.payload.groups || [])
+    .map(group => `<option value="${escapeAttr(group.character_id)}">${escapeHtml(characterDisplayName(group.character_id))}（${group.take_count}）</option>`).join("");
+  const characters = new Set((productionAuditionState.payload.groups || []).map(group => group.character_id));
+  select.value = characters.has(selected) ? selected : "";
 }
 
 function closeAudioCardMenus(except = null) {
@@ -6062,8 +6210,9 @@ function renderVoicesCharacters(list, ensureSelectedVisible = false) {
   const focusedName = document.activeElement?.closest("[data-character-name]")?.dataset.characterName || "";
   host.innerHTML = list.length ? list.map(item => `
     <button type="button" class="character-button${item.name === voicesState.selected ? " active" : ""}" data-character-name="${escapeAttr(item.name)}"
-      aria-pressed="${item.name === voicesState.selected}" tabindex="${item.name === voicesState.selected ? "0" : "-1"}">
-      <span class="mono">${escapeHtml(item.name)}</span><span class="count">${item.candidates}</span>
+      aria-pressed="${item.name === voicesState.selected}" tabindex="${item.name === voicesState.selected ? "0" : "-1"}"
+      title="${escapeAttr(characterNameTitle(item.name))}">
+      <span class="mono">${escapeHtml(characterDisplayName(item.name))}</span><span class="count">${item.candidates}</span>
       ${item.source ? `<span class="source-badge ${item.source === "upload" ? "upload" : ""}">${item.source === "upload" ? "克隆" : "設計"}</span>` : ""}
       <span class="selection-state${item.finalized ? " done" : ""}">${item.finalized ? "已定音 ✓" : (item.candidates ? "待選音" : "未設計")}</span>
     </button>`).join("") : '<div class="dim">還沒有角色。<button type="button" data-voices-overview>前往總覽</button></div>';
@@ -6604,7 +6753,7 @@ function openFinalizeDialog() {
   finalizeState.path = candidate.path;
   finalizeState.characterId = group.character_id;
   $("#finalize-target").textContent =
-    `${group.character_id} ← candidate${String(candidate.candidate_number).padStart(2, "0")}（${sample.voice_id} / sample${String(sample.sample_number).padStart(2, "0")}）`;
+    `${characterDisplayName(group.character_id)} ← candidate${String(candidate.candidate_number).padStart(2, "0")}（${sample.voice_id} / sample${String(sample.sample_number).padStart(2, "0")}）`;
   $("#finalize-ref-text").value = sample.audition_text || existing?.ref_text || "";
   $("#finalize-profile-id").value = existing?.profile_id || `${group.character_id}_PROFILE_001`;
   $("#finalize-language").value = existing?.language || "Chinese";
@@ -7255,7 +7404,7 @@ function renderSelectionResults(payload) {
   host.innerHTML = `<h3>套用結果</h3>
     <div class="selection-result-list">
       ${results.map(item => `<div class="selection-result ${escapeAttr(item.status)}">
-        <span class="mono">${escapeHtml(item.character_id)}</span>
+        <span class="mono" title="${escapeAttr(characterNameTitle(item.character_id))}">${escapeHtml(characterDisplayName(item.character_id))}</span>
         <span class="status">${escapeHtml(item.status)}</span>
         <span>${escapeHtml(item.message)}</span>
       </div>`).join("") || '<div class="dim">沒有已選擇、可套用的角色。</div>'}
@@ -8041,13 +8190,17 @@ $("#wizard-body").addEventListener("focusin", event => {
 
 $("#btn-add-character").addEventListener("click", openWizard);
 
-switchTab(location.hash.replace("#", ""));
-loadSettings().then(() => refreshCheck());
-loadAppConfig();
-loadEngines();
-refreshSmokePlayer();
-syncCurrentJob();
-connectJobWebSocket();
+loadCharacterLabels()
+  .catch(error => console.warn("載入角色顯示名稱失敗", error))
+  .finally(() => {
+    switchTab(location.hash.replace("#", ""));
+    loadSettings().then(() => refreshCheck());
+    loadAppConfig();
+    loadEngines();
+    refreshSmokePlayer();
+    syncCurrentJob();
+    connectJobWebSocket();
+  });
 </script>
 </body>
 </html>

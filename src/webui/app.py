@@ -7,6 +7,7 @@ import mimetypes
 import os
 import stat
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path, PureWindowsPath
 from typing import Any, Callable, Iterator
 
@@ -82,6 +83,35 @@ def read_optional_csv(path: Path) -> list[dict[str, str]]:
         return []
     with path.open('r', encoding='utf-8-sig', newline='') as file:
         return [dict(row) for row in csv.DictReader(file)]
+
+
+def character_ids_from_store(store: CsvStore) -> list[str]:
+    '''從核心角色資料表收集技術 ID，並展開音色設計表的留空沿用規則。'''
+    characters: list[str] = []
+    for table in ('voice_design', 'voice_selection', 'voice_profiles', 'script'):
+        try:
+            rows = store.read(table)
+        except FileNotFoundError:
+            continue
+        inherited = ''
+        for row in rows:
+            character_id = str(row.get('character_id') or '').strip()
+            if table == 'voice_design':
+                if character_id:
+                    inherited = character_id
+                else:
+                    character_id = inherited
+            if character_id and character_id not in characters:
+                characters.append(character_id)
+    return characters
+
+
+def read_character_labels(store: CsvStore) -> list[dict[str, str]]:
+    '''讀取可選的角色顯示名稱表；尚未建立時視為沒有自訂名稱。'''
+    try:
+        return store.read('character_labels')
+    except FileNotFoundError:
+        return []
 
 
 def single_audio_dependencies(
@@ -743,6 +773,63 @@ def create_app(
             payload['row_meta'] = profile_path_metadata(target_store.root_dir, saved_rows)
         return JSONResponse(payload)
 
+    @app.get('/api/character-labels')
+    def api_character_labels() -> JSONResponse:
+        '''回傳角色技術 ID 與顯示名稱對照；未命名角色由前端退回顯示技術 ID。'''
+        target_store = store or csv_store
+        try:
+            rows = read_character_labels(target_store)
+        except CsvValidationError as error:
+            return JSONResponse(
+                status_code=422,
+                content={'errors': [issue.as_dict() for issue in error.issues]},
+            )
+        return JSONResponse(
+            {
+                'rows': rows,
+                'labels': {
+                    row['character_id']: row['display_name']
+                    for row in rows
+                },
+            }
+        )
+
+    @app.put('/api/character/{name}/display-name')
+    def api_character_display_name(name: str, payload: dict[str, Any]) -> JSONResponse:
+        '''更新單一角色顯示名稱，不改動流程使用的技術 ID、檔名或音訊。'''
+        target_store = store or csv_store
+        character_id = str(name or '').strip()
+        display_name = str(payload.get('display_name') or '').strip()
+        try:
+            characters = character_ids_from_store(target_store)
+            if character_id not in characters:
+                return JSONResponse(
+                    status_code=404,
+                    content={'message': f'找不到角色：{character_id}'},
+                )
+            saved = target_store.upsert_by_key(
+                'character_labels',
+                'character_id',
+                {
+                    'character_id': character_id,
+                    'display_name': display_name,
+                    'updated_at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+                },
+            )
+        except CsvValidationError as error:
+            return JSONResponse(
+                status_code=422,
+                content={'errors': [issue.as_dict() for issue in error.issues]},
+            )
+        return JSONResponse(
+            {
+                'character_id': character_id,
+                'display_name': saved['row']['display_name'],
+                'created': saved['created'],
+                'row': saved['row'],
+            }
+        )
+
     @app.post('/api/selection/ensure')
     def api_selection_ensure() -> JSONResponse:
         '''合併選音表、保留人工值，變更時透過 CsvStore 備份並原子寫入。'''
@@ -909,6 +996,20 @@ def create_app(
                 )
             if scopes['script_rows']:
                 snapshots.extend(target_store.delete_rows_by_key('script', 'character_id', name))
+            if all(
+                scopes[key]
+                for key in ('design_rows', 'ref_and_profile', 'script_rows')
+            ):
+                try:
+                    snapshots.extend(
+                        target_store.delete_rows_by_key(
+                            'character_labels',
+                            'character_id',
+                            name,
+                        )
+                    )
+                except FileNotFoundError:
+                    pass
 
             target_trash = trash_store or (
                 trash_manager

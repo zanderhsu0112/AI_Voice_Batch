@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import os
 import shutil
+import unicodedata
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
@@ -162,6 +163,41 @@ def _validate_script(rows: list[dict[str, str]]) -> list[CsvValidationIssue]:
     return issues
 
 
+def _validate_character_labels(rows: list[dict[str, str]]) -> list[CsvValidationIssue]:
+    '''驗證角色顯示名稱；技術 ID 與顯示名稱都必須保持唯一。'''
+    issues: list[CsvValidationIssue] = []
+    seen_names: dict[str, int] = {}
+    for row_number, row in enumerate(rows, start=1):
+        issues.extend(_required(row, row_number, ('character_id', 'display_name', 'updated_at')))
+        display_name = row.get('display_name', '').strip()
+        if len(display_name) > 80:
+            issues.append(
+                CsvValidationIssue(row_number, 'display_name', 'display_name 最多 80 個字元')
+            )
+        if any(unicodedata.category(character).startswith('C') for character in display_name):
+            issues.append(
+                CsvValidationIssue(
+                    row_number,
+                    'display_name',
+                    'display_name 不可包含控制或不可見字元',
+                )
+            )
+        folded = display_name.casefold()
+        if folded:
+            if folded in seen_names:
+                issues.append(
+                    CsvValidationIssue(
+                        row_number,
+                        'display_name',
+                        f'display_name 與第 {seen_names[folded]} 列重複',
+                    )
+                )
+            else:
+                seen_names[folded] = row_number
+    issues.extend(_unique(rows, 'character_id'))
+    return issues
+
+
 SCHEMAS: dict[str, CsvSchema] = {
     'voice_design': CsvSchema(
         ('voice_id', 'character_id', 'voice_design_prompt', 'audition_text', 'audition_count'),
@@ -189,6 +225,10 @@ SCHEMAS: dict[str, CsvSchema] = {
         ('line_id', 'character_id', 'text', 'emotion', 'take_count'),
         _validate_script,
     ),
+    'character_labels': CsvSchema(
+        ('character_id', 'display_name', 'updated_at'),
+        _validate_character_labels,
+    ),
 }
 
 # 回插時用穩定識別欄判斷原位是否已有同一筆資料；script 以 line_id 為列鍵。
@@ -197,6 +237,7 @@ CSV_IDENTITY_COLUMNS: dict[str, str] = {
     'voice_selection': 'character_id',
     'voice_profiles': 'character_id',
     'script': 'line_id',
+    'character_labels': 'character_id',
 }
 
 

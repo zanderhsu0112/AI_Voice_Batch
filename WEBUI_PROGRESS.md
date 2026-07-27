@@ -201,6 +201,13 @@
 11. 中斷外網後重新整理，八分頁、樣式與快捷鍵浮層完整。
 12. `run_pipeline.bat check` exit 0；CLI 與 batch `voice-design` 均通過，既有候選全數 skipped、不覆蓋。
 
+## 2026-07-27 使用者增補功能
+
+| Task | 狀態 | 執行者 | 日期 | 備註 |
+|---|---|---|---|---|
+| CN1 | ✅ 自動完成 | Codex | 2026-07-27 | 新增 `character_labels.csv` 白名單資料層與單角色名稱 API；總覽 ⋯ 可就地編輯，總覽流程、音色、台詞角色名稱欄、成品畫廊、紀錄／錯誤、儲存空間與回收站共用展示對照。技術 `character_id`、四張核心 CSV、音訊路徑與 manifest 不改；完整刪角／還原會連同名稱列往返，部分刪除保留。針對性 42 passed、JavaScript syntax OK；另 18 項後端／刪角回歸通過。未執行任何音訊生成，使用者既有 data／logs／音訊／`run_webui.bat`／`scripts/` dirty 內容原樣保留。 |
+| CP1 | 🔄 執行中 | Codex | 2026-07-27 | 克隆試聽可重複生成新版本；規格與驗收已補入 `CHARACTER_LIFECYCLE_TASKS.md` §12。 |
+
 ## 交接事件
 | 日期 | 從 → 到 | 基線 commit |
 |---|---|---|
