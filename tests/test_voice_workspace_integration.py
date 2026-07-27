@@ -107,3 +107,19 @@ def test_expert_selection_and_profiles_sync_to_guided_surfaces() -> None:
         'afterSave: async editor => {\n    setProfileCharacters(editor.rows)',
     ):
         assert marker in HTML
+
+
+def test_voice_design_rebump_and_generate_share_job_availability() -> None:
+    '''換新版號與生成候選必須共用單一任務鎖，閒置後則立即恢復主按鈕。'''
+    for marker in (
+        'function currentJobBusyMessage()',
+        'function syncJobActionButtons()',
+        'button.disabled = !!busyMessage',
+        'button.setAttribute("aria-disabled", busyMessage ? "true" : "false")',
+        'const rebumpDisabled = busyMessage',
+        'data-design-rebump${rebumpDisabled}',
+        'if (wasActive !== isActive && typeof renderDesignZone === "function") renderDesignZone()',
+        '// 明確重算主按鈕，避免換版後沿用任何過期的 disabled 狀態。',
+        'syncJobActionButtons();\n    toast(`已把「${name}」換到新版號',
+    ):
+        assert marker in HTML

@@ -1644,6 +1644,25 @@ function renderJobFailures() {
     </div>`).join("");
 }
 
+function currentJobBusyMessage() {
+  if (!ACTIVE_JOB_STATES.has(jobSnapshot.state)) return "";
+  const label = JOB_LABELS[jobSnapshot.type] || jobSnapshot.type || "其他任務";
+  return `目前「${label}」執行中；完成後可再啟動下一個生成任務。`;
+}
+
+function syncJobActionButtons() {
+  // 全站維持單一生成任務；同時保留原 title，讓灰色按鈕明確說明被鎖原因。
+  const busyMessage = currentJobBusyMessage();
+  document.querySelectorAll("[data-job-type]").forEach(button => {
+    if (button.dataset.idleTitle === undefined) button.dataset.idleTitle = button.title || "";
+    button.disabled = !!busyMessage;
+    button.setAttribute("aria-disabled", busyMessage ? "true" : "false");
+    if (busyMessage) button.title = busyMessage;
+    else if (button.dataset.idleTitle) button.title = button.dataset.idleTitle;
+    else button.removeAttribute("title");
+  });
+}
+
 function renderJobPanel() {
   const progress = jobSnapshot.progress || {};
   const total = Number(progress.total || 0);
@@ -1670,7 +1689,7 @@ function renderJobPanel() {
   log.textContent = lines.length ? lines.join("\n") : (jobSnapshot.error || "尚無任務日誌。");
   if (!$("#job-pause-scroll").checked) log.scrollTop = log.scrollHeight;
   $("#btn-cancel-job").disabled = !active || jobSnapshot.state === "cancelling";
-  document.querySelectorAll("[data-job-type]").forEach(button => { button.disabled = active; });
+  syncJobActionButtons();
 
   if (typeof updateCharacterWallProgress === "function") updateCharacterWallProgress();
   const wizardProgress = $("#wizard-progress-label");
@@ -1692,9 +1711,13 @@ function renderJobPanel() {
 function acceptJobState(job) {
   const previousState = jobSnapshot.state;
   const previousId = jobSnapshot.id;
+  const wasActive = ACTIVE_JOB_STATES.has(previousState);
   jobSnapshot = {...job, progress: job.progress || {}, logs: job.logs || []};
   renderJobPanel();
-  if (previousId === job.id && ACTIVE_JOB_STATES.has(previousState) && !ACTIVE_JOB_STATES.has(job.state)) {
+  const isActive = ACTIVE_JOB_STATES.has(jobSnapshot.state);
+  // 換版按鈕也受單一任務鎖定；只在 active 邊界重繪，避免進度事件打斷文字輸入。
+  if (wasActive !== isActive && typeof renderDesignZone === "function") renderDesignZone();
+  if (previousId === job.id && wasActive && !isActive) {
     if (job.type === "voice_design" && $("#wizard-dialog").open && wizardState.step === 2) {
       // 精靈的內嵌候選區：生成結束（成功與否）都刷新，失敗時顯示空狀態可重試。
       wizardShowCandidates();
@@ -6113,7 +6136,12 @@ function addCharacterRows(name, prompt = "", sentences = [""]) {
 
 function updateDesignDirtyHint() {
   const hint = $("#design-dirty-hint");
-  if (hint) hint.textContent = voiceDesignEditor.dirty ? "有未儲存的設計變更；按「生成候選」會先自動儲存。" : "";
+  if (!hint) return;
+  const messages = [];
+  if (voiceDesignEditor.dirty) messages.push("有未儲存的設計變更；按「生成候選」會先自動儲存。");
+  const busyMessage = currentJobBusyMessage();
+  if (busyMessage) messages.push(busyMessage);
+  hint.textContent = messages.join(" ");
 }
 
 function syncVoiceDesignExpertCell(rowIndex, column, value) {
@@ -6144,6 +6172,10 @@ function renderDesignZone() {
   const promptValue = normalizeVoiceDescription(explicitPrompt)
     ? explicitPrompt
     : (entries[0]?.meta.voice_design_prompt || "");
+  const busyMessage = currentJobBusyMessage();
+  const rebumpDisabled = busyMessage
+    ? ` disabled aria-disabled="true" title="${escapeAttr(busyMessage)}"`
+    : ' aria-disabled="false"';
   host.innerHTML = `
     <div class="final-fields" style="margin-bottom:10px">
       <label>音色描述（英文較穩）
@@ -6162,8 +6194,10 @@ function renderDesignZone() {
     <button type="button" class="design-add-row" data-design-add>＋ 新增試音句</button>
     ${auditionState.groups.some(group => group.character_id === name && group.candidate_count > 0) ? `
     <div class="warning-note" style="margin-top:10px">
-      這個角色已生成過候選：修改句子後，同名檔案會被「不覆蓋 wav」規則略過、不會重新生成。
-      <button type="button" data-design-rebump style="margin-left:8px;font-size:11px;padding:3px 9px">換新版號重新生成</button>
+      ${busyMessage
+        ? `${escapeHtml(busyMessage)} 現有任務不受影響。`
+        : "這個角色已生成過候選：修改句子後，同名檔案會被「不覆蓋 wav」規則略過、不會重新生成。"}
+      <button type="button" data-design-rebump${rebumpDisabled} style="margin-left:8px;font-size:11px;padding:3px 9px">換新版號重新生成</button>
     </div>` : ""}`;
   updateDesignDirtyHint();
 }
@@ -6207,6 +6241,12 @@ $("#design-guided").addEventListener("click", event => {
   const name = voicesState.selected;
   if (!name) return;
   if (event.target.closest("[data-design-rebump]")) {
+    const busyMessage = currentJobBusyMessage();
+    if (busyMessage) {
+      toast(busyMessage, "warn", 6000);
+      syncJobActionButtons();
+      return;
+    }
     const entries = designEntriesForCharacter(name);
     if (!entries.length) return;
     // 換新 voice_id → 輸出檔名全部改變，skip-exists 不再擋住重新生成；舊候選檔保留不動。
@@ -6215,6 +6255,8 @@ $("#design-guided").addEventListener("click", event => {
     voiceDesignEditor.setDirty(true);
     if (voiceDesignEditor.columns.length) voiceDesignEditor.renderRows();
     renderDesignZone();
+    // 明確重算主按鈕，避免換版後沿用任何過期的 disabled 狀態。
+    syncJobActionButtons();
     toast(`已把「${name}」換到新版號 voice_id=${fresh}；按「生成候選」會重新生成整組。`, "ok", 6000);
     return;
   }

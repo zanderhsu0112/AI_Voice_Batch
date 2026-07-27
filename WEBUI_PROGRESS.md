@@ -156,6 +156,7 @@
 ## v1.1 修正紀錄
 | 編號 | 位置 | 描述 | 處置 |
 |---|---|---|---|
+| U2.5-F02 | `webui/index.html` 設計區／全域任務鎖 | 使用者點「換新版號重新生成」後看見「生成候選」為灰色；現場 API 證據顯示當時已有 `voice_design` 任務執行中（89/94、generated 5、skipped 84），灰色來自正確的全站單一任務鎖，但換版按鈕仍可操作且畫面沒說明鎖定原因，形成「已換版卻不能生成」的矛盾訊號 | 保留單一任務安全模型：①抽出 `currentJobBusyMessage()`／`syncJobActionButtons()`，所有生成按鈕在 active 時同步 disabled＋ARIA＋原因 title，閒置時恢復；②換版按鈕共用同一鎖與原因文案，避免執行中改版；③active 邊界才重繪設計區，完成後立即解鎖且不以進度事件打斷輸入；④閒置換版後顯式重算主按鈕，確保「生成候選」可點。真實瀏覽器驗證：閒置換版 voice_id 7→15（僅頁面記憶體、未落盤）後 generate disabled=false；running 時兩鈕 disabled=true 且原因一致；done 後兩鈕 disabled=false。針對性 24 passed、JavaScript syntax OK；完整回歸 230 passed／1 pre-existing failed／2 skipped，唯一失敗仍為使用者既有 dirty `run_webui.bat` 契約。Codex 未觸發音訊生成、未改 data／logs／音訊；現場既有 voice_id=14 candidate01～06 為使用者回報前已啟動的任務產物，原樣保留 |
 | U2.5-F01 | `webui/index.html` 精靈／設計區 | 精靈回上一步修改後再按「生成候選」，因沿用同一 voice_id、輸出檔名與第一輪相同，被 skip-exists（不覆蓋 wav）全數略過，看起來「無法更新生成」 | 精靈：內容有變且已生成過候選 → 自動換新 voice_id（新號在移除舊列前計算避免撞號）；內容沒變則沿用原號快速略過；內嵌候選區只列本輪版號。設計區：已生成過候選的角色顯示說明與「換新版號重新生成」按鈕。舊候選檔一律保留不動 |
 | U2.4-F01 | `webui/index.html` 台詞工作區 | 台詞文字不在輸出檔名內：生成後改字（line_id 不變）或刪光重寫（自動編號編回舊號）都與既有成品撞名、被 skip-exists 略過；且儲存後預估不會自動刷新 | ①已生成過成品（plan.exists>0）的句子改字時自動清空 line_id，儲存時換新號重新生成（Toast 說明、舊成品保留）；②自動編號同時避開 production 紀錄裡歷史用過的號碼（分頁撈 manifest line_id）；③CsvEditor 新增 afterSave 掛勾，台詞表儲存成功即自動重新預估 |
 
