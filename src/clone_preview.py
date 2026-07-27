@@ -182,8 +182,9 @@ def generate_preview(
     text: str,
     *,
     created_at: datetime | None = None,
+    seed: int | None = None,
 ) -> dict[str, Any]:
-    '''產生單一克隆試聽 wav，檢查 30 秒上限後寫 preview_log。'''
+    '''產生單一克隆試聽 wav；可指定 Web 重生版 seed，CLI 預設維持穩定值。'''
     clean_text = str(text or '').strip()
     if not clean_text:
         raise ValueError('克隆試聽句不可為空')
@@ -195,10 +196,16 @@ def generate_preview(
     if not ref_text:
         raise ValueError('參考音檔逐字內容不可為空')
 
-    seed = build_clone_preview_seed(character_id, profile_id, clean_text)
+    effective_seed = (
+        build_clone_preview_seed(character_id, profile_id, clean_text)
+        if seed is None
+        else int(seed)
+    )
+    if effective_seed < 0 or effective_seed >= 2 ** 63:
+        raise ValueError('seed 必須介於 0 與 2^63-1')
     timestamp = (created_at or datetime.now(timezone.utc)).astimezone(timezone.utc)
     stamp = timestamp.strftime('%Y%m%dT%H%M%S%fZ')
-    filename = f'{safe_filename_part(character_id)}_{stamp}_{seed}.wav'
+    filename = f'{safe_filename_part(character_id)}_{stamp}_{effective_seed}.wav'
     output_path = OUT_DIR / filename
     if output_path.exists():
         raise FileExistsError(f'克隆試聽 wav 已存在，為避免覆蓋已停止：{output_path}')
@@ -211,7 +218,7 @@ def generate_preview(
             ref_text=ref_text,
             language=str(profile.get('language') or '').strip() or 'Chinese',
             instruct='',
-            seed=seed,
+            seed=effective_seed,
             max_new_tokens=MAX_NEW_TOKENS,
             filename_prefix=output_path.stem,
             output_path=output_path,
@@ -221,9 +228,22 @@ def generate_preview(
     finalize_engine_wav(result.temp_wav_path, output_path, MAX_DURATION_SECONDS)
     engine_name = getattr(engine, 'name', '') or 'qwen3_comfy'
     source_output = result.source_output or result.prompt_id
-    write_preview_log(profile, clean_text, output_path, source_output, seed, engine_name)
+    write_preview_log(
+        profile,
+        clean_text,
+        output_path,
+        source_output,
+        effective_seed,
+        engine_name,
+    )
     metadata = output_metadata(output_path)
-    metadata.update({'seed': seed, 'character_id': character_id, 'profile_id': profile_id})
+    metadata.update(
+        {
+            'seed': effective_seed,
+            'character_id': character_id,
+            'profile_id': profile_id,
+        }
+    )
     return metadata
 
 
@@ -237,8 +257,16 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument('--ref-text', default='', help='未定案參考音檔的逐字內容')
     parser.add_argument('--language', default='Chinese', help='語言')
     parser.add_argument('--profile-id', default='', help='profile_id')
+    parser.add_argument(
+        '--seed',
+        type=int,
+        default=None,
+        help='指定生成 seed；Web UI 每次重生會提供新值，省略時維持相容的穩定值',
+    )
     parser.add_argument('--progress-json', action='store_true', help='輸出 Web UI 機器可讀進度')
     args = parser.parse_args()
+    if args.seed is not None and not 0 <= args.seed < 2 ** 63:
+        parser.error('--seed 必須介於 0 與 2^63-1')
     if not args.server:
         configured = get_app_config().get('comfy.server')
         args.server = configured if configured != 'auto' else DEFAULT_SERVER
@@ -266,7 +294,7 @@ def main() -> int:
         )
         engine = get_active_engine(args.server)
         engine.ensure_ready('production')
-        metadata = generate_preview(engine, profile, args.text)
+        metadata = generate_preview(engine, profile, args.text, seed=args.seed)
     except Exception as error:
         output_path = str(OUT_DIR / safe_filename_part(character))
         write_error(character, str(profile.get('profile_id') or args.profile_id), output_path, error)

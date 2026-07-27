@@ -7,6 +7,7 @@ import csv
 import inspect
 import json
 import os
+import secrets
 import signal
 import subprocess
 import sys
@@ -132,6 +133,15 @@ class JobManager:
                 value = str(options.get(key) or '').strip()
                 if value:
                     command.extend([flag, value])
+            seed_value = str(options.get('seed') or '').strip()
+            if seed_value:
+                try:
+                    seed = int(seed_value)
+                except ValueError as error:
+                    raise JobPayloadError('克隆試聽 seed 必須是整數') from error
+                if seed < 0 or seed >= 2 ** 63:
+                    raise JobPayloadError('克隆試聽 seed 必須介於 0 與 2^63-1')
+                command.extend(['--seed', str(seed)])
             if options.get('ref_path') and not str(options.get('ref_text') or '').strip():
                 raise JobPayloadError('使用暫存參考音檔試聽時，ref_text 不可為空')
         if server and job_type in {'voice_design', 'production', 'clone_preview'}:
@@ -203,6 +213,9 @@ class JobManager:
         async with self._lock:
             if self._job['state'] in ACTIVE_STATES:
                 raise JobConflictError('目前有任務執行中')
+            # Web 每次克隆試聽都使用新 seed；CLI 未走 JobManager 時仍保留原穩定 seed。
+            if job_type == 'clone_preview':
+                job_options['seed'] = str(secrets.randbits(60))
             command = self._build_command(job_type, server, job_options)
             self._logs = deque(maxlen=self.max_logs)
             self._cancel_requested = False

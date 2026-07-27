@@ -47,6 +47,7 @@ def test_default_commands_use_unbuffered_mode_and_progress_flag(tmp_path: Path) 
             'text': '試聽句',
             'ref_path': 'data/ref_audio/AKI.wav',
             'ref_text': '參考文字',
+            'seed': '123',
         },
     )
 
@@ -61,6 +62,7 @@ def test_default_commands_use_unbuffered_mode_and_progress_flag(tmp_path: Path) 
     assert '--progress-json' in preview
     assert preview[preview.index('--character') + 1] == 'AKI'
     assert preview[preview.index('--text') + 1] == '試聽句'
+    assert preview[preview.index('--seed') + 1] == '123'
     assert preview[-2:] == ['--server', '127.0.0.1:8188']
 
 
@@ -78,6 +80,46 @@ def test_clone_preview_job_validates_required_payload(tmp_path: Path) -> None:
             '',
             {'character_id': 'AKI', 'text': '句子', 'ref_path': 'data/ref.wav'},
         )
+    with pytest.raises(JobPayloadError, match='seed'):
+        manager._default_command(
+            'clone_preview',
+            '',
+            {'character_id': 'AKI', 'text': '句子', 'seed': '-1'},
+        )
+
+
+def test_web_clone_preview_uses_fresh_seed_for_each_started_job(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    '''連續兩次 Web 克隆任務必須由後端注入不同 seed，不接受前端沿用結果。'''
+    captured: list[dict[str, str]] = []
+    seeds = iter((101, 202))
+    monkeypatch.setattr('webui.jobs.secrets.randbits', lambda bits: next(seeds))
+
+    def command_builder(
+        job_type: str,
+        server: str,
+        options: dict[str, str],
+    ) -> list[str]:
+        '''保存 JobManager 實際交給命令建構器的隔離副本。'''
+        captured.append(dict(options))
+        return _python_command("print('preview-ok',flush=True)\n")
+
+    manager = JobManager(tmp_path, command_builder=command_builder)
+    options = {'character_id': 'AKI', 'text': '同一句'}
+
+    async def scenario() -> None:
+        '''依序等待第一版完成後再啟動第二版。'''
+        await manager.start('clone_preview', options=options)
+        await manager.wait(timeout=5)
+        await manager.start('clone_preview', options=options)
+        await manager.wait(timeout=5)
+
+    asyncio.run(scenario())
+
+    assert [item['seed'] for item in captured] == ['101', '202']
+    assert 'seed' not in options
 
 
 def test_smoke_job_never_overwrites_existing_wav(tmp_path: Path) -> None:

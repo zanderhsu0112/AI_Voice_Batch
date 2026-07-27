@@ -205,8 +205,8 @@
 
 | Task | 狀態 | 執行者 | 日期 | 備註 |
 |---|---|---|---|---|
-| CN1 | ✅ 自動完成 | Codex | 2026-07-27 | 新增 `character_labels.csv` 白名單資料層與單角色名稱 API；總覽 ⋯ 可就地編輯，總覽流程、音色、台詞角色名稱欄、成品畫廊、紀錄／錯誤、儲存空間與回收站共用展示對照。技術 `character_id`、四張核心 CSV、音訊路徑與 manifest 不改；完整刪角／還原會連同名稱列往返，部分刪除保留。針對性 42 passed、JavaScript syntax OK；另 18 項後端／刪角回歸通過。未執行任何音訊生成，使用者既有 data／logs／音訊／`run_webui.bat`／`scripts/` dirty 內容原樣保留。 |
-| CP1 | 🔄 執行中 | Codex | 2026-07-27 | 克隆試聽可重複生成新版本；規格與驗收已補入 `CHARACTER_LIFECYCLE_TASKS.md` §12。 |
+| CN1 | ✅ 自動完成 | Codex | 2026-07-27 | 新增 `character_labels.csv` 白名單資料層與單角色名稱 API；總覽 ⋯ 可就地編輯，總覽流程、音色、台詞角色名稱欄、成品畫廊、紀錄／錯誤、儲存空間與回收站共用展示對照。技術 `character_id`、四張核心 CSV、音訊路徑與 manifest 不改；完整刪角／還原會連同名稱列往返，部分刪除保留。針對性 42 passed、JavaScript syntax OK；另 18 項後端／刪角回歸通過。無介面 Chrome 注入「黑蒂斯→冥界王」驗證：總覽與音色頁均顯示別名、data attribute 仍為技術 ID，就地輸入可開啟且 Esc 不寫入。未執行任何音訊生成，使用者既有 data／logs／音訊／`run_webui.bat`／`scripts/` dirty 內容原樣保留。 |
+| CP1 | ✅ 自動完成 | Codex | 2026-07-27 | `clone_preview.py` 新增可選 `--seed`，CLI 省略時維持穩定 seed；`JobManager` 每次 Web clone 任務由後端注入新的 60-bit seed。工作區成功後顯示「再生成一版」，重生期間與失敗／取消後保留上一版播放器及可建立草稿；精靈 B 路提供相同行為。相同輸入不同 seed 的兩版輸出與 preview log 兩列以 mock 音訊驗證，production manifest／統計不受影響；針對性 53 passed、JavaScript syntax OK。無介面 Chrome 驗證工作區與精靈：舊卡各 1 張，重試失敗後 output path、播放器、「完成建立」能力與「再生成一版」入口均保留。完整 `tests/` 回歸 238 passed／1 pre-existing failed／2 skipped；唯一失敗仍是使用者既有 dirty `run_webui.bat` 缺少舊測試指定字串，本輪未修改該檔。未連線 ComfyUI、未實際生成專案音訊。 |
 
 ## 交接事件
 | 日期 | 從 → 到 | 基線 commit |

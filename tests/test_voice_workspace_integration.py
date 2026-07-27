@@ -145,3 +145,27 @@ def test_character_display_name_is_editable_and_shared_without_renaming_ids() ->
         'data-character-name="${escapeAttr(item.name)}"',
     ):
         assert marker in HTML
+
+
+def test_clone_preview_retry_keeps_previous_success_until_replacement() -> None:
+    '''工作區與精靈重生新版時保留上一版，失敗不得清空可建立草稿。'''
+    for marker in (
+        'completedProfile: null',
+        'inFlightProfile: null',
+        '正在生成新版；上一版仍可試聽與完成建立。',
+        'clonePreviewState.completedProfile = matchesCurrentInputs ? completedDraft : null',
+        '$("#btn-from-audio-preview").textContent = "再生成一版"',
+        '上一版仍可試聽與建立',
+        'cloneDraft: null, cloneInFlight: null',
+        'data-wizard-clone-retry data-job-type="clone_preview"',
+        'async function wizardRetryClonePreview()',
+        'wizardState.clonePending = completedDraft',
+        '重生期間保留上一版播放器與已完成草稿',
+    ):
+        assert marker in HTML
+
+    start = HTML.index('if (job.type === "clone_preview" && job.state !== "done")')
+    end = HTML.index('    refreshCheck();', start)
+    failure_body = HTML[start:end]
+    assert 'clonePreviewState.outputPath = ""' not in failure_body
+    assert 'wizardState.cloneOutput = ""' not in failure_body

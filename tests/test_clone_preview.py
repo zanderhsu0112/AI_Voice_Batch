@@ -141,6 +141,40 @@ def test_preview_never_overwrites_same_timestamp_output(
         clone_preview.generate_preview(MockEngine(), _profile(), '固定句', created_at=created_at)
 
 
+def test_explicit_seed_creates_distinct_versions_and_log_rows(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    '''Web 指定不同 seed 時，即使其他輸入相同也要保留兩個獨立版本。'''
+    _configure_paths(monkeypatch, tmp_path)
+    created_at = datetime(2026, 7, 17, tzinfo=timezone.utc)
+
+    first = clone_preview.generate_preview(
+        MockEngine(),
+        _profile(),
+        '固定句',
+        created_at=created_at,
+        seed=101,
+    )
+    second = clone_preview.generate_preview(
+        MockEngine(),
+        _profile(),
+        '固定句',
+        created_at=created_at,
+        seed=202,
+    )
+
+    assert first['seed'] == 101
+    assert second['seed'] == 202
+    assert first['output_path'] != second['output_path']
+    assert (tmp_path / first['output_path']).is_file()
+    assert (tmp_path / second['output_path']).is_file()
+    with clone_preview.PREVIEW_LOG_CSV.open('r', encoding='utf-8-sig', newline='') as file:
+        rows = list(csv.DictReader(file))
+    assert [row['seed'] for row in rows] == ['101', '202']
+    assert not (tmp_path / 'logs' / 'production_manifest.csv').exists()
+
+
 def test_overlong_preview_moves_temporary_wav_to_trash(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -182,6 +216,7 @@ def test_clone_preview_help_is_additive_and_does_not_generate() -> None:
     assert result.returncode == 0
     assert '--character' in result.stdout
     assert '--ref-path' in result.stdout
+    assert '--seed' in result.stdout
 
 
 @pytest.mark.parametrize(
@@ -228,7 +263,7 @@ def test_main_emits_complete_progress_without_real_engine(
     monkeypatch.setattr(
         clone_preview,
         'generate_preview',
-        lambda engine, profile, text: {
+        lambda engine, profile, text, **kwargs: {
             'output_path': 'out/clone_preview/AKI_mock.wav',
             'name': 'AKI_mock.wav',
             'duration': 1.0,
