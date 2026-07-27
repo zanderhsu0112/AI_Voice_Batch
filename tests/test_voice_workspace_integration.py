@@ -45,7 +45,7 @@ def test_voice_description_uses_one_state_and_one_api_limit() -> None:
         'function validateVoiceDescription',
         'voice_description_max_length',
         'voiceDesignEditor.rows[entries[0].index].voice_design_prompt = event.target.value',
-        'this.rows[rowIndex][input.dataset.column] = input.value',
+        'this.rows[rowIndex][column] = this.inputStoredValue',
         'syncVoiceDesignExpertCell(entries[0].index, "voice_design_prompt"',
         'voice-description-counter-guided',
         'voice-description-counter-wizard',
@@ -145,6 +145,26 @@ def test_character_display_name_is_editable_and_shared_without_renaming_ids() ->
         'data-character-name="${escapeAttr(item.name)}"',
     ):
         assert marker in HTML
+
+
+def test_script_character_editor_shows_only_latest_name_and_keeps_technical_id() -> None:
+    '''台詞角色欄與候選清單只顯示最新名稱，輸入與貼上仍映回既有技術 ID。'''
+    for marker in (
+        'this.inputDisplayValue = options.inputDisplayValue',
+        'this.inputStoredValue = options.inputStoredValue',
+        'function scriptCharacterIdFromInput(value, currentCharacter = "")',
+        'if (currentId && characterDisplayName(currentId) === inputName) return currentId',
+        'inputDisplayValue: scriptInputDisplayValue',
+        'inputStoredValue: scriptInputStoredValue',
+        'input.value = this.inputDisplayValue(row[column], rowIndex, column, row, this)',
+    ):
+        assert marker in HTML
+
+    start = HTML.index('function renderProfileCharacterOptions()')
+    end = HTML.index('async function loadProfileCharacters()', start)
+    options_body = HTML[start:end]
+    assert '.map(displayName => `<option value="${escapeAttr(displayName)}"></option>`)' in options_body
+    assert '${escapeHtml(characterDisplayName(character))}</option>' not in options_body
 
 
 def test_clone_preview_retry_keeps_previous_success_until_replacement() -> None:

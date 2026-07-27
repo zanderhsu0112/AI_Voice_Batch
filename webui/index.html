@@ -2992,6 +2992,9 @@ class CsvEditor {
     this.validate = options.validate || (() => []);
     this.decorateInput = options.decorateInput || null;
     this.onChange = options.onChange || null;
+    // 儲存值與畫面值可分離；例如角色欄顯示最新名稱，但 CSV 仍保留穩定技術 ID。
+    this.inputDisplayValue = options.inputDisplayValue || (value => value);
+    this.inputStoredValue = options.inputStoredValue || (value => value);
     this.computedColumns = options.computedColumns || [];
     this.rowClass = options.rowClass || null;
     this.reorder = !!options.reorder;
@@ -3191,10 +3194,11 @@ Object.assign(CsvEditor.prototype, {
     body.innerHTML = this.rows.map((row, rowIndex) => {
       const cells = viewColumns.map(column => {
         const classes = this.mono.has(column) ? "mono" : "";
+        const displayValue = this.inputDisplayValue(row[column], rowIndex, column, row, this);
         if (this.multiline.has(column)) {
-          return `<td><textarea class="${classes}" data-row="${rowIndex}" data-column="${escapeAttr(column)}">${escapeHtml(row[column])}</textarea></td>`;
+          return `<td><textarea class="${classes}" data-row="${rowIndex}" data-column="${escapeAttr(column)}">${escapeHtml(displayValue)}</textarea></td>`;
         }
-        return `<td><input class="${classes}" data-row="${rowIndex}" data-column="${escapeAttr(column)}" value="${escapeAttr(row[column])}"></td>`;
+        return `<td><input class="${classes}" data-row="${rowIndex}" data-column="${escapeAttr(column)}" value="${escapeAttr(displayValue)}"></td>`;
       }).join("");
       const computed = viewComputed.map(column =>
         `<td class="computed-cell" data-computed="${escapeAttr(column.key)}">${column.render(row, rowIndex, this)}</td>`
@@ -3301,15 +3305,19 @@ Object.assign(CsvEditor.prototype, {
       const input = event.target.closest("[data-column]");
       if (!input) return;
       const rowIndex = Number(input.dataset.row);
+      const column = input.dataset.column;
+      const previousValue = this.rows[rowIndex][column];
       // UX7.1：編輯儲存格＝下一次變更，舊的整列還原會把這次輸入一併蓋掉，故先讓入口失效。
       this.clearUndoStep();
-      this.rows[rowIndex][input.dataset.column] = input.value;
+      this.rows[rowIndex][column] = this.inputStoredValue(
+        input.value, rowIndex, column, previousValue, this
+      );
       this.setDirty(true);
       // 驗證時機（§2.6）：輸入過程不跳紅，只清掉這一格既有的錯誤標記；儲存／生成時才阻擋。
       input.classList.remove("invalid");
       input.removeAttribute("title");
       this.refreshDerived();
-      if (this.onChange) this.onChange(this.rows, rowIndex, input.dataset.column, this);
+      if (this.onChange) this.onChange(this.rows, rowIndex, column, this);
     });
 
     this.host.addEventListener("click", async event => {
@@ -3381,6 +3389,16 @@ Object.assign(CsvEditor.prototype, {
     this.host.addEventListener("focusin", event => {
       const input = event.target.closest("[data-column]");
       if (input) this.activeCell = {row: Number(input.dataset.row), column: input.dataset.column};
+    });
+    this.host.addEventListener("focusout", event => {
+      const input = event.target.closest("[data-column]");
+      if (!input) return;
+      const rowIndex = Number(input.dataset.row);
+      const column = input.dataset.column;
+      const row = this.rows[rowIndex];
+      if (!row) return;
+      // 編輯結束後重新套用畫面值，避免技術 ID 或輸入中的半成品殘留在欄位上。
+      input.value = this.inputDisplayValue(row[column], rowIndex, column, row, this);
     });
     this.host.addEventListener("dragstart", event => {
       if (!this.reorder || !event.target.classList.contains("row-number")) {
@@ -3466,7 +3484,13 @@ Object.assign(CsvEditor.prototype, {
     matrix.forEach((cells, rowOffset) => {
       cells.forEach((value, columnOffset) => {
         const column = viewColumns[startColumn + columnOffset];
-        if (column) this.rows[startRow + rowOffset][column] = value;
+        if (column) {
+          const rowIndex = startRow + rowOffset;
+          const previousValue = this.rows[rowIndex][column];
+          this.rows[rowIndex][column] = this.inputStoredValue(
+            value, rowIndex, column, previousValue, this
+          );
+        }
       });
     });
     this.renderRows();
@@ -4925,8 +4949,12 @@ function setProfileCharacters(rows) {
 }
 
 function renderProfileCharacterOptions() {
-  $("#profile-character-options").innerHTML = Array.from(profileCharacters)
-    .map(character => `<option value="${escapeAttr(character)}">${escapeHtml(characterDisplayName(character))}</option>`).join("");
+  const displayNames = new Set(
+    Array.from(profileCharacters, character => characterDisplayName(character))
+  );
+  // datalist 只放最新顯示名稱；同一 option 同時有 value 與文字時，Chromium 會把兩者畫成兩行。
+  $("#profile-character-options").innerHTML = Array.from(displayNames)
+    .map(displayName => `<option value="${escapeAttr(displayName)}"></option>`).join("");
 }
 
 async function loadProfileCharacters() {
@@ -4934,6 +4962,37 @@ async function loadProfileCharacters() {
   if (!response.ok) return;
   const payload = await response.json();
   setProfileCharacters(payload.rows);
+}
+
+function scriptCharacterIdFromInput(value, currentCharacter = "") {
+  const rawValue = String(value ?? "");
+  const inputName = rawValue.trim();
+  const currentId = String(currentCharacter || "").trim();
+  if (!inputName) return rawValue;
+
+  // 原列的最新顯示名稱優先映回原技術 ID，避免名稱編輯後把關聯鍵寫進核心 CSV。
+  if (currentId && characterDisplayName(currentId) === inputName) return currentId;
+  // 專家仍可直接輸入既有技術 ID；離開欄位後會統一顯示最新名稱。
+  if (profileCharacters.has(inputName) || characterLabels.has(inputName)) return inputName;
+
+  const matches = new Set();
+  characterLabels.forEach((displayName, characterId) => {
+    if (displayName === inputName) matches.add(characterId);
+  });
+  profileCharacters.forEach(characterId => {
+    if (characterDisplayName(characterId) === inputName) matches.add(characterId);
+  });
+  return matches.size === 1 ? Array.from(matches)[0] : rawValue;
+}
+
+function scriptInputDisplayValue(value, rowIndex, column) {
+  return column === "character_id" ? characterDisplayName(value) : value;
+}
+
+function scriptInputStoredValue(value, rowIndex, column, previousValue) {
+  return column === "character_id"
+    ? scriptCharacterIdFromInput(value, previousValue)
+    : value;
 }
 
 function validateScriptRows(rows) {
@@ -4962,6 +5021,8 @@ function decorateScriptInput(input, rowIndex, column, editor) {
   if (column === "character_id") {
     input.setAttribute("list", "profile-character-options");
     const character = String(editor.rows[rowIndex].character_id || "").trim();
+    // 名稱在總覽更新時，同步既有台詞儲存格；正在輸入的欄位則等 blur 再正規化。
+    if (document.activeElement !== input) input.value = characterDisplayName(character);
     const missing = !!character && !profileCharacters.has(character);
     input.classList.toggle("warning", missing);
     input.title = missing ? "此角色尚未定音；仍可儲存，但生成前必須先定音。" : "";
@@ -5268,6 +5329,8 @@ const scriptEditor = new CsvEditor({
   visibleColumns: () => expertModeEnabled
     ? ["line_id", "character_id", "text", "emotion", "take_count"]
     : ["text", "character_id", "emotion"],
+  inputDisplayValue: scriptInputDisplayValue,
+  inputStoredValue: scriptInputStoredValue,
   validate: validateScriptRows,
   decorateInput: decorateScriptInput,
   onChange: (rows, rowIndex, column, editor) => {
