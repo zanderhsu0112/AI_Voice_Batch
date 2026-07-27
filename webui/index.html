@@ -1499,7 +1499,7 @@ function escapeAttr(text) {
   })[char]);
 }
 
-/* ===== 角色顯示名稱：技術 ID 保持不變，只同步各頁展示文字 ===== */
+/* ===== 角色名稱：舊版別名相容；新編輯一律完整同步技術 ID 與各頁資料 ===== */
 const characterLabels = new Map();
 let characterFlowSnapshot = [];
 let recentErrorsSnapshot = [];
@@ -1542,6 +1542,13 @@ function refreshCharacterLabelViews() {
 }
 
 async function saveCharacterDisplayName(characterId, displayName) {
+  if (auditionState.saveTimer !== null) {
+    clearTimeout(auditionState.saveTimer);
+    auditionState.saveTimer = null;
+    await queueSelectionSave(false, true);
+  }
+  await auditionState.saveQueue;
+  const drafts = captureDirtyEditorDrafts();
   const response = await fetch(`/api/character/${encodeURIComponent(characterId)}/display-name`, {
     method: "PUT",
     headers: {"Content-Type": "application/json"},
@@ -1549,9 +1556,26 @@ async function saveCharacterDisplayName(characterId, displayName) {
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload.errors?.[0]?.message || payload.message || `HTTP ${response.status}`);
-  characterLabels.set(characterId, payload.display_name);
-  refreshCharacterLabelViews();
-  return payload.display_name;
+  const renamedCharacter = payload.character_id || displayName;
+  remapCharacterPathState(payload.path_map || {});
+  clearCharacterAudioState(characterId, null, {
+    candidates: true,
+    production: true,
+    design_rows: true,
+  });
+  if (voicesState.selected === characterId) voicesState.selected = renamedCharacter;
+  if ($("#production-character-filter").value === characterId) {
+    $("#production-character-filter").value = renamedCharacter;
+  }
+  characterLabels.delete(characterId);
+  characterLabels.delete(renamedCharacter);
+  await refreshAfterCharacterMutation({
+    drafts,
+    renamedFrom: characterId,
+    renamedTo: renamedCharacter,
+    renamedPaths: payload.path_map || {},
+  });
+  return payload;
 }
 
 function beginCharacterNameEdit(card) {
@@ -1567,7 +1591,7 @@ function beginCharacterNameEdit(card) {
   input.className = "char-name-input";
   input.value = characterDisplayName(characterId);
   input.maxLength = 80;
-  input.setAttribute("aria-label", `編輯${characterDisplayName(characterId)}的顯示名稱`);
+  input.setAttribute("aria-label", `重新命名${characterDisplayName(characterId)}`);
   heading.after(input);
   let finished = false;
   const cancel = () => {
@@ -1587,8 +1611,14 @@ function beginCharacterNameEdit(card) {
     input.disabled = true;
     try {
       finished = true;
-      const saved = await saveCharacterDisplayName(characterId, value);
-      toast(`角色名稱已更新為「${saved}」；技術 ID ${characterId} 保持不變。`, "ok", 5500);
+      const result = await saveCharacterDisplayName(characterId, value);
+      const changedRows = Object.values(result.changed_rows || {})
+        .reduce((total, count) => total + Number(count || 0), 0);
+      toast(
+        `角色已重新命名為「${result.display_name || value}」；同步 ${changedRows} 列資料、搬移 ${Number(result.moved_audio || 0)} 個音檔。`,
+        "ok",
+        7000,
+      );
     } catch (error) {
       finished = false;
       input.disabled = false;
@@ -3887,7 +3917,7 @@ function renderCharacterWall(flow) {
         <button type="button" class="char-menu-trigger" data-char-menu-trigger aria-label="${escapeAttr(displayName)}的更多動作" aria-haspopup="menu" aria-expanded="false">⋯</button>
       </div>
       <div class="char-menu" role="menu" hidden>
-        <button type="button" role="menuitem" data-char-edit-name="${escapeAttr(item.character_id)}">編輯顯示名稱</button>
+        <button type="button" role="menuitem" data-char-edit-name="${escapeAttr(item.character_id)}">重新命名角色</button>
         ${refPath ? `<button type="button" role="menuitem" data-char-play-ref="${escapeAttr(refPath)}">播放正式音色</button>` : ""}
         ${item.profile ? `<button type="button" role="menuitem" data-char-replace-ref="${escapeAttr(item.character_id)}">更換參考音檔…</button>
         <button type="button" role="menuitem" data-char-clone-preview="${escapeAttr(item.character_id)}">克隆試聽</button>` : ""}
@@ -4048,6 +4078,53 @@ function captureDirtyEditorDrafts() {
   );
 }
 
+function renamedCharacterProfileId(value, oldName, newName) {
+  const raw = String(value || "");
+  const prefix = `${oldName}_PROFILE_`;
+  const suffix = raw.startsWith(prefix) ? raw.slice(prefix.length) : "";
+  return /^\d+$/.test(suffix) ? `${newName}_PROFILE_${suffix}` : raw;
+}
+
+function renamedCharacterPath(value, pathMap) {
+  const raw = String(value || "");
+  return pathMap[raw.replaceAll("\\", "/")] || raw;
+}
+
+function renameCharacterDraftRows(name, rows, oldName, newName, pathMap = {}) {
+  const materialized = name === "voice_design"
+    ? materializeVoiceDesignRows(rows)
+    : rows.map(row => ({...row}));
+  const renamed = materialized.map(sourceRow => {
+    const row = {...sourceRow};
+    if (String(row.character_id || "").trim() === oldName) row.character_id = newName;
+    if ("profile_id" in row) {
+      row.profile_id = renamedCharacterProfileId(row.profile_id, oldName, newName);
+    }
+    for (const column of ["selected_candidate_path", "ref_audio_path"]) {
+      if (column in row) row[column] = renamedCharacterPath(row[column], pathMap);
+    }
+    return row;
+  });
+  return name === "voice_design" ? compactVoiceDesignRows(renamed) : renamed;
+}
+
+function remapCharacterPathState(pathMap = {}) {
+  let favouritesChanged = false;
+  for (const [oldPath, newPath] of Object.entries(pathMap)) {
+    if (auditionFavourites.delete(oldPath)) {
+      auditionFavourites.add(newPath);
+      favouritesChanged = true;
+    }
+    if (auditionHeard.delete(oldPath)) auditionHeard.add(newPath);
+    for (const slots of [auditionState.pins, galleryState.pins]) {
+      for (const slot of ["A", "B"]) {
+        if (slots[slot] === oldPath) slots[slot] = newPath;
+      }
+    }
+  }
+  if (favouritesChanged) persistFavourites();
+}
+
 function removeCharacterFromDraftRows(name, rows, character, scopes = {}) {
   const scopeByEditor = {
     voice_design: "design_rows",
@@ -4197,6 +4274,9 @@ async function refreshAfterCharacterMutation(options = {}) {
   const removedCharacter = options.removedCharacter || "";
   const removedScopes = options.removedScopes || {};
   const restoredCharacter = options.restoredCharacter || "";
+  const renamedFrom = options.renamedFrom || "";
+  const renamedTo = options.renamedTo || "";
+  const renamedPaths = options.renamedPaths || {};
   auditionState.loaded = false;
   productionAuditionState.loaded = false;
   logState.loaded = false;
@@ -4205,9 +4285,13 @@ async function refreshAfterCharacterMutation(options = {}) {
     const editor = CSV_EDITORS.get(name);
     if (!editor) continue;
     const diskRows = editor.rows.map(row => ({...row}));
-    const nextRows = removedCharacter
-      ? removeCharacterFromDraftRows(name, draftRows, removedCharacter, removedScopes)
-      : mergeRestoredCharacterDraftRows(name, draftRows, diskRows, restoredCharacter);
+    const nextRows = renamedFrom
+      ? renameCharacterDraftRows(name, draftRows, renamedFrom, renamedTo, renamedPaths)
+      : (
+        removedCharacter
+          ? removeCharacterFromDraftRows(name, draftRows, removedCharacter, removedScopes)
+          : mergeRestoredCharacterDraftRows(name, draftRows, diskRows, restoredCharacter)
+      );
     editor.rows = nextRows;
     editor.render();
     editor.setDirty(JSON.stringify(nextRows) !== JSON.stringify(diskRows));
@@ -4215,6 +4299,7 @@ async function refreshAfterCharacterMutation(options = {}) {
   await loadCharacterLabels().catch(error => {
     toast(`重新載入角色顯示名稱失敗：${error.message}`, "err", 6000);
   });
+  if (renamedFrom && voicesState.selected === renamedFrom) voicesState.selected = renamedTo;
   if (profilesEditor.dirty) setProfileCharacters(profilesEditor.rows);
   await Promise.all([
     loadAudition(true),
@@ -8160,7 +8245,9 @@ $("#btn-wizard-next").addEventListener("click", async () => {
     }
     if (!voiceDesignEditor.columns.length) await voiceDesignEditor.load();
     await loadProfileCharacters().catch(() => {});
-    if (voicesCharacterList().some(item => item.name === wizardState.name)) {
+    if (voicesCharacterList().some(item =>
+      item.name === wizardState.name || characterDisplayName(item.name) === wizardState.name
+    )) {
       toast(`角色「${wizardState.name}」已存在；請換個名稱，或到音色工作區直接編輯。`, "err", 6000);
       return;
     }

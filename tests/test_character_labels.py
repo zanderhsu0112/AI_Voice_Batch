@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import sys
 from pathlib import Path
@@ -48,7 +49,7 @@ def _client(tmp_path: Path) -> tuple[TestClient, CsvStore]:
                 'selected_candidate_path': '',
                 'ref_text': '測試',
                 'language': 'Chinese',
-                'profile_id': 'A_PROFILE',
+                'profile_id': 'A_PROFILE_001',
             }
         ],
     )
@@ -80,38 +81,234 @@ def _client(tmp_path: Path) -> tuple[TestClient, CsvStore]:
     return client, store
 
 
-def test_display_name_create_update_and_core_data_unchanged(tmp_path: Path) -> None:
-    '''新增與更新顯示名稱時，四張核心 CSV 必須逐位元保持不變。'''
-    client, store = _client(tmp_path)
-    core_tables = ('voice_design', 'voice_selection', 'voice_profiles', 'script')
-    before = {name: _sha256(store.path(name)) for name in core_tables}
+def _write_csv(path: Path, rows: list[dict[str, str]]) -> None:
+    '''建立測試用輔助 CSV，欄位取所有列的聯集。'''
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fieldnames = list(dict.fromkeys(key for row in rows for key in row))
+    with path.open('w', encoding='utf-8-sig', newline='') as file:
+        writer = csv.DictWriter(file, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(rows)
 
-    assert client.get('/api/character-labels').json() == {'rows': [], 'labels': {}}
-    created = client.put(
+
+def _read_csv(path: Path) -> list[dict[str, str]]:
+    '''讀回測試用輔助 CSV。'''
+    with path.open('r', encoding='utf-8-sig', newline='') as file:
+        return [dict(row) for row in csv.DictReader(file)]
+
+
+def test_character_rename_syncs_core_audio_paths_profiles_and_logs(tmp_path: Path) -> None:
+    '''總覽改名要同步所有核心角色鍵與索引，音訊只搬移且位元不變。'''
+    client, store = _client(tmp_path)
+    candidate = tmp_path / 'out' / 'voice_design_candidates' / 'A' / '1_A_sample01_candidate01.wav'
+    production = tmp_path / 'out' / 'production' / 'A' / 'S01_A__take01.wav'
+    candidate.parent.mkdir(parents=True)
+    production.parent.mkdir(parents=True)
+    candidate.write_bytes(b'candidate-audio')
+    production.write_bytes(b'production-audio')
+    candidate_hash = _sha256(candidate)
+    production_hash = _sha256(production)
+    candidate_mtime = candidate.stat().st_mtime_ns
+    production_mtime = production.stat().st_mtime_ns
+
+    selection = store.read('voice_selection')
+    selection[0]['selected_candidate_path'] = candidate.relative_to(tmp_path).as_posix()
+    store.write('voice_selection', selection)
+    store.write(
+        'voice_profiles',
+        [
+            {
+                'character_id': 'A',
+                'profile_id': 'A_PROFILE_001',
+                'ref_audio_path': candidate.relative_to(tmp_path).as_posix(),
+                'ref_text': '測試',
+                'language': 'Chinese',
+                'engine': 'qwen3_comfy',
+                'ref_source': 'candidate',
+            }
+        ],
+    )
+    _write_csv(
+        tmp_path / 'logs' / 'voice_design_manifest.csv',
+        [{'character_id': 'A', 'output_path': str(candidate)}],
+    )
+    _write_csv(
+        tmp_path / 'logs' / 'production_manifest.csv',
+        [
+            {
+                'character_id': 'A',
+                'profile_id': 'A_PROFILE_001',
+                'output_path': str(production),
+                'ref_audio_path': candidate.relative_to(tmp_path).as_posix(),
+            }
+        ],
+    )
+
+    renamed = client.put(
         '/api/character/A/display-name',
         json={'display_name': '艾莉絲'},
     )
 
-    assert created.status_code == 200
-    assert created.json()['created'] is True
-    assert created.json()['display_name'] == '艾莉絲'
-    labels = client.get('/api/character-labels').json()
-    assert labels['labels'] == {'A': '艾莉絲'}
-    assert labels['rows'][0]['updated_at']
+    assert renamed.status_code == 200
+    payload = renamed.json()
+    assert payload['previous_character_id'] == 'A'
+    assert payload['character_id'] == '艾莉絲'
+    assert payload['moved_audio'] == 2
+    assert payload['legacy_repair'] is False
+    assert payload['path_map'] == {
+        'out/production/A/S01_A__take01.wav': 'out/production/艾莉絲/S01_艾莉絲__take01.wav',
+        'out/voice_design_candidates/A/1_A_sample01_candidate01.wav': (
+            'out/voice_design_candidates/艾莉絲/1_艾莉絲_sample01_candidate01.wav'
+        ),
+    }
 
-    updated = client.put(
+    assert store.read('voice_design')[0]['character_id'] == '艾莉絲'
+    selection_row = store.read('voice_selection')[0]
+    profile_row = store.read('voice_profiles')[0]
+    assert selection_row['character_id'] == '艾莉絲'
+    assert selection_row['profile_id'] == '艾莉絲_PROFILE_001'
+    assert profile_row['character_id'] == '艾莉絲'
+    assert profile_row['profile_id'] == '艾莉絲_PROFILE_001'
+    assert store.read('script')[0]['character_id'] == '艾莉絲'
+    assert not store.path('character_labels').exists()
+
+    moved_candidate = tmp_path / payload['path_map'][candidate.relative_to(tmp_path).as_posix()]
+    moved_production = tmp_path / payload['path_map'][production.relative_to(tmp_path).as_posix()]
+    assert not candidate.exists()
+    assert not production.exists()
+    assert _sha256(moved_candidate) == candidate_hash
+    assert _sha256(moved_production) == production_hash
+    assert moved_candidate.stat().st_mtime_ns == candidate_mtime
+    assert moved_production.stat().st_mtime_ns == production_mtime
+    assert selection_row['selected_candidate_path'] == moved_candidate.relative_to(tmp_path).as_posix()
+    assert profile_row['ref_audio_path'] == moved_candidate.relative_to(tmp_path).as_posix()
+
+    design_log = _read_csv(tmp_path / 'logs' / 'voice_design_manifest.csv')[0]
+    production_log = _read_csv(tmp_path / 'logs' / 'production_manifest.csv')[0]
+    assert design_log['character_id'] == '艾莉絲'
+    assert design_log['output_path'] == str(moved_candidate)
+    assert production_log['character_id'] == '艾莉絲'
+    assert production_log['profile_id'] == '艾莉絲_PROFILE_001'
+    assert production_log['output_path'] == str(moved_production)
+    assert production_log['ref_audio_path'] == moved_candidate.relative_to(tmp_path).as_posix()
+
+
+def test_character_rename_dry_run_does_not_change_files_or_rows(tmp_path: Path) -> None:
+    '''dry-run 只回報搬移與同步數量，不得寫 CSV 或搬動音訊。'''
+    client, store = _client(tmp_path)
+    candidate = tmp_path / 'out' / 'voice_design_candidates' / 'A' / '1_A_sample01_candidate01.wav'
+    candidate.parent.mkdir(parents=True)
+    candidate.write_bytes(b'candidate-audio')
+    before = {name: _sha256(store.path(name)) for name in ('voice_design', 'voice_selection', 'script')}
+
+    response = client.put(
         '/api/character/A/display-name',
-        json={'display_name': '艾莉絲（成年）'},
+        json={'display_name': '艾莉絲', 'dry_run': True},
     )
 
-    assert updated.status_code == 200
-    assert updated.json()['created'] is False
-    assert len(list(store.backup_dir.glob('character_labels.*.csv'))) == 1
-    assert {name: _sha256(store.path(name)) for name in core_tables} == before
+    assert response.status_code == 200
+    assert response.json()['dry_run'] is True
+    assert response.json()['moved_audio'] == 1
+    assert candidate.exists()
+    assert {name: _sha256(store.path(name)) for name in before} == before
+    assert not store.path('character_labels').exists()
 
 
-def test_display_name_validation_and_unknown_character(tmp_path: Path) -> None:
-    '''空白、控制字元與不存在角色都不得建立顯示名稱。'''
+def test_legacy_display_alias_repairs_partially_renamed_character(tmp_path: Path) -> None:
+    '''舊版別名配合部分手動改表時，自動完成剩餘同步並移除別名。'''
+    client, store = _client(tmp_path)
+    design = store.read('voice_design')
+    design[0]['character_id'] = 'B'
+    store.write('voice_design', design)
+    selection = store.read('voice_selection')
+    selection[0]['character_id'] = 'B'
+    selection[0]['selected_candidate_path'] = (
+        'out/voice_design_candidates/A/1_A_sample01_candidate01.wav'
+    )
+    store.write('voice_selection', selection)
+    store.write(
+        'voice_profiles',
+        [
+            {
+                'character_id': 'B',
+                'profile_id': 'A_PROFILE_001',
+                'ref_audio_path': 'out/voice_design_candidates/A/1_A_sample01_candidate01.wav',
+                'ref_text': '測試',
+                'language': 'Chinese',
+                'engine': 'qwen3_comfy',
+                'ref_source': 'candidate',
+            }
+        ],
+    )
+    store.write(
+        'character_labels',
+        [{'character_id': 'A', 'display_name': 'B', 'updated_at': '2026-07-27T00:00:00+00:00'}],
+    )
+    source = tmp_path / 'out' / 'voice_design_candidates' / 'A' / '1_A_sample01_candidate01.wav'
+    historical = tmp_path / 'out' / 'voice_design_candidates' / 'B' / '9_B_sample01_candidate01.wav'
+    source.parent.mkdir(parents=True)
+    historical.parent.mkdir(parents=True)
+    source.write_bytes(b'newer-character')
+    historical.write_bytes(b'historical-target')
+
+    response = client.put('/api/character/A/display-name', json={'display_name': 'B'})
+
+    assert response.status_code == 200
+    assert response.json()['legacy_repair'] is True
+    assert all(
+        row['character_id'] == 'B'
+        for table in ('voice_design', 'voice_selection', 'voice_profiles', 'script')
+        for row in store.read(table)
+        if row.get('character_id')
+    )
+    assert store.read('voice_selection')[0]['profile_id'] == 'B_PROFILE_001'
+    assert store.read('voice_profiles')[0]['profile_id'] == 'B_PROFILE_001'
+    assert store.read('character_labels') == []
+    assert not source.exists()
+    assert historical.read_bytes() == b'historical-target'
+    assert (
+        tmp_path / 'out' / 'voice_design_candidates' / 'B' / '1_B_sample01_candidate01.wav'
+    ).read_bytes() == b'newer-character'
+
+
+def test_rename_rejects_existing_character_and_audio_collision(tmp_path: Path) -> None:
+    '''沒有舊版別名不得合併既有角色；修復模式也不得覆寫同名音訊。'''
+    client, store = _client(tmp_path)
+    script = store.read('script')
+    script.append(
+        {'line_id': 'S02', 'character_id': 'B', 'text': '另一句', 'emotion': '', 'take_count': '1'}
+    )
+    store.write('script', script)
+    before = _sha256(store.path('script'))
+
+    existing = client.put('/api/character/A/display-name', json={'display_name': 'B'})
+
+    assert existing.status_code == 409
+    assert existing.json()['code'] == 'target_exists'
+    assert _sha256(store.path('script')) == before
+
+    store.write(
+        'character_labels',
+        [{'character_id': 'A', 'display_name': 'B', 'updated_at': '2026-07-27T00:00:00+00:00'}],
+    )
+    source = tmp_path / 'out' / 'voice_design_candidates' / 'A' / '1_A_sample01_candidate01.wav'
+    target = tmp_path / 'out' / 'voice_design_candidates' / 'B' / '1_B_sample01_candidate01.wav'
+    source.parent.mkdir(parents=True)
+    target.parent.mkdir(parents=True)
+    source.write_bytes(b'source')
+    target.write_bytes(b'target')
+
+    collision = client.put('/api/character/A/display-name', json={'display_name': 'B'})
+
+    assert collision.status_code == 409
+    assert collision.json()['code'] == 'audio_file_exists'
+    assert source.read_bytes() == b'source'
+    assert target.read_bytes() == b'target'
+    assert _sha256(store.path('script')) == before
+
+
+def test_character_rename_validates_name_and_unknown_character(tmp_path: Path) -> None:
+    '''空白、控制字元與不存在角色都不得啟動重新命名。'''
     client, store = _client(tmp_path)
 
     empty = client.put('/api/character/A/display-name', json={'display_name': '   '})
@@ -121,44 +318,22 @@ def test_display_name_validation_and_unknown_character(tmp_path: Path) -> None:
     assert empty.status_code == 422
     assert hidden.status_code == 422
     assert missing.status_code == 404
-    assert not store.path('character_labels').exists()
-
-
-def test_duplicate_display_name_is_rejected_case_insensitively(tmp_path: Path) -> None:
-    '''不同角色不得使用大小寫等價的同一顯示名稱。'''
-    client, store = _client(tmp_path)
-    rows = store.read('script')
-    rows.append(
-        {
-            'line_id': 'S02',
-            'character_id': 'B',
-            'text': '另一句',
-            'emotion': '',
-            'take_count': '1',
-        }
-    )
-    store.write('script', rows)
-
-    assert client.put(
-        '/api/character/A/display-name',
-        json={'display_name': 'Alice'},
-    ).status_code == 200
-    duplicate = client.put(
-        '/api/character/B/display-name',
-        json={'display_name': 'alice'},
-    )
-
-    assert duplicate.status_code == 422
-    assert client.get('/api/character-labels').json()['labels'] == {'A': 'Alice'}
+    assert store.read('voice_design')[0]['character_id'] == 'A'
 
 
 def test_full_delete_and_restore_include_display_name(tmp_path: Path) -> None:
-    '''完整角色刪除會把名稱列放入同一回收批次，還原時一併回復。'''
+    '''舊版別名仍會跟隨完整角色刪除進回收站並可還原。'''
     client, store = _client(tmp_path)
-    assert client.put(
-        '/api/character/A/display-name',
-        json={'display_name': '艾莉絲'},
-    ).status_code == 200
+    store.write(
+        'character_labels',
+        [
+            {
+                'character_id': 'A',
+                'display_name': '艾莉絲',
+                'updated_at': '2026-07-27T00:00:00+00:00',
+            }
+        ],
+    )
 
     deleted = client.post('/api/character/A/delete', json={})
 

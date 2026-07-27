@@ -125,8 +125,8 @@ def test_voice_design_rebump_and_generate_share_job_availability() -> None:
         assert marker in HTML
 
 
-def test_character_display_name_is_editable_and_shared_without_renaming_ids() -> None:
-    '''總覽可改顯示名稱，各工作頁共用對照，但 API 與 data attribute 仍傳技術 ID。'''
+def test_character_rename_syncs_all_surfaces_and_preserves_dirty_drafts() -> None:
+    '''總覽重新命名後要重載各頁，未儲存草稿、路徑收藏與選取角色同步換名。'''
     for marker in (
         'const characterLabels = new Map()',
         'function characterDisplayName(characterId)',
@@ -134,7 +134,14 @@ def test_character_display_name_is_editable_and_shared_without_renaming_ids() ->
         '`/api/character/${encodeURIComponent(characterId)}/display-name`',
         'data-char-edit-name=',
         'function beginCharacterNameEdit(card)',
-        'characterLabels.set(characterId, payload.display_name)',
+        '重新命名角色',
+        'function renameCharacterDraftRows(name, rows, oldName, newName, pathMap = {})',
+        'function remapCharacterPathState(pathMap = {})',
+        'renamedFrom: characterId',
+        'renamedTo: renamedCharacter',
+        'renamedPaths: payload.path_map || {}',
+        'if (voicesState.selected === characterId) voicesState.selected = renamedCharacter',
+        '同步 ${changedRows} 列資料、搬移 ${Number(result.moved_audio || 0)} 個音檔',
         'renderFlow(characterFlowSnapshot)',
         'renderVoicesWorkspace({preserveDesignInput: true})',
         'refreshProductionCharacterFilter()',
@@ -143,6 +150,7 @@ def test_character_display_name_is_editable_and_shared_without_renaming_ids() ->
         '{key: "display_name", label: "角色名稱", render: renderScriptCharacterDisplay}',
         'data-character="${escapeAttr(item.character_id)}"',
         'data-character-name="${escapeAttr(item.name)}"',
+        'item.name === wizardState.name || characterDisplayName(item.name) === wizardState.name',
     ):
         assert marker in HTML
 

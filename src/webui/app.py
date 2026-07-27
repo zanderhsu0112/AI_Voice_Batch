@@ -19,6 +19,7 @@ from app_config import ConfigError, get_app_config, save_machine_config
 from pipeline_common import build_production_filename, build_voice_design_filename, safe_filename_part
 
 from webui.csv_store import CsvStore, CsvValidationError, csv_store
+from webui.character_rename import CharacterRenameError, CharacterRenamer
 from webui.jobs import (
     JobConflictError,
     JobManager,
@@ -796,39 +797,70 @@ def create_app(
 
     @app.put('/api/character/{name}/display-name')
     def api_character_display_name(name: str, payload: dict[str, Any]) -> JSONResponse:
-        '''更新單一角色顯示名稱，不改動流程使用的技術 ID、檔名或音訊。'''
+        '''完整重新命名角色，同步核心資料、索引與受控音訊路徑。'''
+        target_manager = manager or job_manager
         target_store = store or csv_store
         character_id = str(name or '').strip()
         display_name = str(payload.get('display_name') or '').strip()
+        dry_run = payload.get('dry_run', False)
+        if not isinstance(dry_run, bool):
+            return JSONResponse(
+                status_code=422,
+                content={'message': 'dry_run 必須是布林值'},
+            )
+        if (
+            target_manager.involves_character(character_id)
+            or target_manager.involves_character(display_name)
+        ):
+            return JSONResponse(
+                status_code=409,
+                content={'message': '此角色有進行中或排隊的生成任務，請先等待或取消任務'},
+            )
         try:
-            characters = character_ids_from_store(target_store)
-            if character_id not in characters:
-                return JSONResponse(
-                    status_code=404,
-                    content={'message': f'找不到角色：{character_id}'},
-                )
-            saved = target_store.upsert_by_key(
-                'character_labels',
-                'character_id',
-                {
-                    'character_id': character_id,
-                    'display_name': display_name,
-                    'updated_at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
-                },
+            result = CharacterRenamer(
+                target_store.root_dir,
+                target_store,
+            ).rename(
+                character_id,
+                display_name,
+                dry_run=dry_run,
+            )
+        except CharacterRenameError as error:
+            if error.status_code >= 500:
+                target_manager.write_webui_error(str(error))
+            return JSONResponse(
+                status_code=error.status_code,
+                content={'message': str(error), 'code': error.code},
             )
         except CsvValidationError as error:
             return JSONResponse(
                 status_code=422,
                 content={'errors': [issue.as_dict() for issue in error.issues]},
             )
-        return JSONResponse(
-            {
-                'character_id': character_id,
-                'display_name': saved['row']['display_name'],
-                'created': saved['created'],
-                'row': saved['row'],
-            }
-        )
+        except Exception as error:
+            message = f'角色重新命名失敗：{error}'
+            target_manager.write_webui_error(message)
+            return JSONResponse(status_code=500, content={'message': message})
+
+        cache_invalidated = True
+        if not dry_run:
+            target_scanner = scanner
+            if target_scanner is None:
+                target_scanner = (
+                    audio_scanner
+                    if target_store.root_dir == ROOT_DIR
+                    else AudioScanner(target_store.root_dir)
+                )
+            try:
+                target_scanner.invalidate_cache()
+            except OSError as error:
+                cache_invalidated = False
+                result['warnings'].append(f'掃描快取清除失敗：{error}')
+                target_manager.write_webui_error(
+                    f'角色重新命名後清除掃描快取失敗：{error}'
+                )
+        result['cache_invalidated'] = cache_invalidated
+        return JSONResponse(result)
 
     @app.post('/api/selection/ensure')
     def api_selection_ensure() -> JSONResponse:
