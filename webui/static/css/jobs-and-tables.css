@@ -1,0 +1,191 @@
+
+  /* ===== 全域任務面板 ===== */
+  #job-backdrop {
+    position: fixed; inset: 0; z-index: 180; background: rgba(0,0,0,.55);
+    opacity: 0; pointer-events: none; transition: opacity 120ms;
+  }
+  #job-backdrop.open { opacity: 1; pointer-events: auto; }
+  #job-drawer {
+    position: fixed; z-index: 181; top: 0; right: 0; bottom: 0; width: min(460px, 94vw);
+    display: flex; flex-direction: column; padding: 16px; background: var(--panel);
+    border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgba(0,0,0,.45);
+    transform: translateX(102%); transition: transform 120ms;
+  }
+  #job-drawer.open { transform: translateX(0); }
+  .job-drawer-head { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+  .job-drawer-head h2 { flex: 1; margin: 0; font-size: 15px; }
+  .job-state-line { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .job-state-led { width: 9px; height: 9px; border-radius: 50%; background: var(--ink-dim); }
+  .job-state-led.running, .job-state-led.cancelling { background: var(--accent); box-shadow: 0 0 6px rgba(240,166,60,.6); }
+  .job-state-led.done { background: var(--ok); }
+  .job-state-led.failed { background: var(--err); }
+  .job-state-led.cancelled { background: var(--warn); }
+  .job-meter { display: flex; gap: 3px; margin: 8px 0 4px; }
+  .job-meter span { flex: 1; height: 8px; border-radius: 1px; background: var(--line); }
+  .job-meter span.on { background: var(--accent); box-shadow: 0 0 4px rgba(240,166,60,.4); }
+  .job-progress-label { display: flex; justify-content: space-between; color: var(--ink-dim); font: 11px var(--font-mono); }
+  /* UX8.3：逐筆失敗清單——部分失敗時看得出哪一筆、為什麼。 */
+  .job-failures { margin: 10px 0 0; }
+  .job-failures > summary { cursor: pointer; color: var(--err); font-size: 12px; }
+  .job-failure-item {
+    margin-top: 5px; padding: 6px 8px; border-left: 3px solid var(--err);
+    background: rgba(229,72,77,.06); font: 11px var(--font-mono); word-break: break-all;
+  }
+  .job-failure-item .why { display: block; margin-top: 2px; color: var(--err); }
+  /* UX3.1：首載等待提示——中性說明，不承諾 ETA（模型載入時間無法預估）。 */
+  .job-warmup {
+    margin: 8px 0 0; padding: 7px 9px; border-left: 3px solid var(--accent);
+    background: rgba(240,166,60,.06); color: var(--ink-dim); font-size: 11px; line-height: 1.5;
+  }
+  .job-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin: 12px 0; }
+  .job-stat { padding: 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
+  .job-stat b { display: block; font: 18px var(--font-mono); }
+  .job-stat span { color: var(--ink-dim); font-size: 10px; }
+  .job-stat.generated b { color: var(--ok); }
+  .job-stat.skipped b { color: var(--warn); }
+  .job-stat.failed b { color: var(--err); }
+  #job-log {
+    flex: 1; min-height: 160px; overflow: auto; margin: 0; padding: 10px;
+    border: 1px solid var(--line); border-radius: var(--radius); background: #101419;
+    color: var(--ink-dim); font: 11px/1.55 var(--font-mono); white-space: pre-wrap; word-break: break-all;
+  }
+  .job-drawer-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+  .job-drawer-actions label { color: var(--ink-dim); font-size: 11px; }
+  .job-drawer-actions .spacer { flex: 1; }
+
+  .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 16px; }
+  .toolbar .spacer { flex: 1; }
+  .dim { color: var(--ink-dim); }
+
+  /* ===== CSV 通用表格 ===== */
+  nav a.dirty::after {
+    content: "";
+    display: inline-block;
+    width: 7px; height: 7px; margin-left: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  button.primary { color: var(--bg); background: var(--accent); border-color: var(--accent); font-weight: 700; }
+  button.danger:hover { color: var(--err); border-color: var(--err); }
+  button:disabled { cursor: not-allowed; opacity: .45; }
+  .editor-shell { min-width: 0; }
+  .editor-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .editor-toolbar .status { color: var(--ink-dim); font-size: 12px; }
+  .editor-toolbar .status.dirty { color: var(--accent); }
+  .editor-toolbar .spacer { flex: 1; }
+  .paste-hint { color: var(--ink-dim); font-size: 11px; margin: 0 0 8px; }
+  .csv-error-summary {
+    display: none; margin-bottom: 10px; padding: 8px 10px;
+    border: 1px solid rgba(229,72,77,.45); border-radius: var(--radius);
+    background: rgba(229,72,77,.08); color: var(--err); font-size: 12px;
+  }
+  .csv-error-summary.show { display: block; }
+  .csv-table-wrap { overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
+  .csv-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+  .csv-table th {
+    position: sticky; top: 0; z-index: 2; padding: 7px 8px;
+    background: var(--panel); color: var(--ink-dim); border-bottom: 1px solid var(--line);
+    text-align: left; font: 11px var(--font-mono); white-space: nowrap;
+  }
+  .csv-table td { padding: 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .csv-table tr:last-child td { border-bottom: 0; }
+  .csv-table tr:focus-within td { background: rgba(240,166,60,.025); }
+  .csv-table .row-number {
+    min-width: 38px; padding-top: 10px; color: var(--ink-dim);
+    font: 11px var(--font-mono); text-align: center;
+  }
+  .csv-table input, .csv-table textarea {
+    width: 100%; min-width: 120px; color: var(--ink); background: transparent;
+    border: 1px solid transparent; border-radius: 4px; padding: 5px 6px;
+    font: 12px var(--font-body); resize: vertical;
+  }
+  .csv-table textarea { min-height: 34px; line-height: 1.45; }
+  .csv-table input.mono, .csv-table textarea.mono { font-family: var(--font-mono); }
+  .csv-table input:hover, .csv-table textarea:hover { border-color: var(--line); }
+  .csv-table input:focus, .csv-table textarea:focus {
+    outline: 2px solid var(--accent); outline-offset: -1px; background: var(--panel);
+  }
+  .csv-table input.invalid, .csv-table textarea.invalid {
+    border-color: var(--err); background: rgba(229,72,77,.09);
+  }
+  .row-actions { display: flex; gap: 4px; white-space: nowrap; }
+  .row-actions button { padding: 4px 7px; font-size: 11px; }
+  .csv-empty-row { padding: 28px !important; color: var(--ink-dim); text-align: center; }
+  /* UX1.1：常駐預估文字長度會變（含「缺音色 K」），窄視窗時整列改換行，且不讓「重試失敗／生成」被壓縮到截字。 */
+  .page-action-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .page-action-bar .spacer { flex: 1; }
+  .page-action-bar > button { flex: none; }
+  .csv-table .row-number[draggable="true"] { cursor: grab; }
+  .csv-table tr.dragging { opacity: .45; }
+  .csv-table tr.drag-over td { border-top: 2px solid var(--accent); }
+  .csv-table tr.voice-group-0 td:first-child { border-left: 3px solid var(--accent); }
+  .csv-table tr.voice-group-1 td:first-child { border-left: 3px solid var(--ok); }
+  .csv-table tr.voice-group-2 td:first-child { border-left: 3px solid var(--warn); }
+  .csv-table .inherited { color: var(--ink-dim); font-style: italic; }
+  .computed-cell { min-width: 132px; padding: 8px !important; }
+  .sample-preview { color: var(--accent); font: 12px var(--font-mono); }
+  .filename-preview {
+    max-width: 300px; color: var(--ink-dim); font: 11px var(--font-mono);
+    word-break: break-all; line-height: 1.45;
+  }
+  .warning-note {
+    padding: 8px 10px; border-left: 3px solid var(--warn);
+    background: rgba(217,160,54,.07); color: var(--ink-dim); font-size: 12px;
+  }
+  .generator-bar {
+    display: flex; align-items: end; gap: 8px; flex-wrap: wrap;
+    padding: 10px; margin-bottom: 12px; border: 1px solid var(--line);
+    border-radius: var(--radius); background: var(--bg);
+  }
+  .generator-bar label { color: var(--ink-dim); font-size: 11px; }
+  .generator-bar input {
+    display: block; width: 110px; margin-top: 3px; padding: 5px 7px;
+    color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+    border-radius: 4px; font-family: var(--font-mono);
+  }
+  .chips { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+  .chip { padding: 3px 8px; border-radius: 999px; font-size: 11px; }
+  .csv-table input.warning { border-color: var(--warn); background: rgba(217,160,54,.08); }
+  .csv-table input.path-missing { border-color: var(--err); background: rgba(229,72,77,.07); }
+  .profile-badge {
+    display: inline-block; padding: 2px 7px; border-radius: 999px;
+    border: 1px solid var(--line); font-size: 11px; white-space: nowrap;
+  }
+  .profile-badge.ok { color: var(--ok); border-color: rgba(70,179,126,.5); }
+  .profile-badge.warn { color: var(--warn); border-color: rgba(217,160,54,.5); }
+  .plan-placeholder {
+    display: grid; grid-template-columns: repeat(3, minmax(120px, 1fr)); gap: 8px;
+  }
+  .plan-stat { padding: 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
+  .plan-stat b { display: block; color: var(--ink); font: 18px var(--font-mono); }
+  .plan-stat span { color: var(--ink-dim); font-size: 11px; }
+  .ref-status { min-width: 190px; }
+  .ref-status-line { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
+  .ref-status audio { width: 180px; height: 28px; display: block; }
+  .path-badge {
+    display: inline-block; padding: 2px 7px; border-radius: 999px;
+    border: 1px solid var(--line); font-size: 11px; white-space: nowrap;
+  }
+  .path-badge.ok { color: var(--ok); border-color: rgba(70,179,126,.5); }
+  .path-badge.fail { color: var(--err); border-color: rgba(229,72,77,.55); }
+  .path-badge.pending { color: var(--warn); border-color: rgba(217,160,54,.55); }
+
+  /* ===== 紀錄查詢 ===== */
+  .log-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .log-tab.active { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+  .log-filters { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .log-filters label { color: var(--ink-dim); font-size: 11px; }
+  .log-filters input, .log-filters select {
+    display: block; min-width: 145px; margin-top: 3px; padding: 6px 8px;
+    color: var(--ink); background: var(--bg); border: 1px solid var(--line);
+    border-radius: 4px; font: 12px var(--font-mono);
+  }
+  .log-table-wrap { max-height: calc(100vh - 310px); overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+  .log-table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--bg); font: 11px var(--font-mono); }
+  .log-table th { position: sticky; top: 0; z-index: 2; padding: 7px 8px; text-align: left; background: var(--panel); border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .log-table th button { padding: 2px 5px; border: 0; font: inherit; color: var(--ink-dim); }
+  .log-table td { max-width: 340px; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .log-table td.log-error { color: var(--err); }
+  .log-table td.log-traceback { white-space: normal; max-width: none; padding: 10px; background: #101419; }
+  .log-traceback pre { max-height: 320px; overflow: auto; margin: 8px 0 0; color: var(--ink-dim); font: 11px/1.5 var(--font-mono); white-space: pre-wrap; word-break: break-all; }
+  .log-pager { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 10px; color: var(--ink-dim); font: 11px var(--font-mono); }

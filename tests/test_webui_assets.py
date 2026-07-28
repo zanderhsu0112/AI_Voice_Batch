@@ -2,16 +2,31 @@
 
 from __future__ import annotations
 
+import hashlib
+import re
 import sys
 from pathlib import Path
 
 from fastapi.testclient import TestClient
+
+from webui_source import read_webui_css, read_webui_html
 
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT_DIR / 'src'))
 
 from webui.app import create_app
+
+
+CSS_ASSETS = (
+    'core.css',
+    'workspaces.css',
+    'jobs-and-tables.css',
+    'settings.css',
+    'audio.css',
+    'project-tree.css',
+)
+ORIGINAL_CSS_SHA256 = '9a1843da88a3d080f2889482271cc7a8ed87b19e13a6ea5fed9b49376a08d2dc'
 
 
 def test_static_mount_is_local_and_rejects_parent_traversal() -> None:
@@ -23,3 +38,22 @@ def test_static_mount_is_local_and_rejects_parent_traversal() -> None:
     assert static_routes[0].path == '/static'
     assert client.get('/static/not-found.css').status_code == 404
     assert client.get('/static/%2e%2e/index.html').status_code == 404
+
+
+def test_css_assets_preserve_original_bytes_order_and_local_delivery() -> None:
+    '''CSS 僅按頂層區段搬移，串接後必須與原內嵌內容完全一致。'''
+    html = read_webui_html()
+    paths = tuple(
+        re.findall(r'<link rel="stylesheet" href="/static/css/([^"]+\.css)">', html)
+    )
+    css = read_webui_css()
+
+    assert paths == CSS_ASSETS
+    assert '<style>' not in html
+    assert hashlib.sha256(css.encode('utf-8')).hexdigest() == ORIGINAL_CSS_SHA256
+
+    client = TestClient(create_app())
+    for name in CSS_ASSETS:
+        response = client.get(f'/static/css/{name}')
+        assert response.status_code == 200
+        assert response.headers['content-type'].startswith('text/css')

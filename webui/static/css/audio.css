@@ -1,0 +1,193 @@
+
+  /* ===== 成品試聽 ===== */
+  .production-filters { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .production-filters label { color: var(--ink-dim); font-size: 11px; }
+  .production-filters input, .production-filters select {
+    display: block; min-width: 170px; margin-top: 3px; padding: 6px 8px;
+    color: var(--ink); background: var(--bg); border: 1px solid var(--line);
+    border-radius: 4px; font: 12px var(--font-mono);
+  }
+  .production-character + .production-character { margin-top: 14px; }
+  .production-character-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+  .production-character-head h3 { margin: 0; font: 14px var(--font-mono); }
+  /* v1.1.1 G2：畫廊列＝列首（line_id＋台詞單行截斷＋情緒＋角色）＋橫排緊湊 take 卡（共用 .candidate-card）。 */
+  .production-line { padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
+  .production-line + .production-line { margin-top: 6px; }
+  .production-line-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+  .production-line-id { flex: none; color: var(--accent); font: 12px var(--font-mono); }
+  .production-emotion { flex: none; padding: 1px 7px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink-dim); font-size: 10px; }
+  .production-text { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .production-takes { display: flex; flex-wrap: wrap; gap: 6px; }
+  .production-takes .take-card { flex: 1 1 380px; min-width: 320px; max-width: 560px; }
+
+  /* ===== 試聽選音 ===== */
+  .audition-layout {
+    display: grid; grid-template-columns: 180px minmax(360px, 1fr) 300px;
+    gap: 12px; align-items: start;
+  }
+  .audition-sidebar, .audition-final { position: sticky; top: 0; }
+  .audition-sidebar {
+    display: none; flex-direction: column; min-height: 0;
+    max-height: calc(100vh - 40px); overflow: hidden;
+  }
+  .audition-layout { grid-template-columns: minmax(360px, 1fr) 300px; }
+  .character-list {
+    display: flex; flex-direction: column; gap: 5px; min-height: 0;
+    overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
+    scrollbar-gutter: stable; padding-right: 4px;
+  }
+  .character-button {
+    width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 3px 8px;
+    text-align: left; padding: 8px 9px; background: var(--bg);
+  }
+  .character-button.active { border-color: var(--accent); background: rgba(240,166,60,.08); }
+  .character-button .count { color: var(--ink-dim); font: 11px var(--font-mono); }
+  .character-button .selection-state { grid-column: 1 / -1; color: var(--ink-dim); font-size: 11px; }
+  .character-button .selection-state.done { color: var(--ok); }
+  .sample-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .sample-tab { font-family: var(--font-mono); padding: 4px 9px; }
+  .sample-tab.active { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+  .audition-text {
+    min-height: 42px; margin-bottom: 10px; padding: 8px 10px;
+    border-left: 3px solid var(--accent); background: rgba(240,166,60,.05);
+  }
+  /* v1.1.1 G1：緊湊卡片——固定高、一行排開、波形即進度條；中繼資料改按需展開浮層。 */
+  /* UX1.1：軌道下限用 min(…, 100%)，窄視窗時軌道不會反而撐得比容器寬；470px 讓整列（含「設為正式音色」）在最窄一欄仍排得下。 */
+  .candidate-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(470px, 100%), 1fr)); gap: 8px; }
+  .candidate-window-bar {
+    grid-column: 1 / -1; display: flex; align-items: center; justify-content: center;
+    gap: 8px; padding: 6px; color: var(--ink-dim); font: 11px var(--font-mono);
+    border: 1px dashed var(--line); border-radius: var(--radius);
+  }
+  .candidate-card {
+    position: relative; min-width: 0; min-height: 72px; padding: 8px 10px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg);
+    cursor: pointer; transition: border-color 120ms, background 120ms;
+  }
+  .candidate-card:hover { border-color: rgba(240,166,60,.55); }
+  .candidate-card.focused { border-color: var(--accent); background: rgba(240,166,60,.045); }
+  .candidate-card.selected { box-shadow: inset 3px 0 var(--ok); }
+  .candidate-card.playing { box-shadow: inset 3px 0 var(--accent); }
+  .candidate-card.removed-audio-card { cursor: default; color: var(--ink-dim); border-style: dashed; }
+  .removed-audio-status { padding: 3px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--warn); white-space: nowrap; }
+  .candidate-card.heard .name::after {
+    content: "●"; margin-left: 6px; vertical-align: middle;
+    color: var(--accent); opacity: .55; font-size: 8px;
+  }
+  /* UX1.1：檔名屬次要資訊，空間不足時先讓它縮排截斷，優先保住主 CTA 與波形（留下限避免「聽過」圓點被截掉）。 */
+  .candidate-card .name { flex: 0 1 auto; min-width: 64px; max-width: 118px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+  .candidate-card .waveform-shell { flex: 1 1 90px; min-width: 90px; }
+  .candidate-duration { flex: none; min-width: 44px; text-align: right; color: var(--ink-dim); font: 10px var(--font-mono); }
+  .play-button { flex: none; width: 32px; height: 30px; padding: 0; color: var(--accent); font-size: 15px; }
+  .meta-toggle { flex: none; width: 26px; height: 26px; padding: 0; font: italic 12px var(--font-mono); }
+  /* UX6.1：收藏標記——與 A/B 釘選、聽過圓點、重複徽章並存，不搶主 CTA 的琥珀。 */
+  .favourite-toggle { flex: none; width: 26px; height: 26px; padding: 0; color: var(--ink-dim); font-size: 13px; }
+  .favourite-toggle.on { color: var(--accent); border-color: rgba(240,166,60,.55); }
+  .favourite-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 12px; }
+  .favourite-bar label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+  .meta-toggle.open { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+  .audio-download-button { flex: none; min-width: 48px; height: 28px; padding: 0 8px; font-size: 11px; white-space: nowrap; }
+  .audio-download-button:disabled { cursor: wait; }
+  .audio-menu-trigger { flex: none; width: 28px; height: 26px; padding: 0; font-weight: 700; }
+  .audio-card-menu {
+    position: absolute; z-index: 8; top: calc(50% + 16px); right: 6px; min-width: 145px;
+    padding: 5px; border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--panel); box-shadow: 0 8px 22px rgba(0,0,0,.45); cursor: default;
+  }
+  .audio-card-menu[hidden] { display: none; }
+  .audio-card-menu button { width: 100%; border: 0; text-align: left; background: transparent; }
+  .audio-card-menu button:hover, .audio-card-menu button:focus-visible { background: rgba(255,255,255,.06); }
+  /* UX1.1：主 CTA 尺寸一律由「文字＋padding」決定，絕不硬套寬高，才不會被裁切或撐出工具列。 */
+  .candidate-card .finalize-button {
+    flex: none; width: auto; max-width: 100%; margin-top: 0;
+    padding: 5px 9px; font-size: 11px; white-space: nowrap;
+  }
+  .duplicate-badge, .pin-badge {
+    display: inline-block; flex: none; padding: 1px 6px; border: 1px solid rgba(217,160,54,.5);
+    border-radius: 999px; color: var(--warn); font-size: 10px; white-space: nowrap;
+  }
+  .pin-badge { color: var(--accent); border-color: rgba(240,166,60,.55); }
+  .waveform-shell {
+    position: relative; height: 36px; overflow: hidden; border: 1px solid var(--line);
+    border-radius: 4px; background: #11151A; cursor: ew-resize; touch-action: none;
+  }
+  .waveform-shell:hover, .waveform-shell.dragging { border-color: var(--accent); }
+  .waveform { display: block; width: 100%; height: 100%; }
+  .waveform-playhead {
+    position: absolute; z-index: 2; top: 0; bottom: 0; left: 0; width: 1px;
+    background: var(--accent); box-shadow: 0 0 5px rgba(240,166,60,.7);
+    pointer-events: none; transform: translateX(-1px);
+  }
+  .waveform-time {
+    position: absolute; z-index: 3; right: 4px; bottom: 2px; padding: 0 3px;
+    color: var(--ink-dim); background: rgba(17,21,26,.78); pointer-events: none;
+    font: 9px var(--font-mono);
+  }
+  /* 中繼資料浮層：絕對定位、不擠壓相鄰卡（§1.2）。 */
+  .card-meta-pop {
+    position: absolute; z-index: 6; left: 0; right: 0; top: calc(100% + 4px);
+    padding: 8px 10px; border: 1px solid var(--accent); border-radius: var(--radius);
+    background: var(--bg); box-shadow: 0 8px 22px rgba(0,0,0,.45); cursor: default;
+  }
+  .candidate-meta {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 8px;
+    color: var(--ink-dim); font: 10px var(--font-mono);
+  }
+  .candidate-meta .hash { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ab-panel { display: flex; gap: 6px; margin: 9px 0 0; }
+  .ab-slot { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); }
+  .ab-slot.filled { color: var(--accent); border-color: rgba(240,166,60,.55); }
+  .final-fields { display: flex; flex-direction: column; gap: 9px; }
+  .final-fields label { color: var(--ink-dim); font-size: 11px; }
+  .final-fields input, .final-fields textarea {
+    display: block; width: 100%; margin-top: 3px; padding: 7px 8px;
+    color: var(--ink); background: var(--bg); border: 1px solid var(--line);
+    border-radius: 4px; font-family: var(--font-body);
+  }
+  .final-fields textarea { min-height: 82px; resize: vertical; }
+  .final-fields input.mono { font-family: var(--font-mono); font-size: 11px; }
+  .final-fields input:focus, .final-fields textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .selection-save-state { min-height: 20px; color: var(--ink-dim); font-size: 11px; }
+  .selection-save-state.ok { color: var(--ok); }
+  .selection-save-state.err { color: var(--err); }
+  .selection-result-list { display: flex; flex-direction: column; gap: 5px; }
+  .selection-result {
+    display: grid; grid-template-columns: minmax(120px, 180px) 74px 1fr;
+    gap: 8px; padding: 6px 8px; border: 1px solid var(--line);
+    border-radius: 4px; background: var(--bg); font-size: 12px;
+  }
+  .selection-result .status { font-family: var(--font-mono); }
+  .selection-result.applied .status { color: var(--ok); }
+  .selection-result.failed .status { color: var(--err); }
+  .selection-result.blocked .status, .selection-result.skipped .status { color: var(--warn); }
+  .shortcut-hint { color: var(--ink-dim); font-size: 11px; }
+  dialog {
+    max-width: 560px; color: var(--ink); background: var(--panel);
+    border: 1px solid var(--line); border-radius: var(--radius); padding: 18px;
+  }
+  dialog::backdrop { background: rgba(0,0,0,.72); }
+  .shortcut-grid { display: grid; grid-template-columns: 80px 1fr; gap: 7px 14px; }
+  .shortcut-grid kbd { color: var(--accent); font-family: var(--font-mono); }
+  /* UX1.1：舊版直式候選卡遺留的 width:100%／margin-top 已移除——v1.1.1 改為 72px 橫排卡後，
+     這條會讓「設為正式音色」撐成整張卡寬並下移，正是溢框主因；尺寸統一由上面 .candidate-card .finalize-button 決定。 */
+  .finalize-button.current { color: var(--ok); border-color: rgba(70,179,126,.5); }
+  .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  #finalize-dialog { width: min(520px, 92vw); }
+  #finalize-dialog .final-fields { margin-top: 12px; }
+  #finalize-dialog details { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; }
+  #finalize-dialog details > summary { cursor: pointer; color: var(--ink-dim); font-size: 12px; }
+  #finalize-dialog details .final-fields { margin-top: 8px; }
+  .finalize-target {
+    padding: 8px 10px; border-left: 3px solid var(--accent);
+    background: rgba(240,166,60,.05); font: 12px var(--font-mono); word-break: break-all;
+  }
+  @media (max-width: 1100px) {
+    .audition-layout { grid-template-columns: minmax(320px, 1fr); }
+    .audition-final { position: static; grid-column: 1 / -1; }
+  }
+  @media (max-width: 760px) {
+    .audition-layout { grid-template-columns: minmax(0, 1fr); }
+    .audition-sidebar, .audition-final { position: static; grid-column: 1; }
+    .audition-sidebar { max-height: min(38vh, 340px); }
+  }
