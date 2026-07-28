@@ -2,20 +2,33 @@ from __future__ import annotations
 
 import argparse
 import csv
-import json
 import traceback
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from app_config import get_app_config
-from comfy_client import DEFAULT_SERVER, set_execution_start_hook
+from comfy_client import DEFAULT_SERVER
 from engines import DesignVoiceRequest, TTSEngine, get_active_engine
+from generation_runner import (
+    create_progress,
+    finish_run,
+    run_items,
+    start_run,
+)
+from manifest_writer import append_csv_row
 from pipeline_common import (
     build_voice_design_filename as build_filename,
     build_voice_design_seed as build_candidate_seed,
     finalize_engine_wav,
     safe_filename_part,
+)
+from progress_events import (
+    PROGRESS_PREFIX,
+    emit_progress as emit_progress_event,
+    register_execution_phase_hook as register_phase_hook,
+    relative_output_path,
+    report_item_progress,
 )
 from voice_design_rules import normalize_voice_description, voice_description_length_error
 
@@ -30,36 +43,21 @@ ERRORS_CSV = LOG_DIR / "errors.csv"
 # 生成參數改由 app_config 提供（v1.2 P1），內建預設與舊常數 64／20.0 相同。
 DEFAULT_MAX_NEW_TOKENS = get_app_config().get("generation.max_new_tokens")
 DEFAULT_MAX_DURATION_SECONDS = get_app_config().get("generation.max_duration_stage1")
-PROGRESS_PREFIX = "@@PROGRESS "
 
 
 def emit_progress(enabled: bool, event: str, **payload: Any) -> None:
     """旗標開啟時輸出一行機器可讀進度，不影響既有人類輸出。"""
-    if not enabled:
-        return
-    message = {"event": event, **payload}
-    print(PROGRESS_PREFIX + json.dumps(message, ensure_ascii=False, separators=(",", ":")))
+    emit_progress_event(enabled, event, **payload)
 
 
 def register_execution_phase_hook(progress: dict[str, Any]) -> None:
     """UX3.2：ComfyUI 開始執行第一張圖時回報一次相位事件；同一輪只回報一次。"""
-    state = {"notified": False}
-
-    def on_execution_start(_prompt_id: str) -> None:
-        if state["notified"]:
-            return
-        state["notified"] = True
-        emit_progress(progress["enabled"], "phase", phase="executing")
-
-    set_execution_start_hook(on_execution_start)
+    register_phase_hook(progress, emitter=emit_progress)
 
 
 def progress_output_path(path: Path) -> str:
     """將進度事件的輸出路徑正規化成專案相對 POSIX 路徑。"""
-    try:
-        return path.relative_to(ROOT_DIR).as_posix()
-    except ValueError:
-        return path.as_posix()
+    return relative_output_path(path, ROOT_DIR)
 
 
 def report_candidate_progress(
@@ -71,22 +69,14 @@ def report_candidate_progress(
     error: Exception | None = None,
 ) -> None:
     """為一個候選遞增 index，並且只輸出一筆完成或失敗事件。"""
-    progress["index"] += 1
-    common = {
-        "index": progress["index"],
-        "total": progress["total"],
-        "character_id": str(row.get("character_id", "")),
-        "output_path": progress_output_path(output_path),
-    }
-    if error is not None:
-        progress["failed"] += 1
-        emit_progress(progress["enabled"], "item_error", **common, error=str(error))
-        return
-    if status == "skipped_exists":
-        progress["skipped"] += 1
-    else:
-        progress["generated"] += 1
-    emit_progress(progress["enabled"], "item_done", **common, status=status)
+    report_item_progress(
+        progress,
+        character_id=str(row.get("character_id", "")),
+        output_path=progress_output_path(output_path),
+        status=status,
+        error=error,
+        emitter=emit_progress,
+    )
 
 
 def load_voice_design() -> list[dict[str, Any]]:
@@ -168,26 +158,6 @@ def build_output_path(row: dict[str, Any], candidate_number: int) -> Path:
     """建立候選音色在 out/voice_design_candidates 底下的輸出路徑。"""
     character_id = safe_filename_part(row["character_id"])
     return OUT_DIR / character_id / build_filename(row, candidate_number)
-
-
-def append_csv_row(path: Path, fieldnames: list[str], row: dict[str, Any]) -> None:
-    """用 utf-8-sig 追加一列 CSV；新檔案會先寫入表頭。
-
-    既有檔案沿用其原表頭欄序（additive 欄位不遷移舊檔，缺欄視為預設值），避免新舊列欄位錯位。
-    """
-    path.parent.mkdir(parents=True, exist_ok=True)
-    should_write_header = not path.exists()
-    if not should_write_header:
-        with path.open("r", encoding="utf-8-sig", newline="") as file:
-            existing_header = next(csv.reader(file), None)
-        if existing_header:
-            fieldnames = existing_header
-
-    with path.open("a", encoding="utf-8-sig", newline="") as file:
-        writer = csv.DictWriter(file, fieldnames=fieldnames)
-        if should_write_header:
-            writer.writeheader()
-        writer.writerow({fieldname: row.get(fieldname, "") for fieldname in fieldnames})
 
 
 def write_manifest(
@@ -348,29 +318,16 @@ def main() -> None:
         write_error({}, "", "", error)
         return
 
-    progress = {
-        "enabled": args.progress_json,
-        "index": 0,
-        "total": sum(int(row["audition_count"]) for row in voice_design),
-        "generated": 0,
-        "skipped": 0,
-        "failed": 0,
-    }
-    emit_progress(progress["enabled"], "run_start", total=progress["total"])
-    # UX3.2：run_start 之後、第一筆結果之前這段沉默期，再細分成「已送出等待 ComfyUI 接手」
-    # 與「ComfyUI 已開始執行」兩個相位，讓等待有依據可判斷而非全靠猜測。
-    emit_progress(progress["enabled"], "phase", phase="queued")
-    register_execution_phase_hook(progress)
-    for row in voice_design:
-        generate_row(engine, row, progress)
-    set_execution_start_hook(None)
-    emit_progress(
-        progress["enabled"],
-        "run_summary",
-        generated=progress["generated"],
-        skipped=progress["skipped"],
-        failed=progress["failed"],
+    progress = create_progress(
+        args.progress_json,
+        sum(int(row["audition_count"]) for row in voice_design),
     )
+    start_run(progress, emitter=emit_progress)
+    run_items(
+        voice_design,
+        lambda row: generate_row(engine, row, progress),
+    )
+    finish_run(progress, emitter=emit_progress)
 
 
 if __name__ == "__main__":

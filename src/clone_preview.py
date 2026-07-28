@@ -4,22 +4,25 @@ from __future__ import annotations
 
 import argparse
 import csv
-import hashlib
-import json
 import traceback
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-import soundfile
-
 from app_config import get_app_config
-from comfy_client import DEFAULT_SERVER, set_execution_start_hook
+from audio_validation import readable_audio_metadata
+from comfy_client import DEFAULT_SERVER
 from engines import SynthesizeRequest, TTSEngine, get_active_engine
+from generation_runner import create_progress, finish_run, start_run
+from manifest_writer import append_csv_row
 from pipeline_common import (
     build_clone_preview_seed,
     finalize_engine_wav,
     safe_filename_part,
+)
+from progress_events import (
+    PROGRESS_PREFIX,
+    emit_progress as emit_progress_event,
 )
 from webui.security import PathSecurity
 
@@ -31,30 +34,11 @@ PREVIEW_LOG_CSV = OUT_DIR / 'preview_log.csv'
 ERRORS_CSV = ROOT_DIR / 'logs' / 'errors.csv'
 MAX_NEW_TOKENS = get_app_config().get('generation.max_new_tokens')
 MAX_DURATION_SECONDS = get_app_config().get('generation.max_duration_stage2')
-PROGRESS_PREFIX = '@@PROGRESS '
 
 
 def emit_progress(enabled: bool, event: str, **payload: Any) -> None:
     '''旗標開啟時輸出 Web UI 可逐行解析的進度。'''
-    if enabled:
-        message = {'event': event, **payload}
-        print(PROGRESS_PREFIX + json.dumps(message, ensure_ascii=False, separators=(',', ':')))
-
-
-def append_csv_row(path: Path, fieldnames: list[str], row: dict[str, Any]) -> None:
-    '''以 utf-8-sig 追加 CSV；既有檔案沿用原表頭，避免 additive 欄錯位。'''
-    path.parent.mkdir(parents=True, exist_ok=True)
-    write_header = not path.exists()
-    if not write_header:
-        with path.open('r', encoding='utf-8-sig', newline='') as file:
-            existing_header = next(csv.reader(file), None)
-        if existing_header:
-            fieldnames = existing_header
-    with path.open('a', encoding='utf-8-sig', newline='') as file:
-        writer = csv.DictWriter(file, fieldnames=fieldnames, extrasaction='ignore')
-        if write_header:
-            writer.writeheader()
-        writer.writerow({field: row.get(field, '') for field in fieldnames})
+    emit_progress_event(enabled, event, **payload)
 
 
 def load_profile(character_id: str, path: Path | None = None) -> dict[str, str]:
@@ -105,23 +89,13 @@ def resolve_ref_audio(profile: dict[str, Any], root_dir: Path | None = None) -> 
 
 def output_metadata(path: Path, root_dir: Path | None = None) -> dict[str, Any]:
     '''回傳共用試聽卡需要的音訊中繼資料與 sha256。'''
-    info = soundfile.info(str(path))
-    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    metadata = readable_audio_metadata(path)
     effective_root = root_dir or ROOT_DIR
     try:
         relative = path.relative_to(effective_root).as_posix()
     except ValueError:
         relative = path.as_posix()
-    return {
-        'output_path': relative,
-        'name': path.name,
-        'duration': round(float(info.duration), 4),
-        'sample_rate': int(info.samplerate),
-        'channels': int(info.channels),
-        'frames': int(info.frames),
-        'sha256': digest,
-        'hash12': digest[:12],
-    }
+    return {'output_path': relative, **metadata}
 
 
 def write_preview_log(
@@ -278,12 +252,8 @@ def main() -> int:
     args = parse_args()
     character = str(args.character or '').strip()
     profile: dict[str, str] = {}
-    emit_progress(args.progress_json, 'run_start', total=1)
-    # UX3.2：克隆試聽同樣是「送出後長時間沉默」的情境，沿用相同的相位標記。
-    emit_progress(args.progress_json, 'phase', phase='queued')
-    set_execution_start_hook(
-        lambda _prompt_id: emit_progress(args.progress_json, 'phase', phase='executing')
-    )
+    progress = create_progress(args.progress_json, 1)
+    start_run(progress, emitter=emit_progress)
     try:
         profile = build_preview_profile(
             character,
@@ -306,7 +276,9 @@ def main() -> int:
             character_id=character,
             error=str(error),
         )
-        emit_progress(args.progress_json, 'run_summary', generated=0, skipped=0, failed=1)
+        progress['index'] = 1
+        progress['failed'] = 1
+        finish_run(progress, emitter=emit_progress)
         print(f'克隆試聽失敗，已寫入 logs/errors.csv：{error}')
         return 1
 
@@ -318,7 +290,9 @@ def main() -> int:
         status='generated',
         **metadata,
     )
-    emit_progress(args.progress_json, 'run_summary', generated=1, skipped=0, failed=0)
+    progress['index'] = 1
+    progress['generated'] = 1
+    finish_run(progress, emitter=emit_progress)
     print(f'完成克隆試聽：{metadata["output_path"]}')
     return 0
 

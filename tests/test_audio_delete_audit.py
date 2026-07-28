@@ -12,6 +12,8 @@ def test_audio_runtime_modules_do_not_unlink_or_remove_files() -> None:
     '''生成、引擎與任務清理模組不得直接呼叫 unlink 或 os.remove。'''
     runtime_files = [
         ROOT_DIR / 'src' / 'pipeline_common.py',
+        ROOT_DIR / 'src' / 'output_writer.py',
+        ROOT_DIR / 'src' / 'audio_validation.py',
         ROOT_DIR / 'src' / 'engines' / 'qwen3_comfy.py',
         ROOT_DIR / 'src' / 'engines' / 'stub_api_engine.py',
         ROOT_DIR / 'src' / 'test_one_line.py',
