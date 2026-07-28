@@ -70,6 +70,11 @@ D:\AI_Voice_Batch\
 │   ├── clone_preview.py           # v1.3 單句克隆試聽；只寫 preview_log，不進 production manifest
 │   ├── comfy_client.py            # ComfyUI HTTP/WebSocket API 客戶端（見 §5.4）
 │   ├── pipeline_common.py         # 兩階段共用檔名清理、組字與穩定 seed
+│   ├── generation_runner.py       # 三支生成程式共用 item lifecycle、取消、計數與 summary
+│   ├── progress_events.py         # 共用 @@PROGRESS 事件協議
+│   ├── output_writer.py           # 不覆蓋落地、轉檔與暫存音訊回收
+│   ├── manifest_writer.py         # manifest／errors 相容 CSV append
+│   ├── audio_validation.py        # 共用音訊 header／格式／時長驗證
 │   ├── test_one_line.py           # 單句冒煙測試（Dylan 音色，輸出 out/test_one_line.wav）
 │   └── webui\                     # Web 控制台後端；projects.py 管理專案 membership（見 §11.3、§15）
 │
@@ -78,7 +83,7 @@ D:\AI_Voice_Batch\
 │   └── static\
 │       ├── css\                   # 6 個依原順序載入的本機樣式檔
 │       └── js\                    # 11 個依原順序執行的本機腳本
-├── tests\                         # pytest 自動測試（66+ 項）
+├── tests\                         # pytest 自動測試（300+ 項）
 │
 ├── data\
 │   ├── projects.json              # 專案顯示資料與單一角色 membership；不含流程完成度
@@ -229,20 +234,21 @@ CLI：`python src/run_pipeline.py {check|status|voice-design|apply-selection|pro
 - **`review`**：只重新產生兩個 HTML 試聽頁。
 - **HTML 試聽頁**（`render_audio_table`）：表格含 檔案路徑 / `<audio controls>` / 長度 / 取樣率 / 聲道 / sha256 前12碼 hash / 重複標記（同 hash 出現多次標「是」）。
 
-### 5.2 `src/batch_voice_design.py` — 階段①（約 340 行）
+### 5.2 `src/batch_voice_design.py` — 階段①
 
 - 讀 `voice_design.csv`（含留空沿用邏輯、逐列驗證，錯誤訊息帶列號）。
 - 每列 × `audition_count` 個 candidate；輸出已存在 → skip 記 `skipped_exists`。
 - **seed 穩定化**：`sha256(voice_id|character_id|candidate_number)` 前 15 hex 轉 int，確保重跑同 candidate seed 相同、不同 candidate seed 不同。
 - 用 `replace_workflow_fields()` 把 workflow 裡的 `text`（=audition_text）、`filename_prefix`、`voice_instruction`/`voice_design_prompt`（=prompt）、`seed`、`max_new_tokens`（預設 **64**）遞迴替換後送 ComfyUI。
-- 下載結果：取 history 第一個 audio 輸出，若非 wav 用 `soundfile` 轉檔；**長度 > 20 秒視為生成雜音直接報錯**（`DEFAULT_MAX_DURATION_SECONDS = 20.0`）。先寫 `*.__comfy_tmp*` 暫存檔再 rename，失敗時清掉暫存。
+- 下載結果：取 history 第一個 audio 輸出，若非 wav 用 `soundfile` 轉檔；**長度 > 20 秒視為生成雜音直接報錯**（`DEFAULT_MAX_DURATION_SECONDS = 20.0`）。先寫 `*.__comfy_tmp*` 暫存檔再 rename，失敗／取消時只允許把暫存音訊移入 `out/trash/`。
 
-### 5.3 `src/batch_generate_from_profile.py` — 階段②（約 410 行）
+### 5.3 `src/batch_generate_from_profile.py` — 階段②
 
 - 讀 `script.csv` + `voice_profiles.csv`；每句台詞用 `find_profile()` 找同 character_id 的第一筆 profile，找不到記 error 跳下一句。
 - **reference 音檔上傳方式**（v1.2 P2 起雙模式，依 `comfy.ref_upload_mode`）：檔名規則統一為 `{profile_id}_{sha256(路徑)前10碼}{副檔名}`；**`http`（預設）**＝先以 `GET /view?type=input` 檢查同名檔（同大小→沿用不重傳、不同大小→報錯不覆蓋），再以 `POST /upload/image` 上傳進 input 目錄，本機與遠端 ComfyUI 一體適用（上傳後驗證回傳檔名一致，防 ComfyUI 重名自動改名）；**`copy`**＝複製到 `comfy.input_dir`（防呆語意相同），供離線或特殊安裝。
 - workflow 替換：`text`/`target_text`（台詞）、`ref_text`/`reference_text`/`prompt_text`（多欄位名相容不同 workflow）、`language`/`target_language`、`instruct`（=emotion 欄位）、`seed`（`sha256(line_id|character_id|profile_id|take)`）、`max_new_tokens=64`。另用 `replace_load_audio_filename()` 只改 **LoadAudio 節點**的 `audio` 欄位（避免破壞節點連線）。
 - 音長上限 **30 秒**（`DEFAULT_MAX_DURATION_SECONDS = 30.0`），其餘下載/防覆蓋邏輯同階段①。
+- 三支生成程式共用 `generation_runner.py` 的 item lifecycle／計數／取消／summary、`progress_events.py` 的事件協議、`output_writer.py` 的暫存與不覆蓋落地、`manifest_writer.py` 的 BOM／欄位相容 append，以及 `audio_validation.py` 的 header／長度檢查。各階段 workflow replacement、request 組裝、parser、上限與 preview 隔離仍留在原程式。
 
 ### 5.4 `src/comfy_client.py` — ComfyUI API 客戶端（約 245 行）
 
@@ -346,7 +352,7 @@ run_pipeline.bat review
 
 ## 10. 給 AI 的修改指引
 
-- 修改生成邏輯 → 動 `batch_voice_design.py`（階段①）或 `batch_generate_from_profile.py`（階段②）；兩檔有大量平行結構（`safe_filename_part`、`append_csv_row`、`save_comfy_audio_as_wav` 幾乎相同），改一邊時考慮同步另一邊，或提案抽共用模組。
+- 修改階段特有 workflow／request／parser → 動 `batch_voice_design.py`、`batch_generate_from_profile.py` 或 `clone_preview.py`；修改 item lifecycle、progress、CSV append、音訊驗證或輸出落地時，優先修改既有共用模組並回歸三支程式。
 - 修改流程編排 / 檢查 / HTML 頁 → 動 `run_pipeline.py`。
 - 修改 ComfyUI 通訊 → 動 `comfy_client.py`（注意 `replace_workflow_fields` 是「遞迴依 key 名全域替換」，新增欄位時只要 workflow 節點 inputs 有那個 key 名就會被換掉）。
 - 新增 CSV 欄位 → 同步更新：對應 loader 的 `required_columns`、`run_pipeline.py` 的 `print_check` 檢查清單、相關 fieldnames；**additive 欄位**（如 `engine`／`ref_source`）不列入 required 或 check 必填，csv_store 以 `optional_columns` 宣告讓舊檔可讀；會重寫該 CSV 的 fieldnames 必須保留 additive 欄。
@@ -417,7 +423,12 @@ v1.1 依 `docs/archive/WEBUI_UX_TASKS.md` 完成 UX 簡化：角色為中心、�
 - `src/voice_design_rules.py`：一般 UI、專家 UI、CSV API 與階段①共用的音色描述正規化、Unicode 計數與長度上限。
 - `src/webui/ref_audio.py`：multipart 參考音檔上傳、格式驗證、單聲道／PCM16 正規化、hash 去重與不覆寫落地。
 - `src/clone_preview.py`：讀取正式 profile 或未定案 ref 參數，經 active 引擎產生 30 秒內單句試聽，只寫 `out/clone_preview/preview_log.csv`。
-- `src/pipeline_common.py`：兩階段共用檔名清理、檔名組字與穩定 seed。
+- `src/pipeline_common.py`：兩階段共用檔名清理、檔名組字、穩定 seed 與相容 re-export。
+- `src/generation_runner.py`：共用 run start／逐項執行／取消／generated、skipped、failed 計數與 summary。
+- `src/progress_events.py`：共用 `@@PROGRESS` 的 run／phase／item／summary 事件。
+- `src/output_writer.py`：Comfy 輸出下載、轉檔、暫存、原子 rename、skip-exists 與暫存音訊移入回收站。
+- `src/manifest_writer.py`：保留既有欄位順序與 BOM 的 manifest／errors CSV append。
+- `src/audio_validation.py`：WAV／音訊 header、格式、時長與可讀性驗證。
 
 任務 API 支援 `voice_design`、`production`、`clone_preview`、`test_one_line`、`review`（`v1`／`v2` 已於 v1.2 Phase C 退役）；同時間只執行一個任務。生成任務以 `@@PROGRESS` 協議回報 generated／skipped／failed；取消會中斷 ComfyUI、停止子行程並把 `__comfy_tmp` 移入回收站。`test_one_line.wav` 已存在時拒絕覆蓋。
 

@@ -28,6 +28,7 @@
 
 | 文件 | 內容 |
 |---|---|
+| [現行架構邊界](ARCHITECTURE.md) | 前端、routers、services、pipeline、資料與音訊安全責任 |
 | [專案工作樹設計與 QA](PROJECT_TREE_DESIGN_QA.md) | `projects.json`、workspace context、project API、角色生命週期與 E2E |
 | [音色工作區整合 QA](VOICE_WORKSPACE_INTEGRATION_QA.md) | 音色 state、rename／delete／restore 與掃描失效 |
 | [引擎擴充指南](ADDING_ENGINES.md) | Qwen3 ComfyUI、泛用 workflow 與 API 型引擎 |
@@ -40,14 +41,16 @@ FastAPI endpoint 摘要與現行後端責任見 `PROJECT_OVERVIEW.md` §11.3；P
 |---|---|
 | [清理前基線](qa/CLEANUP_BASELINE.md) | Phase 0 架構、測試、效能與不可退化清單 |
 | [完整盤點與風險報告](qa/CLEANUP_INVENTORY.md) | Phase 1 檔案分類、死碼候選、Phase 2～8 計畫 |
+| [完整回歸報告](qa/CLEANUP_REGRESSION.md) | Phase 0～8 pytest、CLI、API、音訊／工作資料不變與未測項目 |
 | [前端資產拆分與 QA](qa/FRONTEND_ASSET_SPLIT_QA.md) | Phase 3 CSS／JS 搬移、凍結雜湊、自動 gate 與人工 E2E |
 | [後端 Router／Service 拆分與 QA](qa/BACKEND_ROUTER_SERVICE_QA.md) | Phase 4 route／OpenAPI 契約、領域邊界、rollback 與完整 gate |
 | [相容層、Stub 與歷史程式稽核](qa/COMPATIBILITY_AUDIT.md) | Phase 6 character labels、舊 hash、引擎範本與 v1／v2 保留決策 |
+| [效能總報告](qa/PERFORMANCE_REPORT.md) | 基線、瓶頸證據、前後數據、風險、回復與 UI 不變決策 |
 | [效能優化與回歸紀錄](qa/PERFORMANCE_OPTIMIZATION_QA.md) | Phase 7 增量 WAV metadata 快取、失效矩陣、前後量測與保留決策 |
 | [儲存空間盤點與安全建議](qa/STORAGE_INVENTORY_PHASE8.md) | Phase 8 out／trash／backups／logs／ref／duplicate／歷史輸出唯讀盤點 |
 | [盤點報表索引](../reports/cleanup_inventory/README.md) | 逐檔 hash、duplicate、引用與測試證據 |
 
-`CLEANUP_REGRESSION.md`、`PERFORMANCE_REPORT.md` 與 pipeline 架構重構文件會在後續 Phase 完成後建立；目前不建立空白占位文件。
+上述文件均已有實際驗證內容，不是空白占位文件。
 
 ## 回收站與儲存清理
 
