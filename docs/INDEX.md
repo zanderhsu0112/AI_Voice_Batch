@@ -44,6 +44,7 @@ FastAPI endpoint 摘要與現行後端責任見 `PROJECT_OVERVIEW.md` §11.3；P
 | [後端 Router／Service 拆分與 QA](qa/BACKEND_ROUTER_SERVICE_QA.md) | Phase 4 route／OpenAPI 契約、領域邊界、rollback 與完整 gate |
 | [相容層、Stub 與歷史程式稽核](qa/COMPATIBILITY_AUDIT.md) | Phase 6 character labels、舊 hash、引擎範本與 v1／v2 保留決策 |
 | [效能優化與回歸紀錄](qa/PERFORMANCE_OPTIMIZATION_QA.md) | Phase 7 增量 WAV metadata 快取、失效矩陣、前後量測與保留決策 |
+| [儲存空間盤點與安全建議](qa/STORAGE_INVENTORY_PHASE8.md) | Phase 8 out／trash／backups／logs／ref／duplicate／歷史輸出唯讀盤點 |
 | [盤點報表索引](../reports/cleanup_inventory/README.md) | 逐檔 hash、duplicate、引用與測試證據 |
 
 `CLEANUP_REGRESSION.md`、`PERFORMANCE_REPORT.md` 與 pipeline 架構重構文件會在後續 Phase 完成後建立；目前不建立空白占位文件。
