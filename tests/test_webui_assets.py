@@ -51,7 +51,11 @@ ORIGINAL_JS_SHA256 = '6b8fef95c4b404d0ea7797eb53c23686740fc0e2847b13de9e8fa0f70c
 def test_static_mount_is_local_and_rejects_parent_traversal() -> None:
     '''靜態掛載必須存在，且不得讀取 webui/static 以外的檔案。'''
     client = TestClient(create_app())
-    static_routes = [route for route in client.app.routes if route.name == 'static']
+    static_routes = [
+        route
+        for route in client.app.routes
+        if getattr(route, 'name', None) == 'static'
+    ]
 
     assert len(static_routes) == 1
     assert static_routes[0].path == '/static'

@@ -73,10 +73,22 @@ ROUTE_CONTRACT = (
 )
 
 
+def _flatten_declared_routes(routes: list[object]) -> list[object]:
+    '''展開 FastAPI include_router 的內部容器，保留實際宣告順序。'''
+    flattened: list[object] = []
+    for route in routes:
+        included = getattr(route, 'original_router', None)
+        if included is not None:
+            flattened.extend(_flatten_declared_routes(list(included.routes)))
+        else:
+            flattened.append(route)
+    return flattened
+
+
 def test_http_and_websocket_route_contract_is_frozen() -> None:
     '''拆分期間不得改變 method、path、route name 或宣告順序。'''
     actual: list[tuple[str, str, str]] = []
-    for route in create_app().routes:
+    for route in _flatten_declared_routes(list(create_app().routes)):
         if isinstance(route, APIRoute):
             methods = sorted(route.methods or ())
             assert len(methods) == 1
