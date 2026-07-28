@@ -26,8 +26,11 @@ class AudioScanner:
         self.candidate_dir = self.root_dir / 'out' / 'voice_design_candidates'
         self.production_dir = self.root_dir / 'out' / 'production'
         self.hash_cache_path = self.root_dir / 'logs' / '.hash_cache.json'
+        self.scan_cache_path = self.root_dir / 'logs' / '.scan_cache.json'
         self._hash_cache = self._load_hash_cache()
+        self._scan_cache = self._load_scan_cache()
         self._cache_changed = False
+        self._scan_cache_changed = False
 
     def _load_hash_cache(self) -> dict[str, str]:
         '''讀取 hash 快取；損壞或不存在時從空快取開始。'''
@@ -43,22 +46,49 @@ class AudioScanner:
         except (OSError, ValueError, TypeError):
             return {}
 
-    def _save_hash_cache(self) -> None:
-        '''用同目錄暫存檔原子更新 hash 快取。'''
-        if not self._cache_changed:
-            return
-        self.hash_cache_path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = self.hash_cache_path.with_name(f'.hash_cache.{uuid.uuid4().hex}.tmp')
+    def _load_scan_cache(self) -> dict[str, dict[str, Any]]:
+        '''讀取增量掃描快取；格式不符時視為空快取。'''
+        if not self.scan_cache_path.exists():
+            return {}
+        try:
+            payload = json.loads(self.scan_cache_path.read_text(encoding='utf-8'))
+            files = payload.get('files', {}) if isinstance(payload, dict) else {}
+            if not isinstance(files, dict):
+                return {}
+            return {
+                str(key): dict(value)
+                for key, value in files.items()
+                if isinstance(key, str) and isinstance(value, dict)
+            }
+        except (OSError, ValueError, TypeError):
+            return {}
+
+    @staticmethod
+    def _write_json_atomically(path: Path, payload: Any) -> None:
+        '''以同目錄暫存檔原子更新非音訊快取。'''
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_name(f'.{path.stem}.{uuid.uuid4().hex}.tmp')
         try:
             temporary.write_text(
-                json.dumps(self._hash_cache, ensure_ascii=False, indent=2, sort_keys=True),
+                json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True),
                 encoding='utf-8',
             )
-            os.replace(temporary, self.hash_cache_path)
-            self._cache_changed = False
+            os.replace(temporary, path)
         finally:
             if temporary.exists():
                 temporary.unlink()
+
+    def _save_hash_cache(self) -> None:
+        '''原子儲存 hash 與增量中繼資料快取。'''
+        if self._cache_changed:
+            self._write_json_atomically(self.hash_cache_path, self._hash_cache)
+            self._cache_changed = False
+        if self._scan_cache_changed:
+            self._write_json_atomically(
+                self.scan_cache_path,
+                {'version': 1, 'files': self._scan_cache},
+            )
+            self._scan_cache_changed = False
 
     @staticmethod
     def _compute_hash(path: Path) -> str:
@@ -69,23 +99,101 @@ class AudioScanner:
                 digest.update(block)
         return digest.hexdigest()
 
-    def _hash_for(self, path: Path, with_hash: bool) -> str:
-        '''優先回快取；只有 with_hash 時才補算缺少的 hash。'''
-        stat = path.stat()
-        key = f'{path.resolve()}|{stat.st_size}|{stat.st_mtime_ns}'
-        cached = self._hash_cache.get(key, '')
-        if cached or not with_hash:
-            return cached
-        digest = self._compute_hash(path)
-        self._hash_cache[key] = digest
-        self._cache_changed = True
-        return digest
+    @staticmethod
+    def _fingerprint_matches(
+        entry: dict[str, Any],
+        *,
+        size: int,
+        mtime_ns: int,
+    ) -> bool:
+        '''確認快取指紋仍與檔案狀態一致。'''
+        return entry.get('size') == size and entry.get('mtime_ns') == mtime_ns
+
+    @staticmethod
+    def _cached_metadata(entry: dict[str, Any]) -> dict[str, Any] | None:
+        '''只接受欄位完整且型別可轉換的音訊中繼資料。'''
+        metadata = entry.get('metadata')
+        if not isinstance(metadata, dict):
+            return None
+        try:
+            return {
+                'duration': round(float(metadata['duration']), 4),
+                'sample_rate': int(metadata['sample_rate']),
+                'channels': int(metadata['channels']),
+                'frames': int(metadata['frames']),
+            }
+        except (KeyError, TypeError, ValueError):
+            return None
+
+    def _legacy_hash(
+        self,
+        path: Path,
+        *,
+        size: int,
+        mtime_ns: int,
+    ) -> tuple[str, str]:
+        '''讀取既有絕對路徑 hash 快取，維持舊版相容性。'''
+        key = f'{path.resolve()}|{size}|{mtime_ns}'
+        return key, self._hash_cache.get(key, '')
 
     def invalidate_cache(self) -> None:
-        '''清空掃描 hash 快取；角色移動或還原後由 API 明確呼叫。'''
+        '''清除全部音訊掃描快取，供系統級維護動作使用。'''
         self._hash_cache.clear()
+        self._scan_cache.clear()
         self._cache_changed = True
+        self._scan_cache_changed = True
         self._save_hash_cache()
+
+    def invalidate_characters(self, character_ids: list[str] | tuple[str, ...]) -> None:
+        '''只清除指定角色的候選與正式音檔快取。'''
+        safe_names = {
+            safe_filename_part(str(character_id).strip())
+            for character_id in character_ids
+            if str(character_id).strip()
+        }
+        if not safe_names:
+            return
+        relative_prefixes = tuple(
+            prefix
+            for safe_name in safe_names
+            for prefix in (
+                f'out/voice_design_candidates/{safe_name}/',
+                f'out/production/{safe_name}/',
+            )
+        )
+        removed_scan = [
+            key for key in self._scan_cache
+            if key.startswith(relative_prefixes)
+        ]
+        for key in removed_scan:
+            del self._scan_cache[key]
+        absolute_prefixes = tuple(
+            str((self.root_dir / prefix).resolve()) + os.sep
+            for safe_name in safe_names
+            for prefix in (
+                Path('out') / 'voice_design_candidates' / safe_name,
+                Path('out') / 'production' / safe_name,
+            )
+        )
+        removed_hash = [
+            key for key in self._hash_cache
+            if key.split('|', 1)[0].startswith(absolute_prefixes)
+        ]
+        for key in removed_hash:
+            del self._hash_cache[key]
+        self._scan_cache_changed = self._scan_cache_changed or bool(removed_scan)
+        self._cache_changed = self._cache_changed or bool(removed_hash)
+        self._save_hash_cache()
+
+    def _prune_scan_cache(self, prefix: str, seen_paths: set[str]) -> None:
+        '''移除指定掃描領域內已不存在或已排除的路徑。'''
+        stale = [
+            key for key in self._scan_cache
+            if key.startswith(prefix) and key not in seen_paths
+        ]
+        for key in stale:
+            del self._scan_cache[key]
+        self._scan_cache_changed = self._scan_cache_changed or bool(stale)
 
     @staticmethod
     def _safe_scan_file(path: Path, allowed_root: Path) -> bool:
@@ -98,19 +206,51 @@ class AudioScanner:
             return False
 
     def _audio_item(self, path: Path, with_hash: bool) -> dict[str, Any] | None:
-        '''讀取單一 wav header 與可選 hash；損壞音檔略過。'''
+        '''以檔案指紋重用 WAV header，必要時才計算內容 hash。'''
         try:
-            info = soundfile.info(str(path))
-            digest = self._hash_for(path, with_hash)
+            relative_path = path.relative_to(self.root_dir).as_posix()
+            stat = path.stat()
+            entry = self._scan_cache.get(relative_path, {})
+            fingerprint_matches = self._fingerprint_matches(
+                entry,
+                size=stat.st_size,
+                mtime_ns=stat.st_mtime_ns,
+            )
+            metadata = self._cached_metadata(entry) if fingerprint_matches else None
+            legacy_key, legacy_digest = self._legacy_hash(
+                path,
+                size=stat.st_size,
+                mtime_ns=stat.st_mtime_ns,
+            )
+            digest = str(entry.get('sha256') or '') if fingerprint_matches else ''
+            digest = digest or legacy_digest
+            if metadata is None:
+                info = soundfile.info(str(path))
+                metadata = {
+                    'duration': round(float(info.duration), 4),
+                    'sample_rate': int(info.samplerate),
+                    'channels': int(info.channels),
+                    'frames': int(info.frames),
+                }
+            if with_hash and not digest:
+                digest = self._compute_hash(path)
+                self._hash_cache[legacy_key] = digest
+                self._cache_changed = True
+            refreshed = {
+                'size': stat.st_size,
+                'mtime_ns': stat.st_mtime_ns,
+                'metadata': metadata,
+                'sha256': digest,
+            }
+            if entry != refreshed:
+                self._scan_cache[relative_path] = refreshed
+                self._scan_cache_changed = True
         except (OSError, RuntimeError, ValueError):
             return None
         return {
-            'path': path.relative_to(self.root_dir).as_posix(),
+            'path': relative_path,
             'name': path.name,
-            'duration': round(float(info.duration), 4),
-            'sample_rate': int(info.samplerate),
-            'channels': int(info.channels),
-            'frames': int(info.frames),
+            **metadata,
             'sha256': digest,
             'hash12': digest[:12] if digest else '',
         }
@@ -193,6 +333,7 @@ class AudioScanner:
             safe_filename_part(character): character for character in active_characters
         }
         items: list[dict[str, Any]] = []
+        seen_paths: set[str] = set()
         if self.candidate_dir.exists():
             for path in sorted(self.candidate_dir.rglob('*.wav')):
                 if (
@@ -201,6 +342,7 @@ class AudioScanner:
                     or not self._safe_scan_file(path, self.candidate_dir)
                 ):
                     continue
+                seen_paths.add(path.relative_to(self.root_dir).as_posix())
                 parsed = self._parse_candidate_name(path)
                 audio = self._audio_item(path, with_hash)
                 if not parsed or audio is None:
@@ -230,6 +372,7 @@ class AudioScanner:
         )
         self._mark_duplicates(items)
         groups = self._group_candidates(items)
+        self._prune_scan_cache('out/voice_design_candidates/', seen_paths)
         self._save_hash_cache()
         return self._result(items, groups)
 
@@ -293,6 +436,7 @@ class AudioScanner:
             safe_filename_part(character): character for character in active_characters
         }
         items: list[dict[str, Any]] = []
+        seen_paths: set[str] = set()
         if self.production_dir.exists():
             for path in sorted(self.production_dir.rglob('*.wav')):
                 if (
@@ -300,6 +444,7 @@ class AudioScanner:
                     or not self._safe_scan_file(path, self.production_dir)
                 ):
                     continue
+                seen_paths.add(path.relative_to(self.root_dir).as_posix())
                 match = re.match(r'^(?P<prefix>.+)_take(?P<take>\d+)$', path.stem)
                 audio = self._audio_item(path, with_hash)
                 if not match or audio is None:
@@ -342,6 +487,7 @@ class AudioScanner:
             ),
         )
         groups = self._group_production(display_items)
+        self._prune_scan_cache('out/production/', seen_paths)
         self._save_hash_cache()
         result = self._result(items, groups)
         result['removed_count'] = len(removed_items)

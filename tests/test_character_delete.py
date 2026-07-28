@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import os
 import sys
 import wave
 from pathlib import Path
@@ -173,7 +174,11 @@ def test_delete_all_and_restore_preserve_manifests_and_everything(tmp_path: Path
         item['character_id'] == 'A'
         for item in client.get('/api/production/plan').json()['items']
     )
-    assert json.loads((tmp_path / 'logs' / '.hash_cache.json').read_text(encoding='utf-8')) == {}
+    hash_cache = json.loads(
+        (tmp_path / 'logs' / '.hash_cache.json').read_text(encoding='utf-8')
+    )
+    assert not any(f'{os.sep}A{os.sep}' in key for key in hash_cache)
+    assert any(f'{os.sep}B{os.sep}' in key for key in hash_cache)
 
     batch_dir = trash.trash_root / payload['batch_id']
     manifest = json.loads((batch_dir / 'trash_manifest.json').read_text(encoding='utf-8'))

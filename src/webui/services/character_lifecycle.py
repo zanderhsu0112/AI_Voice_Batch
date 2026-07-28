@@ -244,6 +244,10 @@ class CharacterLifecycleService:
                 self.scanner,
                 self.manager,
                 failure_log="角色重新命名後清除掃描快取失敗",
+                character_ids=(
+                    str(result.get("previous_character_id") or ""),
+                    str(result.get("character_id") or ""),
+                ),
             )
             cache_invalidated = invalidation.invalidated
             if invalidation.error is not None:
@@ -442,6 +446,7 @@ class CharacterLifecycleService:
             self.scanner,
             self.manager,
             failure_log="角色刪除後清除掃描快取失敗",
+            character_ids=(name,),
         )
         return LifecycleResult(
             {
@@ -512,6 +517,7 @@ class CharacterLifecycleService:
                 self.scanner,
                 self.manager,
                 failure_log="回收站還原後清除掃描快取失敗",
+                character_ids=(str(report.get("character_id") or ""),),
             )
             report["cache_invalidated"] = invalidation.invalidated
             return LifecycleResult(report)

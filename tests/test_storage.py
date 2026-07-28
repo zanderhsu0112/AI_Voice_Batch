@@ -152,6 +152,11 @@ def test_clear_caches_removes_only_regenerable_non_audio(
         'logs/.hash_cache.json',
         b'{}',
     )
+    scan_cache = _write_file(
+        tmp_path,
+        'logs/.scan_cache.json',
+        b'{"version": 1, "files": {}}',
+    )
     protected_audio = _write_file(
         tmp_path,
         'blocked/__pycache__/unexpected.wav',
@@ -163,9 +168,10 @@ def test_clear_caches_removes_only_regenerable_non_audio(
 
     assert not removable.exists()
     assert not hash_cache.exists()
+    assert not scan_cache.exists()
     assert protected_audio.exists()
     assert hashlib.sha256(protected_audio.read_bytes()).hexdigest() == audio_hash
-    assert result['removed_files'] == 2
+    assert result['removed_files'] == 3
     assert len(result['errors']) == 1
     assert '內含非預期音訊，已跳過' in result['errors'][0]
 

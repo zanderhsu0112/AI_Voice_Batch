@@ -436,6 +436,7 @@ v1.3 R5 doctor 沿用原六大面向並同步供 CLI `check` 與 Web 卡片：�
 - `/api/audio` 支援 HTTP Range，解析後路徑必須在白名單內且為音訊檔。
 - 波形進入視窗後才解碼；候選超過 200 張時每窗只渲染 60 張。
 - 候選與成品掃描結果保留於前端頁面快取，只由「重新掃描／重新整理」強制刷新。
+- 後端 WAV header 以 `relative_path + size + mtime_ns` 增量快取於 `logs/.scan_cache.json`；指紋改變時重讀 metadata 並在需要時重新計算真實內容 hash。角色改名／刪除／還原只失效該角色，缺少路徑則按候選或 production 領域修剪；`out/trash/` 不在掃描根內。
 - UI 使用系統字體、完整鍵盤焦點框與 `prefers-reduced-motion`，斷網仍可完整載入。
 
 #### 11.4.1 台詞畫廊單檔下載

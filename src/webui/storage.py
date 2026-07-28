@@ -96,7 +96,11 @@ class StorageReporter:
                     total += self._file_size(file_path)
                     count += 1
         # 指定的可再生檔。
-        for relative in ('logs/.hash_cache.json', 'webui_test.log'):
+        for relative in (
+            'logs/.hash_cache.json',
+            'logs/.scan_cache.json',
+            'webui_test.log',
+        ):
             file_path = self.root_dir / relative
             if file_path.is_file():
                 targets.append(file_path)
@@ -427,7 +431,7 @@ class StorageReporter:
         # 可回收：可再生快取（直接清）
         _targets, cache_bytes, cache_count = self._cache_targets()
         categories.append(self._category(
-            'caches', '可再生快取', '__pycache__, *.pyc, .hash_cache.json, webui_test.log',
+            'caches', '可再生快取', '__pycache__, *.pyc, .hash_cache.json, .scan_cache.json, webui_test.log',
             cache_bytes, cache_count, cache_bytes, 'cache_clear',
             '非音訊、可再生；清理後下次掃描自動重建',
         ))
@@ -487,7 +491,7 @@ class StorageReporter:
     # ---- B0：清可再生快取（唯一直接刪除路徑，非音訊、有副檔名防呆）----
 
     def clear_caches(self) -> dict[str, Any]:
-        '''刪除可再生快取（__pycache__／*.pyc／.hash_cache.json／webui_test.log）。
+        '''刪除可再生快取（__pycache__／*.pyc／兩種掃描快取／webui_test.log）。
 
         只碰非音訊、可再生檔；以 _AUDIO_SUFFIXES 防呆，絕不刪音訊。下次掃描會自動重建。
         '''

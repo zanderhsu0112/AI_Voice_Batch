@@ -21,14 +21,18 @@ def invalidate_character_caches(
     manager: JobManager,
     *,
     failure_log: str,
+    character_ids: tuple[str, ...] = (),
 ) -> CacheInvalidationResult:
-    """清除候選、成品與音訊中繼資料共用的掃描快取。
+    """清除指定角色的候選、成品與音訊中繼資料掃描快取。
 
     專案摘要、production plan 與 gallery 都是逐次請求重建，沒有另一份
-    後端持久快取；清除掃描器的 hash 狀態即可讓它們讀到最新檔案集合。
+    後端持久快取。未提供角色時保留系統級全量失效的相容行為。
     """
     try:
-        scanner.invalidate_cache()
+        if character_ids:
+            scanner.invalidate_characters(character_ids)
+        else:
+            scanner.invalidate_cache()
     except OSError as error:
         manager.write_webui_error(f"{failure_log}：{error}")
         return CacheInvalidationResult(False, error)

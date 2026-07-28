@@ -25,6 +25,7 @@ Desktop.ini
 out/
 data/backups/
 logs/.hash_cache.json
+logs/.scan_cache.json
 webui_config.json
 config/app_config.json
 webui_test.log
