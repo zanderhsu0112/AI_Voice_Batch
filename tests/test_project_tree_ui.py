@@ -170,6 +170,7 @@ def test_character_move_menu_dialog_and_drag_share_one_function() -> None:
     )[0]
     assert 'fetch(' not in drag_source
     assert 'moveCharacterToProject(characterId, targetProjectId)' in drag_source
+    assert 'if (targetProjectId === currentValue) return;' in drag_source
 
 
 def test_character_move_success_updates_context_and_offers_bounded_undo() -> None:
@@ -193,6 +194,36 @@ def test_character_move_success_updates_context_and_offers_bounded_undo() -> Non
         assert marker in move_source
 
     assert 'moveHistory' not in html
+
+
+def test_character_move_patches_only_affected_tree_branches() -> None:
+    '''一般移動不得重抓整棵專案樹；只更新本地 payload 與來源／目標分支。'''
+    html = _html()
+    move_source = html.split(
+        'async function moveCharacterToProject(', 1
+    )[1].split(
+        'function beginTreeCharacterNameEdit', 1
+    )[0]
+
+    for marker in (
+        'updateProjectTreeMovePayload(',
+        'patchProjectTreeAfterCharacterMove(',
+        'renderTree: false',
+        'characterButton?.focus({preventScroll: true})',
+        'movePendingCharacters.has(characterId)',
+        'movePendingCharacters.delete(characterId)',
+    ):
+        assert marker in move_source
+    assert 'loadProjects(true)' not in move_source
+
+    patch_source = html.split(
+        'function patchProjectTreeAfterCharacterMove(', 1
+    )[1].split(
+        'function renderCharacterMoveTargets', 1
+    )[0]
+    assert 'data-project-node=' in html
+    assert 'node.outerHTML = html' in patch_source
+    assert 'fetch(' not in patch_source
 
 
 def test_tree_character_rename_reuses_existing_transaction_and_keyboard() -> None:

@@ -1986,6 +1986,7 @@ const projectTreeState = {
   deleteProjectId: "",
   moveCharacterId: "",
   dragCharacterId: "",
+  movePendingCharacters: new Set(),
   suppressClickUntil: 0,
   payload: {projects: [], unassigned_character_ids: [], characters: [], issues: []},
 };
@@ -2178,7 +2179,7 @@ function selectWorkspaceProject(projectId, options = {}) {
       ? remembered
       : "";
   reconcileWorkspaceContext();
-  renderProjectTree();
+  if (options.renderTree !== false) renderProjectTree();
   renderWorkspaceBreadcrumb();
   applyWorkspaceContextToSurfaces();
   if (options.persist !== false) scheduleWorkspaceContextSave();
@@ -2197,7 +2198,7 @@ function selectWorkspaceCharacter(characterId, options = {}) {
   workspaceContext.lastCharacterByProject[workspaceContext.selectedProjectId] = character;
   workspaceContext.expandedProjectIds.add(workspaceContext.selectedProjectId);
   if (options.apply !== false) applyWorkspaceContextToSurfaces();
-  renderProjectTree();
+  if (options.renderTree !== false) renderProjectTree();
   renderWorkspaceBreadcrumb();
   if (options.persist !== false) scheduleWorkspaceContextSave();
   if (options.closeDrawer !== false) closeProjectSidebarDrawer();
@@ -2401,7 +2402,7 @@ function projectTreeVirtualHtml(id, label, items, query) {
   const expanded = query || workspaceContext.expandedProjectIds.has(id);
   const selected = workspaceContext.selectedProjectId === id
     && !workspaceContext.selectedCharacterId;
-  return `<div class="project-tree-node" role="none">
+  return `<div class="project-tree-node" role="none" data-project-node="${escapeAttr(id)}">
     <div class="project-tree-row${selected ? " selected" : ""}" role="treeitem"
       aria-level="1" aria-selected="${selected}" aria-expanded="${!!expanded}"
       data-project-drop-target="${id}">
@@ -2640,6 +2641,83 @@ function moveTargetName(projectId) {
   return projectId ? (projectById(projectId)?.name || "不存在的專案") : "未分類";
 }
 
+function updateProjectTreeMovePayload(characterId, originalProjectId, targetProjectId) {
+  const item = workspaceCharacterItem(characterId);
+  if (!item) return false;
+  for (const project of projectTreeState.payload.projects || []) {
+    project.character_ids = (project.character_ids || [])
+      .filter(id => id !== characterId);
+  }
+  const target = targetProjectId ? projectById(targetProjectId) : null;
+  if (target) target.character_ids.push(characterId);
+  const unassigned = new Set(projectTreeState.payload.unassigned_character_ids || []);
+  if (targetProjectId) unassigned.delete(characterId);
+  else unassigned.add(characterId);
+  projectTreeState.payload.unassigned_character_ids = Array.from(unassigned);
+  item.project_id = targetProjectId || null;
+  for (const projectId of new Set([originalProjectId, targetProjectId].filter(Boolean))) {
+    const project = projectById(projectId);
+    if (!project) continue;
+    const members = (project.character_ids || [])
+      .map(id => workspaceCharacterItem(id))
+      .filter(Boolean);
+    project.character_count = members.length;
+    project.pending_character_count = members.filter(member => member.pending).length;
+  }
+  return true;
+}
+
+function projectTreeBranchHtml(projectId) {
+  const query = projectTreeState.searchQuery.trim().toLocaleLowerCase();
+  if (projectId === WORKSPACE_UNASSIGNED_PROJECT) {
+    const unassigned = new Set(projectTreeState.payload.unassigned_character_ids || []);
+    const items = (projectTreeState.payload.characters || [])
+      .filter(item => unassigned.has(item.character_id));
+    return projectTreeVirtualHtml(WORKSPACE_UNASSIGNED_PROJECT, "未分類", items, query);
+  }
+  const project = projectById(projectId);
+  return project ? projectTreeProjectHtml(project, query, !!project.archived) : "";
+}
+
+function syncProjectTreeSelection() {
+  $("#project-tree").querySelectorAll("[data-tree-project]").forEach(button => {
+    const selected = !workspaceContext.selectedCharacterId
+      && button.dataset.treeProject === workspaceContext.selectedProjectId;
+    const row = button.closest(".project-tree-row");
+    row?.classList.toggle("selected", selected);
+    row?.setAttribute("aria-selected", String(selected));
+  });
+  $("#project-tree").querySelectorAll("[data-tree-character-row]").forEach(row => {
+    const selected = row.dataset.treeCharacterRow === workspaceContext.selectedCharacterId;
+    row.classList.toggle("selected", selected);
+    row.setAttribute("aria-selected", String(selected));
+  });
+}
+
+function patchProjectTreeAfterCharacterMove(originalProjectId, targetProjectId) {
+  if (projectTreeState.searchQuery.trim()) {
+    // 搜尋結果可能讓整個來源或目標節點出現／消失，此時只用現有 payload 本地重繪。
+    renderProjectTree();
+    return;
+  }
+  const branchIds = new Set([
+    originalProjectId || WORKSPACE_UNASSIGNED_PROJECT,
+    targetProjectId || WORKSPACE_UNASSIGNED_PROJECT,
+  ]);
+  for (const projectId of branchIds) {
+    const node = $("#project-tree").querySelector(
+      `[data-project-node="${CSS.escape(projectId)}"]`
+    );
+    const html = projectTreeBranchHtml(projectId);
+    if (!node || !html) {
+      renderProjectTree();
+      return;
+    }
+    node.outerHTML = html;
+  }
+  syncProjectTreeSelection();
+}
+
 function renderCharacterMoveTargets() {
   const host = $("#character-move-list");
   const character = projectTreeState.moveCharacterId;
@@ -2680,6 +2758,8 @@ function openCharacterMoveDialog(characterId) {
 }
 
 async function moveCharacterToProject(characterId, targetProjectId, options = {}) {
+  if (projectTreeState.movePendingCharacters.has(characterId)) return null;
+  projectTreeState.movePendingCharacters.add(characterId);
   const targetId = targetProjectId || null;
   const movingSelected = workspaceContext.selectedCharacterId === characterId;
   try {
@@ -2698,17 +2778,29 @@ async function moveCharacterToProject(characterId, targetProjectId, options = {}
     }
     const contextTarget = targetId || WORKSPACE_UNASSIGNED_PROJECT;
     workspaceContext.expandedProjectIds.add(contextTarget);
-    await loadProjects(true);
-    if (movingSelected) {
-      selectWorkspaceCharacter(characterId, {closeDrawer: false});
-    } else {
-      selectWorkspaceProject(contextTarget, {closeDrawer: false});
+    if (!updateProjectTreeMovePayload(
+      characterId,
+      payload.original_project_id,
+      payload.target_project_id,
+    )) {
+      throw new Error("角色已移動，但本地專案樹找不到對應角色；請重新整理頁面。");
     }
+    if (movingSelected) {
+      selectWorkspaceCharacter(characterId, {closeDrawer: false, renderTree: false});
+    } else {
+      selectWorkspaceProject(contextTarget, {closeDrawer: false, renderTree: false});
+    }
+    patchProjectTreeAfterCharacterMove(
+      payload.original_project_id,
+      payload.target_project_id,
+    );
     if ($("#character-move-dialog").open) $("#character-move-dialog").close();
     setTimeout(() => {
-      $("#project-tree").querySelector(
+      const characterButton = $("#project-tree").querySelector(
         `[data-tree-character="${CSS.escape(characterId)}"]`
-      )?.scrollIntoView({block: "nearest"});
+      );
+      characterButton?.scrollIntoView({block: "nearest"});
+      characterButton?.focus({preventScroll: true});
     }, 0);
     const destinationName = moveTargetName(targetId);
     const message = options.undo
@@ -2730,6 +2822,8 @@ async function moveCharacterToProject(characterId, targetProjectId, options = {}
     }
     toast(`移動角色失敗：${error.message}`, "err", 6500);
     return null;
+  } finally {
+    projectTreeState.movePendingCharacters.delete(characterId);
   }
 }
 
@@ -3048,7 +3142,10 @@ $("#project-tree").addEventListener("drop", event => {
   event.preventDefault();
   const targetValue = target.dataset.projectDropTarget;
   const targetProjectId = targetValue === WORKSPACE_UNASSIGNED_PROJECT ? null : targetValue;
+  const currentProjectId = workspaceProjectForCharacter(characterId);
+  const currentValue = currentProjectId === WORKSPACE_UNASSIGNED_PROJECT ? null : currentProjectId;
   clearProjectDragState();
+  if (targetProjectId === currentValue) return;
   moveCharacterToProject(characterId, targetProjectId);
 });
 

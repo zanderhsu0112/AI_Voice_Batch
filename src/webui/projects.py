@@ -632,16 +632,21 @@ class ProjectStore:
         '''組成 GET /api/projects 所需樹資料，不把衍生完成度寫回 JSON。'''
         characters = list(valid_character_ids) if valid_character_ids is not None else project_character_ids(self.root_dir)
         payload = self.read()
-        summary_by_character = {
-            str(item.get('character_id') or ''): dict(item)
+        valid_by_key = {
+            character_id.casefold(): character_id
+            for character_id in characters
+        }
+        summary_by_key = {
+            str(item.get('character_id') or '').casefold(): dict(item)
             for item in character_summaries
             if str(item.get('character_id') or '')
         }
-        assigned_keys = {
-            character_id.casefold()
+        membership_by_key = {
+            character_id.casefold(): project['project_id']
             for project in payload['projects']
             for character_id in project['character_ids']
         }
+        assigned_keys = set(membership_by_key)
         projects: list[dict[str, Any]] = []
         for project in sorted(
             payload['projects'],
@@ -649,12 +654,13 @@ class ProjectStore:
         ):
             item = deepcopy(project)
             active_ids = [
-                character_id for character_id in project['character_ids']
-                if any(character_id.casefold() == valid_id.casefold() for valid_id in characters)
+                valid_by_key[character_id.casefold()]
+                for character_id in project['character_ids']
+                if character_id.casefold() in valid_by_key
             ]
             item['character_count'] = len(active_ids)
             item['pending_character_count'] = sum(
-                int(self._pending(summary_by_character.get(character_id, {})))
+                int(self._pending(summary_by_key.get(character_id.casefold(), {})))
                 for character_id in active_ids
             )
             projects.append(item)
@@ -665,8 +671,9 @@ class ProjectStore:
         doctor = self.doctor(characters)
         character_items = []
         for character_id in characters:
-            summary = {'character_id': character_id, **summary_by_character.get(character_id, {})}
-            summary['project_id'] = self.membership(payload, character_id)
+            key = character_id.casefold()
+            summary = {'character_id': character_id, **summary_by_key.get(key, {})}
+            summary['project_id'] = membership_by_key.get(key)
             summary['pending'] = self._pending(summary)
             character_items.append(summary)
         return {
