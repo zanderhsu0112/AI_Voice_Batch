@@ -210,6 +210,13 @@
 | CN1-F01 | ✅ 自動完成 | Codex | 2026-07-27 | 修正總覽改名後，台詞角色 datalist 同時顯示技術 ID（舊名）與最新顯示名稱的 Chromium 雙行問題。角色儲存格及候選清單現在只呈現最新名稱；輸入、候選選取與多格貼上均映回原技術 `character_id`，不改核心 CSV、音色與成品關聯。針對性 31 passed；完整回歸 239 passed／1 pre-existing failed／2 skipped，唯一失敗仍是使用者既有 dirty `run_webui.bat` 契約。隔離 Chrome 以目前資料驗證：欄位只顯示「獅鷲獸」、內部仍為「鷹人」、下拉不含舊名且無 JavaScript 錯誤。 |
 | CN1-F02 | ✅ 自動完成 | Codex | 2026-07-27 | 根因確認：CN1 僅改顯示別名，使用者其後手動把音色設計／選音／profile 改為新名，但台詞、profile ID、音訊路徑與歷史索引仍留舊名，造成兩個有效角色並存且舊名無法新增。已改為完整角色重新命名：核心／輔助 CSV、未儲存草稿、profile ID、候選／成品檔名與路徑同步；音訊逐檔不覆寫搬移，衝突即拒絕並支援失敗回復；舊版部分手動同步可自動修復。目前資料已完成「鷹人→獅鷲獸」修復（核心 5 列、manifest／errors 310 列、40 個音檔），搬移前後 SHA-256／大小／mtime 40/40 一致，舊 ID 核心與索引殘留均為 0。隔離 Chrome 驗證總覽／音色／台詞只顯示新名，S01_035／S01_036 欄位與 datalist 無舊名，且「鷹人」可通過新增角色命名步驟。針對性 33 passed、相關生命週期 52 passed／1 skipped；完整回歸 241 passed／1 pre-existing failed／2 skipped，唯一失敗仍為使用者既有 dirty `run_webui.bat` 契約。 |
 
+## 專案／角色工作樹整合（2026-07-28）
+
+| Phase | 狀態 | 執行者 | 日期 | 備註 |
+|---|---|---|---|---|
+| ProjectTree-P0 | ✅ 調查完成 | Codex | 2026-07-28 | 基線 commit `79073bf`；工作樹已有使用者的核心 CSV、manifest／errors、參考音檔、`run_webui.bat` 與 `scripts/` 修改，本任務一律排除。全域 pytest 受兩個不可讀暫存目錄與 `src/test_one_line.py` 缺 `qwen_tts` 阻擋；改用全新 workspace basetemp 後正式 `tests/` 基線為 241 passed／1 個既有 `run_webui.bat` 契約失敗／2 skipped。資料流確認：角色來自四張核心 CSV 與 scan；總覽焦點、音色 selected、畫廊 filter 為三套獨立狀態；完整 rename 路由為 `PUT /api/character/{name}/display-name`，交易由 `CharacterRenamer` 處理核心／輔助 CSV、音訊與 rollback；delete trash metadata 尚無 project_id；行內 takes 與畫廊共用 production scan。 |
+| ProjectTree-P1 | ✅ 自動完成 | Codex | 2026-07-28 | 新增 `data/projects.json` v1 與 `ProjectStore`：名稱／ID／單一 membership schema 驗證、程序內共用鎖、寫入前備份、fsync＋原子替換、損壞檔阻斷與備份位置、orphan doctor、CRUD、封存、空專案刪除、角色移動／未分類、生命週期 snapshot helpers。新增 `/api/projects` CRUD／move-character；摘要直接沿用既有 flow 計算，完成度不寫入 JSON；Web `/api/check` additive 回傳 projects doctor。移動安全測試確認四張核心 CSV、WAV 與 manifest SHA-256 不變。針對性 20 passed；完整回歸 259 passed／1 個基線既有 `run_webui.bat` 失敗／2 skipped；未修改生成核心、輸出路徑或 CLI。 |
+
 ## 交接事件
 | 日期 | 從 → 到 | 基線 commit |
 |---|---|---|

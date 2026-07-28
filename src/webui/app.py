@@ -35,6 +35,12 @@ from webui.ref_audio import (
     parse_multipart_upload,
     ref_audio_service,
 )
+from webui.projects import (
+    ProjectStore,
+    ProjectsError,
+    project_character_ids,
+    project_store,
+)
 from webui.scan import AudioScanner, audio_scanner
 from webui.storage import StorageReporter, storage_reporter
 from webui.security import AUDIO_SUFFIXES, PathSecurity, UnsafePathError, path_security
@@ -88,23 +94,7 @@ def read_optional_csv(path: Path) -> list[dict[str, str]]:
 
 def character_ids_from_store(store: CsvStore) -> list[str]:
     '''從核心角色資料表收集技術 ID，並展開音色設計表的留空沿用規則。'''
-    characters: list[str] = []
-    for table in ('voice_design', 'voice_selection', 'voice_profiles', 'script'):
-        try:
-            rows = store.read(table)
-        except FileNotFoundError:
-            continue
-        inherited = ''
-        for row in rows:
-            character_id = str(row.get('character_id') or '').strip()
-            if table == 'voice_design':
-                if character_id:
-                    inherited = character_id
-                else:
-                    character_id = inherited
-            if character_id and character_id not in characters:
-                characters.append(character_id)
-    return characters
+    return project_character_ids(store.root_dir)
 
 
 def read_character_labels(store: CsvStore) -> list[dict[str, str]]:
@@ -489,6 +479,7 @@ def _flow_wav_count(directory: Path) -> int:
 
 def _voice_design_flow_progress(
     design_rows: list[dict[str, str]],
+    output_root: Path | None = None,
 ) -> dict[str, dict[str, int]]:
     '''依階段①實際檔名規則，統計各角色目前設計表要求與已存在的候選數。'''
     current_voice_id = ''
@@ -519,7 +510,9 @@ def _voice_design_flow_progress(
             'character_id': character_id,
             'sample_number': sample_counters[key],
         }
-        character_dir = run_pipeline.VOICE_DESIGN_OUT / safe_filename_part(character_id)
+        character_dir = (
+            output_root or run_pipeline.VOICE_DESIGN_OUT
+        ) / safe_filename_part(character_id)
         item['completed'] += sum(
             int((character_dir / build_voice_design_filename(planned_row, number)).is_file())
             for number in range(1, target + 1)
@@ -529,6 +522,7 @@ def _voice_design_flow_progress(
 
 def _production_flow_progress(
     script_rows: list[dict[str, str]],
+    output_root: Path | None = None,
 ) -> dict[str, dict[str, int]]:
     '''依階段②實際檔名規則，統計各角色目前台詞要求與已存在的正式 take。'''
     progress: dict[str, dict[str, int]] = {}
@@ -539,7 +533,9 @@ def _production_flow_progress(
         target = _flow_count(row.get('take_count'))
         item = progress.setdefault(character_id, {'target': 0, 'completed': 0})
         item['target'] += target
-        character_dir = run_pipeline.PRODUCTION_OUT / safe_filename_part(character_id)
+        character_dir = (
+            output_root or run_pipeline.PRODUCTION_OUT
+        ) / safe_filename_part(character_id)
         item['completed'] += sum(
             int((character_dir / build_production_filename(row, number)).is_file())
             for number in range(1, target + 1)
@@ -547,17 +543,47 @@ def _production_flow_progress(
     return progress
 
 
-def character_flow_status() -> list[dict[str, Any]]:
+def character_flow_status(
+    root_dir: Path | None = None,
+    store: CsvStore | None = None,
+) -> list[dict[str, Any]]:
     """統計每個角色在兩階段流程中的實際完成度，供儀表板流程訊號條使用。"""
-    design_rows = run_pipeline.read_csv_rows(run_pipeline.VOICE_DESIGN_CSV)
-    selection_rows = run_pipeline.read_csv_rows(run_pipeline.VOICE_SELECTION_CSV)
-    profile_rows = run_pipeline.read_csv_rows(run_pipeline.VOICE_PROFILES_CSV)
-    script_rows = run_pipeline.read_csv_rows(run_pipeline.SCRIPT_CSV)
+    if store is None:
+        design_rows = run_pipeline.read_csv_rows(run_pipeline.VOICE_DESIGN_CSV)
+        selection_rows = run_pipeline.read_csv_rows(run_pipeline.VOICE_SELECTION_CSV)
+        profile_rows = run_pipeline.read_csv_rows(run_pipeline.VOICE_PROFILES_CSV)
+        script_rows = run_pipeline.read_csv_rows(run_pipeline.SCRIPT_CSV)
+        active_root = Path(root_dir or ROOT_DIR)
+        design_output = (
+            active_root / 'out' / 'voice_design_candidates'
+            if root_dir is not None
+            else run_pipeline.VOICE_DESIGN_OUT
+        )
+        production_output = (
+            active_root / 'out' / 'production'
+            if root_dir is not None
+            else run_pipeline.PRODUCTION_OUT
+        )
+    else:
+        def safe_read(name: str) -> list[dict[str, str]]:
+            '''隔離 store 的可選空表缺檔時視為沒有角色資料。'''
+            try:
+                return store.read(name)
+            except FileNotFoundError:
+                return []
+
+        design_rows = safe_read('voice_design')
+        selection_rows = safe_read('voice_selection')
+        profile_rows = safe_read('voice_profiles')
+        script_rows = safe_read('script')
+        active_root = Path(root_dir or store.root_dir)
+        design_output = active_root / 'out' / 'voice_design_candidates'
+        production_output = active_root / 'out' / 'production'
 
     selection_by_character = {row.get("character_id", "").strip(): row for row in selection_rows}
     profiles_by_character = {row.get("character_id", "").strip(): row for row in profile_rows}
-    design_progress = _voice_design_flow_progress(design_rows)
-    production_progress = _production_flow_progress(script_rows)
+    design_progress = _voice_design_flow_progress(design_rows, design_output)
+    production_progress = _production_flow_progress(script_rows, production_output)
 
     # 角色來源：voice_design、script 與 voice_profiles 的聯集（保留出現順序）。
     characters: list[str] = []
@@ -569,8 +595,8 @@ def character_flow_status() -> list[dict[str, Any]]:
     flow: list[dict[str, Any]] = []
     for character_id in characters:
         safe_character_id = safe_filename_part(character_id)
-        candidate_dir = run_pipeline.VOICE_DESIGN_OUT / safe_character_id
-        production_dir = run_pipeline.PRODUCTION_OUT / safe_character_id
+        candidate_dir = design_output / safe_character_id
+        production_dir = production_output / safe_character_id
         candidate_count = _flow_wav_count(candidate_dir)
         production_count = _flow_wav_count(production_dir)
         candidate_stage = design_progress.get(character_id, {'target': 0, 'completed': 0})
@@ -581,7 +607,7 @@ def character_flow_status() -> list[dict[str, Any]]:
         selected_ref_exists = False
         if selected_path:
             path = Path(selected_path)
-            resolved = path if path.is_absolute() else ROOT_DIR / path
+            resolved = path if path.is_absolute() else active_root / path
             selected_ref_exists = resolved.is_file()
         profile = profiles_by_character.get(character_id)
 
@@ -593,12 +619,12 @@ def character_flow_status() -> list[dict[str, Any]]:
             if not ref_source:
                 ref_source = (
                     'upload'
-                    if normalized_project_path(ROOT_DIR, ref_audio_path).startswith('data/ref_audio/')
+                    if normalized_project_path(active_root, ref_audio_path).startswith('data/ref_audio/')
                     else 'candidate'
                 )
             if ref_audio_path:
                 path = Path(ref_audio_path)
-                resolved = path if path.is_absolute() else ROOT_DIR / path
+                resolved = path if path.is_absolute() else active_root / path
                 ref_exists = resolved.is_file()
 
         flow.append(
@@ -648,6 +674,7 @@ def create_app(
     comfy_input_dir: Path | None = None,
     trash_store: TrashManager | None = None,
     ref_audio_store: RefAudioService | None = None,
+    projects_store: ProjectStore | None = None,
 ) -> FastAPI:
     """組裝 FastAPI 應用：靜態頁與 API 路由。"""
     def active_trash_manager() -> TrashManager:
@@ -657,6 +684,30 @@ def create_app(
             trash_manager
             if target_store.root_dir == ROOT_DIR
             else TrashManager(target_store.root_dir)
+        )
+
+    def active_project_store() -> ProjectStore:
+        '''依目前專案根目錄取得同一份 projects.json 管理器。'''
+        target_store = store or csv_store
+        return projects_store or (
+            project_store
+            if target_store.root_dir == ROOT_DIR
+            else ProjectStore(target_store.root_dir)
+        )
+
+    def projects_error_response(error: ProjectsError) -> JSONResponse:
+        '''把專案資料錯誤轉為可理解且不會靜默清空的 API 回應。'''
+        if error.code == 'projects_data_invalid' or error.status_code >= 500:
+            (manager or job_manager).write_webui_error(f'專案工作樹操作失敗：{error}')
+        return JSONResponse(
+            status_code=error.status_code,
+            content={
+                'message': str(error),
+                'code': error.code,
+                'issues': error.issues,
+                'backups': error.backups,
+                'blocking': error.code == 'projects_data_invalid',
+            },
         )
 
     def active_ref_audio_service() -> RefAudioService:
@@ -711,9 +762,106 @@ def create_app(
     def api_check(server: str = Query(default="")) -> JSONResponse:
         """結構化健康檢查報告＋流程進度＋最近錯誤摘要。"""
         report = run_pipeline.collect_check_report(server or None)
-        report["flow"] = character_flow_status()
+        target_store = store or csv_store
+        report["flow"] = character_flow_status(target_store.root_dir, target_store)
         report["recent_errors"] = recent_errors()
+        report['projects'] = active_project_store().doctor(
+            character_ids_from_store(target_store)
+        )
         return JSONResponse(report)
+
+    @app.get('/api/projects')
+    def api_projects() -> JSONResponse:
+        '''回傳專案樹、未分類角色、角色真實流程摘要與一致性問題。'''
+        target_store = store or csv_store
+        try:
+            characters = character_ids_from_store(target_store)
+            flow = character_flow_status(target_store.root_dir, target_store)
+            return JSONResponse(
+                active_project_store().tree_summary(characters, flow)
+            )
+        except ProjectsError as error:
+            return projects_error_response(error)
+        except (OSError, CsvValidationError) as error:
+            message = f'讀取專案工作樹失敗：{error}'
+            (manager or job_manager).write_webui_error(message)
+            return JSONResponse(status_code=500, content={'message': message})
+
+    @app.post('/api/projects')
+    def api_create_project(payload: dict[str, Any]) -> JSONResponse:
+        '''建立空專案，不自動移動任何既有角色。'''
+        try:
+            project = active_project_store().create_project(
+                str(payload.get('name') or '')
+            )
+            return JSONResponse({'project': project}, status_code=201)
+        except ProjectsError as error:
+            return projects_error_response(error)
+
+    @app.patch('/api/projects/{project_id}')
+    def api_rename_project(
+        project_id: str,
+        payload: dict[str, Any],
+    ) -> JSONResponse:
+        '''只修改專案顯示名稱，穩定 ID 與工作資料保持不變。'''
+        try:
+            project = active_project_store().rename_project(
+                project_id,
+                str(payload.get('name') or ''),
+            )
+            return JSONResponse({'project': project})
+        except ProjectsError as error:
+            return projects_error_response(error)
+
+    @app.post('/api/projects/{project_id}/archive')
+    def api_archive_project(project_id: str) -> JSONResponse:
+        '''封存專案但保留全部角色 membership。'''
+        try:
+            return JSONResponse(
+                {'project': active_project_store().set_archived(project_id, True)}
+            )
+        except ProjectsError as error:
+            return projects_error_response(error)
+
+    @app.post('/api/projects/{project_id}/unarchive')
+    def api_unarchive_project(project_id: str) -> JSONResponse:
+        '''取消封存並讓專案回到一般工作樹。'''
+        try:
+            return JSONResponse(
+                {'project': active_project_store().set_archived(project_id, False)}
+            )
+        except ProjectsError as error:
+            return projects_error_response(error)
+
+    @app.delete('/api/projects/{project_id}')
+    def api_delete_project(project_id: str) -> JSONResponse:
+        '''只刪除空專案，不涉及角色、CSV、音訊或回收站。'''
+        try:
+            return JSONResponse(
+                active_project_store().delete_empty_project(project_id)
+            )
+        except ProjectsError as error:
+            return projects_error_response(error)
+
+    @app.post('/api/projects/move-character')
+    def api_move_project_character(payload: dict[str, Any]) -> JSONResponse:
+        '''以同一支 API 完成選單與拖曳移動；不修改任何音訊或核心 CSV。'''
+        target_store = store or csv_store
+        target_project_id = payload.get('target_project_id')
+        if target_project_id is not None and not isinstance(target_project_id, str):
+            return JSONResponse(
+                status_code=422,
+                content={'message': 'target_project_id 必須是字串或 null'},
+            )
+        try:
+            result = active_project_store().move_character(
+                str(payload.get('character_id') or ''),
+                target_project_id,
+                valid_character_ids=character_ids_from_store(target_store),
+            )
+            return JSONResponse(result)
+        except ProjectsError as error:
+            return projects_error_response(error)
 
     @app.get('/api/csv/{name}')
     def api_get_csv(name: str) -> JSONResponse:
