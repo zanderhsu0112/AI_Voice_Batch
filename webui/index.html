@@ -19,6 +19,7 @@
     --font-body: "Noto Sans TC", "Microsoft JhengHei", sans-serif;
     --font-mono: "Cascadia Mono", Consolas, monospace;
     --radius: 8px;
+    --project-sidebar-width: 300px;
   }
 
   * { box-sizing: border-box; }
@@ -894,13 +895,332 @@
     .audition-sidebar, .audition-final { position: static; grid-column: 1; }
     .audition-sidebar { max-height: min(38vh, 340px); }
   }
+
+  /* ===== 全站專案／角色工作樹 ===== */
+  #project-sidebar {
+    position: relative;
+    z-index: 40;
+    flex: 0 0 var(--project-sidebar-width);
+    width: var(--project-sidebar-width);
+    height: 100vh;
+    min-width: 220px;
+    max-width: 480px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-right: 1px solid var(--line);
+    background: #171c22;
+  }
+  .project-sidebar-head {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 53px;
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .project-sidebar-head h2 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    color: var(--ink);
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #btn-project-sidebar-close { display: none; }
+  .project-sidebar-tools {
+    flex: none;
+    padding: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .project-search-wrap { position: relative; }
+  #project-tree-search {
+    width: 100%;
+    min-width: 0;
+    padding: 7px 30px 7px 9px;
+    color: var(--ink);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+  #btn-project-search-clear {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    padding: 2px 7px;
+    border-color: transparent;
+    background: transparent;
+  }
+  #project-tree-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 8px 7px 70px;
+  }
+  #project-tree {
+    position: relative;
+    min-width: 0;
+  }
+  .project-tree-node { position: relative; min-width: 0; }
+  .project-tree-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 27px minmax(0, 1fr) auto 27px;
+    align-items: center;
+    gap: 2px;
+    min-height: 34px;
+    border-radius: 6px;
+  }
+  .project-tree-row:hover { background: rgba(255,255,255,.035); }
+  .project-tree-row.selected { background: rgba(240,166,60,.12); }
+  .project-tree-row.drop-target {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+    background: rgba(240,166,60,.09);
+  }
+  .project-tree-toggle, .project-tree-menu-button {
+    width: 27px;
+    height: 27px;
+    padding: 0;
+    color: var(--ink-dim);
+    border-color: transparent;
+    background: transparent;
+  }
+  .project-tree-toggle.placeholder { visibility: hidden; }
+  .project-tree-select {
+    min-width: 0;
+    overflow: hidden;
+    padding: 5px 4px;
+    color: var(--ink);
+    border-color: transparent;
+    background: transparent;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .project-tree-row.selected .project-tree-select { color: var(--accent); }
+  .project-tree-count {
+    min-width: 22px;
+    color: var(--ink-dim);
+    font: 11px var(--font-mono);
+    text-align: right;
+  }
+  .project-tree-pending {
+    display: inline-block;
+    min-width: 17px;
+    margin-left: 3px;
+    padding: 0 4px;
+    color: var(--warn);
+    border: 1px solid rgba(217,160,54,.38);
+    border-radius: 999px;
+    font-size: 9px;
+    text-align: center;
+  }
+  .project-tree-children { margin-left: 18px; }
+  .project-character-row {
+    grid-template-columns: 17px minmax(0, 1fr) auto 27px;
+    padding-left: 8px;
+  }
+  .project-character-row .project-tree-select { font-size: 12px; }
+  .project-character-status {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ink-dim);
+    opacity: .55;
+  }
+  .project-character-status.pending { background: var(--warn); opacity: 1; }
+  .project-character-status.ready { background: var(--ok); opacity: 1; }
+  .project-character-status.error { background: var(--err); opacity: 1; }
+  .project-tree-add-character {
+    width: calc(100% - 18px);
+    margin: 3px 0 7px 18px;
+    padding: 4px 8px;
+    color: var(--ink-dim);
+    border-color: transparent;
+    background: transparent;
+    text-align: left;
+  }
+  .project-tree-menu {
+    position: absolute;
+    z-index: 15;
+    top: 30px;
+    right: 2px;
+    width: min(190px, calc(var(--project-sidebar-width) - 30px));
+    padding: 5px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+    box-shadow: 0 8px 22px rgba(0,0,0,.45);
+  }
+  .project-tree-menu button {
+    display: block;
+    width: 100%;
+    padding: 6px 8px;
+    border-color: transparent;
+    background: transparent;
+    text-align: left;
+  }
+  .project-tree-section-label {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin: 11px 4px 3px;
+    color: var(--ink-dim);
+    font-size: 10px;
+    letter-spacing: .6px;
+  }
+  .project-tree-section-label button {
+    flex: 1;
+    padding: 3px 2px;
+    color: inherit;
+    border-color: transparent;
+    background: transparent;
+    text-align: left;
+  }
+  .project-tree-empty, .project-tree-error {
+    padding: 16px 9px;
+    color: var(--ink-dim);
+    font-size: 12px;
+  }
+  .project-tree-error { color: var(--err); }
+  .project-sidebar-footer {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    padding: 9px 10px;
+    border-top: 1px solid var(--line);
+    background: #171c22;
+  }
+  #btn-project-create { width: 100%; }
+  #project-sidebar-resizer {
+    position: absolute;
+    z-index: 3;
+    top: 0;
+    right: -3px;
+    bottom: 0;
+    width: 7px;
+    cursor: col-resize;
+  }
+  #project-sidebar.collapsed {
+    flex-basis: 44px;
+    width: 44px;
+    min-width: 44px;
+  }
+  #project-sidebar.collapsed .project-sidebar-head h2,
+  #project-sidebar.collapsed .project-sidebar-tools,
+  #project-sidebar.collapsed #project-tree-scroll,
+  #project-sidebar.collapsed .project-sidebar-footer,
+  #project-sidebar.collapsed #project-sidebar-resizer {
+    display: none;
+  }
+  #project-sidebar.collapsed .project-sidebar-head { justify-content: center; padding: 9px 5px; }
+  #project-sidebar.collapsed #btn-project-sidebar-toggle { transform: rotate(180deg); }
+  #project-sidebar-backdrop {
+    position: fixed;
+    z-index: 149;
+    inset: 0;
+    display: none;
+    background: rgba(0,0,0,.58);
+  }
+  #btn-project-sidebar-open, #workspace-breadcrumb { display: none; }
+  #workspace-breadcrumb {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--ink-dim);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #project-name-dialog, #project-delete-dialog { width: min(470px, 92vw); }
+  #project-name-error, #project-delete-error {
+    min-height: 20px;
+    margin-top: 6px;
+    color: var(--err);
+    font-size: 12px;
+  }
+
+  @media (max-width: 860px) {
+    #project-sidebar {
+      position: fixed;
+      z-index: 150;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: min(var(--project-sidebar-width), 90vw);
+      min-width: min(300px, 90vw);
+      max-width: 90vw;
+      transform: translateX(-102%);
+      transition: transform 140ms ease;
+      box-shadow: 10px 0 28px rgba(0,0,0,.5);
+    }
+    #project-sidebar.open { transform: translateX(0); }
+    #project-sidebar.collapsed {
+      width: min(var(--project-sidebar-width), 90vw);
+      min-width: min(300px, 90vw);
+    }
+    #project-sidebar.collapsed .project-sidebar-head h2,
+    #project-sidebar.collapsed .project-sidebar-tools,
+    #project-sidebar.collapsed #project-tree-scroll,
+    #project-sidebar.collapsed .project-sidebar-footer {
+      display: flex;
+    }
+    #project-sidebar.collapsed .project-sidebar-tools,
+    #project-sidebar.collapsed #project-tree-scroll,
+    #project-sidebar.collapsed .project-sidebar-footer {
+      display: block;
+    }
+    #project-sidebar.collapsed #btn-project-sidebar-toggle { transform: none; }
+    #btn-project-sidebar-toggle, #project-sidebar-resizer { display: none; }
+    #btn-project-sidebar-close { display: inline-block; }
+    #project-sidebar-backdrop.open { display: block; }
+    #btn-project-sidebar-open { display: inline-flex; padding: 4px 10px; }
+    #workspace-breadcrumb { display: block; flex: 1; }
+    header .brand { display: none; }
+    nav#workspace-tabs { margin-left: 0; }
+    nav#workspace-tabs a { padding: 6px 9px; }
+    header { gap: 7px; padding: 8px 10px; flex-wrap: wrap; }
+    header .spacer { display: none; }
+    header #pill-comfy, header #pill-job { display: none; }
+  }
 </style>
 </head>
 <body>
 <div id="app">
+  <div id="project-sidebar-backdrop" aria-hidden="true"></div>
+  <aside id="project-sidebar" aria-label="專案與角色工作樹">
+    <div class="project-sidebar-head">
+      <h2>專案與角色</h2>
+      <button type="button" id="btn-project-sidebar-toggle" aria-label="收合專案工作樹" title="收合專案工作樹">◀</button>
+      <button type="button" id="btn-project-sidebar-close" aria-label="關閉專案工作樹">✕</button>
+    </div>
+    <div class="project-sidebar-tools">
+      <div class="project-search-wrap">
+        <input id="project-tree-search" type="search" placeholder="搜尋專案或角色……" aria-label="搜尋專案或角色" autocomplete="off">
+        <button type="button" id="btn-project-search-clear" aria-label="清除搜尋" hidden>✕</button>
+      </div>
+    </div>
+    <div id="project-tree-scroll">
+      <div id="project-tree" role="tree" aria-label="專案與角色">
+        <div class="project-tree-empty">載入專案工作樹中…</div>
+      </div>
+    </div>
+    <div class="project-sidebar-footer">
+      <button type="button" id="btn-project-create" class="primary">＋ 新增專案</button>
+    </div>
+    <div id="project-sidebar-resizer" role="separator" aria-label="調整專案側欄寬度" aria-orientation="vertical" tabindex="0"></div>
+  </aside>
   <main>
     <header>
+      <button type="button" class="pill" id="btn-project-sidebar-open" aria-label="開啟專案工作樹" aria-expanded="false">☰</button>
       <div class="brand">AI_VOICE<b>_BATCH</b></div>
+      <div id="workspace-breadcrumb" aria-live="polite">全部角色</div>
       <nav id="workspace-tabs">
         <a href="#overview" data-tab="overview" class="active">總覽</a>
         <a href="#voices" data-tab="voices">音色</a>
@@ -1147,6 +1467,30 @@
 </div>
 
 <div id="toasts"></div>
+
+<dialog id="project-name-dialog" aria-label="專案名稱">
+  <h2 id="project-name-title">新增專案</h2>
+  <div class="final-fields">
+    <label>專案名稱
+      <input id="project-name-input" maxlength="80" autocomplete="off">
+    </label>
+  </div>
+  <div id="project-name-error" role="alert"></div>
+  <div class="dialog-actions">
+    <button type="button" id="btn-project-name-cancel">取消</button>
+    <button type="button" class="primary" id="btn-project-name-save">建立</button>
+  </div>
+</dialog>
+
+<dialog id="project-delete-dialog" aria-label="刪除空專案">
+  <h2>刪除空專案</h2>
+  <p>確定刪除「<b id="project-delete-name"></b>」？此動作只會移除空專案，不會刪除任何角色、CSV 或音訊。</p>
+  <div id="project-delete-error" role="alert"></div>
+  <div class="dialog-actions">
+    <button type="button" id="btn-project-delete-cancel">取消</button>
+    <button type="button" class="danger" id="btn-project-delete-confirm">刪除空專案</button>
+  </div>
+</dialog>
 
 <!-- 工具抽屜（收納 v1.0 紀錄＋設定與工具＋完整檢查報告） -->
 <div id="tools-backdrop"></div>
@@ -1442,6 +1786,7 @@
     <kbd>?</kbd><span>從任何工作區開啟本快捷鍵總表</span>
     <kbd>Alt + 1～3</kbd><span>切換 總覽／音色／台詞 工作區</span>
     <kbd>Alt + 0</kbd><span>開關工具抽屜（連線與檢查、引擎、紀錄、維護）</span>
+    <kbd>專案樹方向鍵</kbd><span>上下移動焦點、左右展開或收合；窄版可用 Esc 關閉抽屜</span>
     <kbd>Ctrl + S</kbd><span>儲存目前畫面的資料表</span>
     <kbd>Esc</kbd><span>關閉浮層、工具抽屜或任務面板</span>
     <kbd>Space</kbd><span>試聽選音：播放／暫停目前候選</span>
@@ -1519,6 +1864,11 @@ const workspaceContext = {
 const projectTreeState = {
   loaded: false,
   loading: false,
+  searchQuery: "",
+  archivedExpanded: false,
+  nameDialogMode: "create",
+  nameDialogProjectId: "",
+  deleteProjectId: "",
   payload: {projects: [], unassigned_character_ids: [], characters: [], issues: []},
 };
 let workspaceContextSaveTimer = 0;
@@ -1549,6 +1899,7 @@ function acceptWorkspaceContext(payload = {}) {
       ? {...payload.last_character_by_project}
       : {}
   );
+  applyWorkspaceLayout();
 }
 
 function workspaceCharacterItem(characterId) {
@@ -1596,7 +1947,9 @@ function reconcileWorkspaceContext() {
     }
   }
   workspaceContext.expandedProjectIds = new Set(
-    Array.from(workspaceContext.expandedProjectIds).filter(projectId => allProjects.has(projectId))
+    Array.from(workspaceContext.expandedProjectIds).filter(projectId =>
+      allProjects.has(projectId) || projectId === WORKSPACE_UNASSIGNED_PROJECT
+    )
   );
   for (const [projectId, characterId] of Object.entries(workspaceContext.lastCharacterByProject)) {
     const itemProject = workspaceProjectForCharacter(characterId);
@@ -1628,9 +1981,16 @@ function applyWorkspaceContextToSurfaces() {
 
 function selectWorkspaceProject(projectId, options = {}) {
   workspaceContext.selectedProjectId = String(projectId || WORKSPACE_ALL_PROJECT);
-  workspaceContext.selectedCharacterId = "";
+  const remembered = workspaceContext.lastCharacterByProject[workspaceContext.selectedProjectId] || "";
+  workspaceContext.selectedCharacterId = options.restoreCharacter === true
+    && workspaceProjectForCharacter(remembered) === workspaceContext.selectedProjectId
+      ? remembered
+      : "";
   reconcileWorkspaceContext();
+  renderProjectTree();
+  renderWorkspaceBreadcrumb();
   if (options.persist !== false) scheduleWorkspaceContextSave();
+  if (options.closeDrawer !== false) closeProjectSidebarDrawer();
 }
 
 function selectWorkspaceCharacter(characterId, options = {}) {
@@ -1643,8 +2003,12 @@ function selectWorkspaceCharacter(characterId, options = {}) {
   workspaceContext.selectedProjectId = workspaceProjectForCharacter(character)
     || WORKSPACE_UNASSIGNED_PROJECT;
   workspaceContext.lastCharacterByProject[workspaceContext.selectedProjectId] = character;
+  workspaceContext.expandedProjectIds.add(workspaceContext.selectedProjectId);
   if (options.apply !== false) applyWorkspaceContextToSurfaces();
+  renderProjectTree();
+  renderWorkspaceBreadcrumb();
   if (options.persist !== false) scheduleWorkspaceContextSave();
+  if (options.closeDrawer !== false) closeProjectSidebarDrawer();
 }
 
 function scheduleWorkspaceContextSave() {
@@ -1679,13 +2043,635 @@ async function loadProjects(force = false) {
     projectTreeState.payload = payload;
     projectTreeState.loaded = true;
     const changed = reconcileWorkspaceContext();
+    renderProjectTree();
+    renderWorkspaceBreadcrumb();
     applyWorkspaceContextToSurfaces();
     if (changed) scheduleWorkspaceContextSave();
     return payload;
+  } catch (error) {
+    const host = $("#project-tree");
+    if (host) {
+      host.innerHTML = `<div class="project-tree-error">
+        <b>專案工作樹無法載入</b><br>${escapeHtml(error.message)}
+        <div style="margin-top:8px"><button type="button" data-project-retry>重試</button></div>
+      </div>`;
+      host.querySelector("[data-project-retry]")?.addEventListener("click", () => {
+        loadProjects(true).catch(retryError =>
+          toast(`專案工作樹仍無法載入：${retryError.message}`, "err", 6500)
+        );
+      });
+    }
+    throw error;
   } finally {
     projectTreeState.loading = false;
   }
 }
+
+function projectSidebarIsNarrow() {
+  return window.matchMedia("(max-width: 860px)").matches;
+}
+
+function applyWorkspaceLayout() {
+  document.documentElement.style.setProperty(
+    "--project-sidebar-width",
+    `${workspaceContext.sidebarWidth}px`
+  );
+  const sidebar = $("#project-sidebar");
+  if (!sidebar) return;
+  sidebar.classList.toggle("collapsed", workspaceContext.sidebarCollapsed);
+  const toggle = $("#btn-project-sidebar-toggle");
+  if (toggle) {
+    toggle.setAttribute("aria-label", workspaceContext.sidebarCollapsed
+      ? "展開專案工作樹"
+      : "收合專案工作樹");
+    toggle.title = toggle.getAttribute("aria-label");
+  }
+}
+
+function workspaceProjectName(projectId) {
+  if (projectId === WORKSPACE_ALL_PROJECT) return "全部角色";
+  if (projectId === WORKSPACE_UNASSIGNED_PROJECT) return "未分類";
+  return (projectTreeState.payload.projects || [])
+    .find(project => project.project_id === projectId)?.name || "全部角色";
+}
+
+function renderWorkspaceBreadcrumb() {
+  const breadcrumb = $("#workspace-breadcrumb");
+  if (!breadcrumb) return;
+  const parts = [workspaceProjectName(workspaceContext.selectedProjectId)];
+  if (workspaceContext.selectedCharacterId) {
+    parts.push(characterDisplayName(workspaceContext.selectedCharacterId));
+  }
+  breadcrumb.textContent = parts.join(" › ");
+  breadcrumb.title = parts.join(" › ");
+}
+
+function projectCharacterStatus(item) {
+  if (Number(item.production_takes || 0) > 0) {
+    return {className: "ready", label: "有成品"};
+  }
+  if (item.profile && item.profile_ref_exists) {
+    return {className: "ready", label: "已定音"};
+  }
+  if (item.selected) return {className: "pending", label: "待套用定音"};
+  if (Number(item.candidates || 0) > 0) {
+    return {className: "pending", label: "待選音"};
+  }
+  return {className: "pending", label: "未設計"};
+}
+
+function projectTreeCharacterHtml(item, level = 2) {
+  const characterId = item.character_id;
+  const displayName = characterDisplayName(characterId);
+  const status = projectCharacterStatus(item);
+  const selected = workspaceContext.selectedCharacterId === characterId;
+  return `<div class="project-tree-node" role="none">
+    <div class="project-tree-row project-character-row${selected ? " selected" : ""}"
+      role="treeitem" aria-level="${level}" aria-selected="${selected}"
+      data-tree-character-row="${escapeAttr(characterId)}">
+      <span class="project-character-status ${status.className}" title="${escapeAttr(status.label)}"></span>
+      <button type="button" class="project-tree-select" data-tree-character="${escapeAttr(characterId)}"
+        title="${escapeAttr(characterNameTitle(characterId))}">${escapeHtml(displayName)}</button>
+      <span class="project-tree-count" title="${escapeAttr(status.label)}">${item.production_takes ? item.production_takes : ""}</span>
+      <button type="button" class="project-tree-menu-button" data-tree-character-menu="${escapeAttr(characterId)}"
+        aria-label="${escapeAttr(displayName)}的更多動作" aria-haspopup="menu" aria-expanded="false">⋯</button>
+    </div>
+    <div class="project-tree-menu" role="menu" data-tree-character-menu-body="${escapeAttr(characterId)}" hidden>
+      <button type="button" role="menuitem" data-tree-character-open="${escapeAttr(characterId)}">前往角色工作區</button>
+      <button type="button" class="danger" role="menuitem" data-tree-character-delete="${escapeAttr(characterId)}">刪除角色…</button>
+    </div>
+  </div>`;
+}
+
+function projectTreeProjectHtml(project, query, archived = false) {
+  const allItems = (project.character_ids || [])
+    .map(characterId => workspaceCharacterItem(characterId))
+    .filter(Boolean);
+  const projectMatches = !query || project.name.toLocaleLowerCase().includes(query);
+  const matchedItems = !query || projectMatches
+    ? allItems
+    : allItems.filter(item => {
+        const names = `${item.character_id} ${characterDisplayName(item.character_id)}`.toLocaleLowerCase();
+        return names.includes(query);
+      });
+  if (query && !projectMatches && !matchedItems.length) return "";
+  const expanded = query
+    ? true
+    : workspaceContext.expandedProjectIds.has(project.project_id);
+  const selected = workspaceContext.selectedProjectId === project.project_id
+    && !workspaceContext.selectedCharacterId;
+  const count = Number(project.character_count ?? allItems.length);
+  const pending = Number(project.pending_character_count || 0);
+  const children = expanded
+    ? `<div class="project-tree-children" role="group">
+        ${matchedItems.map(item => projectTreeCharacterHtml(item)).join("")}
+        ${archived ? "" : `<button type="button" class="project-tree-add-character"
+          data-project-add-character="${escapeAttr(project.project_id)}">＋ 新增角色</button>`}
+      </div>`
+    : "";
+  return `<div class="project-tree-node" role="none" data-project-node="${escapeAttr(project.project_id)}">
+    <div class="project-tree-row${selected ? " selected" : ""}" role="treeitem"
+      aria-level="1" aria-selected="${selected}" aria-expanded="${expanded}">
+      <button type="button" class="project-tree-toggle" data-project-toggle="${escapeAttr(project.project_id)}"
+        aria-label="${expanded ? "收合" : "展開"}${escapeAttr(project.name)}">${expanded ? "▾" : "▸"}</button>
+      <button type="button" class="project-tree-select" data-tree-project="${escapeAttr(project.project_id)}"
+        title="${escapeAttr(project.name)}" ${archived ? 'aria-disabled="true"' : ""}>${escapeHtml(project.name)}</button>
+      <span class="project-tree-count">${count}${pending ? `<span class="project-tree-pending" title="${pending} 個角色待處理">${pending}</span>` : ""}</span>
+      <button type="button" class="project-tree-menu-button" data-project-menu="${escapeAttr(project.project_id)}"
+        aria-label="${escapeAttr(project.name)}的更多動作" aria-haspopup="menu" aria-expanded="false">⋯</button>
+    </div>
+    <div class="project-tree-menu" role="menu" data-project-menu-body="${escapeAttr(project.project_id)}" hidden>
+      <button type="button" role="menuitem" data-project-action="rename" data-project-id="${escapeAttr(project.project_id)}">重新命名</button>
+      ${archived ? "" : `<button type="button" role="menuitem" data-project-action="add-character" data-project-id="${escapeAttr(project.project_id)}">新增角色</button>`}
+      <button type="button" role="menuitem" data-project-action="${archived ? "unarchive" : "archive"}"
+        data-project-id="${escapeAttr(project.project_id)}">${archived ? "取消封存" : "封存"}</button>
+      <button type="button" class="danger" role="menuitem" data-project-action="delete"
+        data-project-id="${escapeAttr(project.project_id)}" ${count ? 'disabled title="請先移動或移除專案內角色"' : ""}>刪除空專案</button>
+    </div>
+    ${children}
+  </div>`;
+}
+
+function projectTreeVirtualHtml(id, label, items, query) {
+  const labelMatches = !!query && label.toLocaleLowerCase().includes(query);
+  const matchedItems = items.filter(item => {
+    if (labelMatches) return true;
+    if (!query) return true;
+    const names = `${item.character_id} ${characterDisplayName(item.character_id)}`.toLocaleLowerCase();
+    return names.includes(query);
+  });
+  if (query && !label.toLocaleLowerCase().includes(query) && !matchedItems.length) return "";
+  const expanded = query || workspaceContext.expandedProjectIds.has(id);
+  const selected = workspaceContext.selectedProjectId === id
+    && !workspaceContext.selectedCharacterId;
+  return `<div class="project-tree-node" role="none">
+    <div class="project-tree-row${selected ? " selected" : ""}" role="treeitem"
+      aria-level="1" aria-selected="${selected}" aria-expanded="${!!expanded}">
+      <button type="button" class="project-tree-toggle" data-project-toggle="${id}"
+        aria-label="${expanded ? "收合" : "展開"}${label}">${expanded ? "▾" : "▸"}</button>
+      <button type="button" class="project-tree-select" data-tree-project="${id}">${label}</button>
+      <span class="project-tree-count">${items.length}</span>
+      <span></span>
+    </div>
+    ${expanded ? `<div class="project-tree-children" role="group">
+      ${matchedItems.map(item => projectTreeCharacterHtml(item)).join("")}
+      <button type="button" class="project-tree-add-character" data-project-add-character="">＋ 新增角色</button>
+    </div>` : ""}
+  </div>`;
+}
+
+function closeProjectTreeMenus(except = null) {
+  document.querySelectorAll("#project-tree .project-tree-menu").forEach(menu => {
+    if (menu === except) return;
+    menu.hidden = true;
+    const triggerName = menu.dataset.projectMenuBody
+      ? `[data-project-menu="${CSS.escape(menu.dataset.projectMenuBody)}"]`
+      : `[data-tree-character-menu="${CSS.escape(menu.dataset.treeCharacterMenuBody || "")}"]`;
+    menu.parentElement?.querySelector(triggerName)?.setAttribute("aria-expanded", "false");
+  });
+}
+
+function renderProjectTree() {
+  const host = $("#project-tree");
+  if (!host) return;
+  if (!projectTreeState.loaded) {
+    host.innerHTML = '<div class="project-tree-empty">載入專案工作樹中…</div>';
+    return;
+  }
+  const query = projectTreeState.searchQuery.trim().toLocaleLowerCase();
+  const projects = projectTreeState.payload.projects || [];
+  const active = projects.filter(project => !project.archived);
+  const archived = projects.filter(project => project.archived);
+  const allCharacters = projectTreeState.payload.characters || [];
+  const unassignedIds = new Set(projectTreeState.payload.unassigned_character_ids || []);
+  const unassignedItems = allCharacters.filter(item => unassignedIds.has(item.character_id));
+  const allSelected = workspaceContext.selectedProjectId === WORKSPACE_ALL_PROJECT
+    && !workspaceContext.selectedCharacterId;
+  const allVisible = !query || "全部角色".includes(query);
+  const allNode = allVisible ? `<div class="project-tree-node" role="none">
+    <div class="project-tree-row${allSelected ? " selected" : ""}" role="treeitem"
+      aria-level="1" aria-selected="${allSelected}">
+      <span class="project-tree-toggle placeholder"></span>
+      <button type="button" class="project-tree-select" data-tree-project="${WORKSPACE_ALL_PROJECT}">全部角色</button>
+      <span class="project-tree-count">${allCharacters.length}</span><span></span>
+    </div>
+  </div>` : "";
+  const activeHtml = active.map(project => projectTreeProjectHtml(project, query)).join("");
+  const unassignedHtml = projectTreeVirtualHtml(
+    WORKSPACE_UNASSIGNED_PROJECT,
+    "未分類",
+    unassignedItems,
+    query
+  );
+  const archivedChildren = archived.map(project => projectTreeProjectHtml(project, query, true)).join("");
+  const showArchived = !!archivedChildren && (query || projectTreeState.archivedExpanded);
+  const archivedHtml = archivedChildren ? `<div class="project-tree-section-label">
+    <button type="button" id="btn-project-archived-toggle" aria-expanded="${!!showArchived}">
+      ${showArchived ? "▾" : "▸"} 已封存 <span class="mono">${archived.length}</span>
+    </button>
+  </div>${showArchived ? archivedChildren : ""}` : "";
+  const body = `${allNode}${activeHtml}${unassignedHtml}${archivedHtml}`;
+  host.innerHTML = body || '<div class="project-tree-empty">找不到符合的專案或角色。</div>';
+}
+
+function openProjectSidebarDrawer() {
+  if (!projectSidebarIsNarrow()) return;
+  const sidebar = $("#project-sidebar");
+  sidebar.classList.add("open");
+  $("#project-sidebar-backdrop").classList.add("open");
+  $("#project-sidebar-backdrop").setAttribute("aria-hidden", "false");
+  $("#btn-project-sidebar-open").setAttribute("aria-expanded", "true");
+  setTimeout(() => $("#project-tree-search")?.focus(), 0);
+}
+
+function closeProjectSidebarDrawer(returnFocus = true) {
+  if (!projectSidebarIsNarrow()) return;
+  const sidebar = $("#project-sidebar");
+  if (!sidebar.classList.contains("open")) return;
+  sidebar.classList.remove("open");
+  $("#project-sidebar-backdrop").classList.remove("open");
+  $("#project-sidebar-backdrop").setAttribute("aria-hidden", "true");
+  $("#btn-project-sidebar-open").setAttribute("aria-expanded", "false");
+  if (returnFocus) $("#btn-project-sidebar-open").focus();
+}
+
+async function projectApiRequest(url, options = {}) {
+  const response = await fetch(url, options);
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(payload.message || payload.issues?.[0]?.message || `HTTP ${response.status}`);
+  }
+  return payload;
+}
+
+function projectById(projectId) {
+  return (projectTreeState.payload.projects || [])
+    .find(project => project.project_id === projectId) || null;
+}
+
+function openProjectNameDialog(mode, projectId = "") {
+  const project = projectById(projectId);
+  projectTreeState.nameDialogMode = mode;
+  projectTreeState.nameDialogProjectId = projectId;
+  $("#project-name-title").textContent = mode === "rename" ? "重新命名專案" : "新增專案";
+  $("#btn-project-name-save").textContent = mode === "rename" ? "儲存名稱" : "建立";
+  $("#project-name-input").value = project?.name || "";
+  $("#project-name-error").textContent = "";
+  const dialog = $("#project-name-dialog");
+  if (!dialog.open) dialog.showModal();
+  setTimeout(() => $("#project-name-input").select(), 0);
+}
+
+async function saveProjectNameDialog() {
+  const input = $("#project-name-input");
+  const button = $("#btn-project-name-save");
+  const name = input.value.trim();
+  if (!name) {
+    $("#project-name-error").textContent = "請輸入專案名稱。";
+    input.focus();
+    return;
+  }
+  button.disabled = true;
+  try {
+    if (projectTreeState.nameDialogMode === "rename") {
+      await projectApiRequest(`/api/projects/${encodeURIComponent(projectTreeState.nameDialogProjectId)}`, {
+        method: "PATCH",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({name}),
+      });
+      toast(`專案已重新命名為「${name}」。`, "ok");
+    } else {
+      const payload = await projectApiRequest("/api/projects", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({name}),
+      });
+      const projectId = payload.project.project_id;
+      workspaceContext.expandedProjectIds.add(projectId);
+      workspaceContext.selectedProjectId = projectId;
+      workspaceContext.selectedCharacterId = "";
+      toast(`已建立專案「${name}」。`, "ok");
+    }
+    $("#project-name-dialog").close();
+    await loadProjects(true);
+    scheduleWorkspaceContextSave();
+  } catch (error) {
+    $("#project-name-error").textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function openProjectDeleteDialog(projectId) {
+  const project = projectById(projectId);
+  if (!project || Number(project.character_count || 0) > 0) {
+    toast("只有空專案可以刪除；請先移動或移除專案內角色。", "err", 6000);
+    return;
+  }
+  projectTreeState.deleteProjectId = projectId;
+  $("#project-delete-name").textContent = project.name;
+  $("#project-delete-error").textContent = "";
+  if (!$("#project-delete-dialog").open) $("#project-delete-dialog").showModal();
+}
+
+async function confirmDeleteEmptyProject() {
+  const button = $("#btn-project-delete-confirm");
+  button.disabled = true;
+  try {
+    await projectApiRequest(`/api/projects/${encodeURIComponent(projectTreeState.deleteProjectId)}`, {
+      method: "DELETE",
+    });
+    if (workspaceContext.selectedProjectId === projectTreeState.deleteProjectId) {
+      workspaceContext.selectedProjectId = WORKSPACE_ALL_PROJECT;
+      workspaceContext.selectedCharacterId = "";
+    }
+    workspaceContext.expandedProjectIds.delete(projectTreeState.deleteProjectId);
+    delete workspaceContext.lastCharacterByProject[projectTreeState.deleteProjectId];
+    $("#project-delete-dialog").close();
+    await loadProjects(true);
+    scheduleWorkspaceContextSave();
+    toast("空專案已刪除；角色、CSV 與音訊皆未變更。", "ok");
+  } catch (error) {
+    $("#project-delete-error").textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function runProjectAction(action, projectId) {
+  const project = projectById(projectId);
+  if (!project) return;
+  closeProjectTreeMenus();
+  if (action === "rename") {
+    openProjectNameDialog("rename", projectId);
+    return;
+  }
+  if (action === "add-character") {
+    workspaceContext.expandedProjectIds.add(projectId);
+    openWizard(projectId);
+    return;
+  }
+  if (action === "delete") {
+    openProjectDeleteDialog(projectId);
+    return;
+  }
+  try {
+    if (action === "archive" || action === "unarchive") {
+      await projectApiRequest(
+        `/api/projects/${encodeURIComponent(projectId)}/${action}`,
+        {method: "POST"}
+      );
+      if (action === "archive"
+        && workspaceContext.selectedProjectId === projectId) {
+        workspaceContext.selectedProjectId = WORKSPACE_ALL_PROJECT;
+        workspaceContext.selectedCharacterId = "";
+      }
+      if (action === "unarchive") {
+        projectTreeState.archivedExpanded = true;
+      }
+      await loadProjects(true);
+      scheduleWorkspaceContextSave();
+      toast(action === "archive" ? `已封存「${project.name}」。` : `已取消封存「${project.name}」。`, "ok");
+    }
+  } catch (error) {
+    toast(`專案操作失敗：${error.message}`, "err", 6500);
+  }
+}
+
+let projectSearchTimer = 0;
+let projectResizePointerId = null;
+
+$("#project-tree-search").addEventListener("input", event => {
+  clearTimeout(projectSearchTimer);
+  $("#btn-project-search-clear").hidden = !event.target.value;
+  projectSearchTimer = setTimeout(() => {
+    projectTreeState.searchQuery = event.target.value;
+    renderProjectTree();
+  }, 160);
+});
+
+$("#btn-project-search-clear").addEventListener("click", () => {
+  clearTimeout(projectSearchTimer);
+  $("#project-tree-search").value = "";
+  $("#btn-project-search-clear").hidden = true;
+  projectTreeState.searchQuery = "";
+  renderProjectTree();
+  $("#project-tree-search").focus();
+});
+
+$("#project-tree").addEventListener("click", event => {
+  const archivedToggle = event.target.closest("#btn-project-archived-toggle");
+  if (archivedToggle) {
+    projectTreeState.archivedExpanded = !projectTreeState.archivedExpanded;
+    renderProjectTree();
+    return;
+  }
+  const projectToggle = event.target.closest("[data-project-toggle]");
+  if (projectToggle) {
+    const projectId = projectToggle.dataset.projectToggle;
+    if (workspaceContext.expandedProjectIds.has(projectId)) {
+      workspaceContext.expandedProjectIds.delete(projectId);
+    } else {
+      workspaceContext.expandedProjectIds.add(projectId);
+    }
+    renderProjectTree();
+    scheduleWorkspaceContextSave();
+    return;
+  }
+  const projectSelect = event.target.closest("[data-tree-project]");
+  if (projectSelect) {
+    if (projectSelect.getAttribute("aria-disabled") === "true") {
+      toast("封存專案需先取消封存才能選取。", "warn");
+      return;
+    }
+    selectWorkspaceProject(projectSelect.dataset.treeProject, {restoreCharacter: false});
+    return;
+  }
+  const characterSelect = event.target.closest("[data-tree-character]");
+  if (characterSelect) {
+    selectWorkspaceCharacter(characterSelect.dataset.treeCharacter);
+    return;
+  }
+  const projectMenuButton = event.target.closest("[data-project-menu]");
+  const characterMenuButton = event.target.closest("[data-tree-character-menu]");
+  if (projectMenuButton || characterMenuButton) {
+    const button = projectMenuButton || characterMenuButton;
+    const attribute = projectMenuButton ? "projectMenuBody" : "treeCharacterMenuBody";
+    const key = projectMenuButton ? projectMenuButton.dataset.projectMenu : characterMenuButton.dataset.treeCharacterMenu;
+    const menu = Array.from(button.parentElement.parentElement.children)
+      .find(item => item.dataset?.[attribute] === key);
+    const opening = !!menu?.hidden;
+    closeProjectTreeMenus(menu);
+    if (menu) menu.hidden = !opening;
+    button.setAttribute("aria-expanded", String(opening));
+    if (opening) menu.querySelector("[role=menuitem]:not(:disabled)")?.focus();
+    return;
+  }
+  const action = event.target.closest("[data-project-action]");
+  if (action) {
+    runProjectAction(action.dataset.projectAction, action.dataset.projectId);
+    return;
+  }
+  const addCharacter = event.target.closest("[data-project-add-character]");
+  if (addCharacter) {
+    const projectId = addCharacter.dataset.projectAddCharacter || null;
+    if (projectId) workspaceContext.expandedProjectIds.add(projectId);
+    openWizard(projectId);
+    return;
+  }
+  const openCharacter = event.target.closest("[data-tree-character-open]");
+  if (openCharacter) {
+    selectWorkspaceCharacter(openCharacter.dataset.treeCharacterOpen);
+    return;
+  }
+  const deleteCharacter = event.target.closest("[data-tree-character-delete]");
+  if (deleteCharacter) {
+    closeProjectTreeMenus();
+    openCharacterDelete(deleteCharacter.dataset.treeCharacterDelete);
+  }
+});
+
+$("#project-tree").addEventListener("keydown", event => {
+  const menu = event.target.closest("[role=menu]");
+  if (menu) {
+    const items = Array.from(menu.querySelectorAll("[role=menuitem]:not(:disabled)"));
+    const index = items.indexOf(document.activeElement);
+    let nextIndex = null;
+    if (event.key === "ArrowDown") nextIndex = (index + 1) % items.length;
+    if (event.key === "ArrowUp") nextIndex = (index - 1 + items.length) % items.length;
+    if (event.key === "Home") nextIndex = 0;
+    if (event.key === "End") nextIndex = items.length - 1;
+    if (nextIndex !== null) {
+      event.preventDefault();
+      items[nextIndex]?.focus();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      const node = menu.closest(".project-tree-node");
+      const trigger = node?.querySelector("[aria-haspopup=menu]");
+      closeProjectTreeMenus();
+      trigger?.focus();
+    }
+    return;
+  }
+  const button = event.target.closest(".project-tree-select");
+  if (!button || !["ArrowDown", "ArrowUp", "Home", "End", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
+  const buttons = Array.from($("#project-tree").querySelectorAll(".project-tree-select:not([disabled])"))
+    .filter(item => item.offsetParent !== null);
+  const index = buttons.indexOf(button);
+  if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
+    event.preventDefault();
+    let nextIndex = index;
+    if (event.key === "ArrowDown") nextIndex = Math.min(buttons.length - 1, index + 1);
+    if (event.key === "ArrowUp") nextIndex = Math.max(0, index - 1);
+    if (event.key === "Home") nextIndex = 0;
+    if (event.key === "End") nextIndex = buttons.length - 1;
+    buttons[nextIndex]?.focus();
+    return;
+  }
+  const row = button.closest(".project-tree-row");
+  const toggle = row?.querySelector("[data-project-toggle]");
+  if (!toggle) return;
+  const projectId = toggle.dataset.projectToggle;
+  const expanded = workspaceContext.expandedProjectIds.has(projectId);
+  if (event.key === "ArrowRight" && !expanded) {
+    event.preventDefault();
+    workspaceContext.expandedProjectIds.add(projectId);
+    renderProjectTree();
+    scheduleWorkspaceContextSave();
+    $("#project-tree").querySelector(`[data-tree-project="${CSS.escape(projectId)}"]`)?.focus();
+  } else if (event.key === "ArrowLeft" && expanded) {
+    event.preventDefault();
+    workspaceContext.expandedProjectIds.delete(projectId);
+    renderProjectTree();
+    scheduleWorkspaceContextSave();
+    $("#project-tree").querySelector(`[data-tree-project="${CSS.escape(projectId)}"]`)?.focus();
+  }
+});
+
+document.addEventListener("click", event => {
+  if (!event.target.closest("#project-tree .project-tree-node")) closeProjectTreeMenus();
+});
+
+$("#btn-project-sidebar-open").addEventListener("click", openProjectSidebarDrawer);
+$("#btn-project-sidebar-close").addEventListener("click", () => closeProjectSidebarDrawer());
+$("#project-sidebar-backdrop").addEventListener("click", () => closeProjectSidebarDrawer());
+$("#btn-project-sidebar-toggle").addEventListener("click", () => {
+  workspaceContext.sidebarCollapsed = !workspaceContext.sidebarCollapsed;
+  applyWorkspaceLayout();
+  scheduleWorkspaceContextSave();
+});
+$("#btn-project-create").addEventListener("click", () => openProjectNameDialog("create"));
+$("#btn-project-name-cancel").addEventListener("click", () => $("#project-name-dialog").close());
+$("#btn-project-name-save").addEventListener("click", saveProjectNameDialog);
+$("#project-name-input").addEventListener("keydown", event => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    saveProjectNameDialog();
+  }
+});
+$("#btn-project-delete-cancel").addEventListener("click", () => $("#project-delete-dialog").close());
+$("#btn-project-delete-confirm").addEventListener("click", confirmDeleteEmptyProject);
+
+$("#project-sidebar-resizer").addEventListener("pointerdown", event => {
+  if (projectSidebarIsNarrow()) return;
+  projectResizePointerId = event.pointerId;
+  event.currentTarget.setPointerCapture(event.pointerId);
+});
+$("#project-sidebar-resizer").addEventListener("pointermove", event => {
+  if (projectResizePointerId !== event.pointerId) return;
+  workspaceContext.sidebarWidth = Math.max(220, Math.min(480, Math.round(event.clientX)));
+  applyWorkspaceLayout();
+});
+$("#project-sidebar-resizer").addEventListener("pointerup", event => {
+  if (projectResizePointerId !== event.pointerId) return;
+  projectResizePointerId = null;
+  event.currentTarget.releasePointerCapture(event.pointerId);
+  scheduleWorkspaceContextSave();
+});
+$("#project-sidebar-resizer").addEventListener("keydown", event => {
+  if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+  event.preventDefault();
+  workspaceContext.sidebarWidth = Math.max(
+    220,
+    Math.min(480, workspaceContext.sidebarWidth + (event.key === "ArrowRight" ? 10 : -10))
+  );
+  applyWorkspaceLayout();
+  scheduleWorkspaceContextSave();
+});
+
+document.addEventListener("keydown", event => {
+  const sidebar = $("#project-sidebar");
+  if (!projectSidebarIsNarrow() || !sidebar.classList.contains("open")) return;
+  if (event.key === "Escape") {
+    event.preventDefault();
+    closeProjectSidebarDrawer();
+    return;
+  }
+  if (event.key !== "Tab") return;
+  const focusable = Array.from(sidebar.querySelectorAll(
+    'button:not(:disabled):not([hidden]), input:not(:disabled), [tabindex="0"]'
+  )).filter(item => item.offsetParent !== null);
+  if (!focusable.length) return;
+  const first = focusable[0];
+  const last = focusable.at(-1);
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+});
+
+window.addEventListener("resize", () => {
+  if (!projectSidebarIsNarrow()) {
+    $("#project-sidebar").classList.remove("open");
+    $("#project-sidebar-backdrop").classList.remove("open");
+    $("#project-sidebar-backdrop").setAttribute("aria-hidden", "true");
+    $("#btn-project-sidebar-open").setAttribute("aria-expanded", "false");
+  }
+});
 
 function characterDisplayName(characterId) {
   const id = String(characterId || "").trim();
@@ -8038,9 +9024,10 @@ const wizardState = {
   cloneProfileId: "", cloneLanguage: "Chinese", clonePending: null,
   cloneDraft: null, cloneInFlight: null,
   cloneOutput: "", cloneMetadata: null, cloneError: "",
+  targetProjectId: null, projectAssigned: false,
 };
 
-function openWizard() {
+function openWizard(targetProjectId = null) {
   Object.assign(wizardState, {
     step: 0, name: "", prompt: "", count: uiDefaults.audition_count,
     sentences: [""], chosen: null, generating: false, written: false,
@@ -8050,6 +9037,10 @@ function openWizard() {
     cloneProfileId: "", cloneLanguage: "Chinese", clonePending: null,
     cloneDraft: null, cloneInFlight: null,
     cloneOutput: "", cloneMetadata: null, cloneError: "",
+    targetProjectId: typeof targetProjectId === "string" && targetProjectId
+      ? targetProjectId
+      : null,
+    projectAssigned: false,
   });
   renderWizard();
   const dialog = $("#wizard-dialog");
@@ -8338,6 +9329,7 @@ async function wizardFinalizeClone() {
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload.message || payload.errors?.[0]?.message || `HTTP ${response.status}`);
   wizardState.written = true;
+  await assignWizardCharacterProject();
   await loadProfileCharacters();
   voicesState.selected = wizardState.name;
   renderVoicesWorkspace();
@@ -8391,10 +9383,38 @@ async function wizardWriteDesignRows() {
   const saved = await voiceDesignEditor.save();
   if (saved) {
     wizardState.written = true;
+    await assignWizardCharacterProject();
     saveUiDefaults({audition_count: wizardState.count});
     renderVoicesWorkspace();
   }
   return saved;
+}
+
+async function assignWizardCharacterProject() {
+  // 從專案樹啟動精靈時，角色一寫入核心 CSV 就加入來源專案；失敗則保留為未分類並明確告知。
+  if (wizardState.projectAssigned || !wizardState.name) return;
+  try {
+    if (wizardState.targetProjectId) {
+      await projectApiRequest("/api/projects/move-character", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          character_id: wizardState.name,
+          target_project_id: wizardState.targetProjectId,
+        }),
+      });
+      workspaceContext.expandedProjectIds.add(wizardState.targetProjectId);
+    }
+    wizardState.projectAssigned = true;
+    await loadProjects(true);
+    selectWorkspaceCharacter(wizardState.name, {
+      apply: false,
+      persist: true,
+      closeDrawer: false,
+    });
+  } catch (error) {
+    toast(`角色已建立，但加入專案失敗：${error.message}`, "err", 7000);
+  }
 }
 
 async function wizardFinalize() {
@@ -8618,7 +9638,7 @@ $("#wizard-body").addEventListener("focusin", event => {
   if (event.target.id === "wizard-clone-path") loadAudioFileOptions();
 });
 
-$("#btn-add-character").addEventListener("click", openWizard);
+$("#btn-add-character").addEventListener("click", () => openWizard(null));
 
 loadCharacterLabels()
   .catch(error => console.warn("載入角色顯示名稱失敗", error))
