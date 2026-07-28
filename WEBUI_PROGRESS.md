@@ -223,6 +223,12 @@
 | ProjectTree-P6 | ✅ 自動完成／人工待驗 | Codex | 2026-07-28 | 效能收尾：角色移動成功後直接以 API 回傳結果更新本地 membership，只重畫來源與目標分支；搜尋中因節點可能出現／消失才以既有 payload 本地重畫，完全不重新 fetch、掃 WAV 或計 hash。補同角色移動防重入、drop 原專案零請求、成功後焦點移至目標角色；`tree_summary` 改用 casefold 索引，移除角色×專案的重複線性查找。新增 100 角色測試：收合專案 render 0 個角色子列、展開才 render 100，後端摘要 100 筆且不讀音訊。六個總控 CLI `--help`、回收站／音訊刪除紅線、窄版／鍵盤、離線單檔前端與 Phase 6 針對回歸 54 passed；實際 `run_pipeline.py check` exit 0、Comfy queue 0（既有單句冒煙 `qwen_tts` 缺依賴仍只列診斷）。完整回歸 280 passed／1 個基線既有 dirty `run_webui.bat` 契約失敗／2 skipped。瀏覽器仍無可用 session，人工 A～H E2E 留待實機。 |
 | ProjectTree-P7 | ✅ 文件完成／人工待驗 | Codex | 2026-07-28 | 更新 `PROJECT_OVERVIEW.md` §15 與目錄地圖；新增 `docs/PROJECT_TREE_DESIGN_QA.md`，集中記錄 v1 JSON schema、原子寫入／備份與損壞檔復原、全部 project API payload、單一 workspace context、四工作區範圍、角色生命週期交易、安全／效能限制、自動測試矩陣及 A～H 人工 E2E 勾選表。最終完整回歸仍為 280 passed／1 個基線既有 dirty `run_webui.bat` 契約失敗／2 skipped，未新增失敗；diff check 通過。Browser runtime 仍回報 0 個可用 session，故人工項目如實標示未測。未執行生成、未改核心生成語意、未 push；使用者既有核心 CSV、logs、參考音檔、`run_webui.bat`、`scripts/` 與 `.tmp/` 均排除提交。 |
 
+## 系統清理、重構與效能優化（2026-07-28）
+
+| Phase | 狀態 | 執行者 | 日期 | 備註 |
+|---|---|---|---|---|
+| Cleanup-P0 | ✅ 基線完成／人工待驗 | Codex | 2026-07-28 | 依新任務書 §19 僅建立不可退化基線，不執行清理或重構。新增 `docs/qa/CLEANUP_BASELINE.md`：現行架構／資料流／前端 state、47 條 API route、import、快取失效、音訊／角色／專案生命週期及 30 項不可退化清單。完整 pytest 280 passed／1 個既有 dirty `run_webui.bat` 契約失敗／2 skipped，52.492 秒；CLI 六指令 `--help`、`run_pipeline.bat check`、API startup 與安全測試通過。現場效能基線：cold app 885ms、projects 98ms、plan 43ms、candidate scan 100ms、production scan 2.61s；合成 100 角色 summary 1.9ms、500 lines／1000 takes plan 64.6ms。Browser runtime 仍為 0 個 session，22 項人工 E2E 誠實標記未測。使用者既有 data／logs／音訊／`run_webui.bat`／scripts／`.tmp` 全部排除。 |
+
 ## 交接事件
 | 日期 | 從 → 到 | 基線 commit |
 |---|---|---|
