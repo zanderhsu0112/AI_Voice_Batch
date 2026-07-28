@@ -702,10 +702,24 @@ def create_app(
             else ProjectStore(target_store.root_dir)
         )
 
+    def active_job_manager() -> JobManager:
+        '''依注入的專案根目錄取得任務與 errors.csv 管理器。'''
+        target_store = store or csv_store
+        target_root = (
+            path_guard.root_dir
+            if path_guard is not None
+            else target_store.root_dir
+        )
+        return manager or (
+            job_manager
+            if target_root == ROOT_DIR
+            else JobManager(target_root)
+        )
+
     def projects_error_response(error: ProjectsError) -> JSONResponse:
         '''把專案資料錯誤轉為可理解且不會靜默清空的 API 回應。'''
         if error.code == 'projects_data_invalid' or error.status_code >= 500:
-            (manager or job_manager).write_webui_error(f'專案工作樹操作失敗：{error}')
+            active_job_manager().write_webui_error(f'專案工作樹操作失敗：{error}')
         return JSONResponse(
             status_code=error.status_code,
             content={
@@ -750,7 +764,7 @@ def create_app(
             if cleanup.get('enabled'):
                 active_trash_manager().cleanup_older_than(int(cleanup.get('days') or 30))
         except Exception as error:
-            (manager or job_manager).write_webui_error(f'回收站自動清理失敗：{error}')
+            active_job_manager().write_webui_error(f'回收站自動清理失敗：{error}')
         yield
 
     app = FastAPI(
@@ -791,7 +805,7 @@ def create_app(
             return projects_error_response(error)
         except (OSError, CsvValidationError) as error:
             message = f'讀取專案工作樹失敗：{error}'
-            (manager or job_manager).write_webui_error(message)
+            active_job_manager().write_webui_error(message)
             return JSONResponse(status_code=500, content={'message': message})
 
     @app.post('/api/projects')
@@ -953,7 +967,7 @@ def create_app(
     @app.put('/api/character/{name}/display-name')
     def api_character_display_name(name: str, payload: dict[str, Any]) -> JSONResponse:
         '''完整重新命名角色，同步核心資料、索引與受控音訊路徑。'''
-        target_manager = manager or job_manager
+        target_manager = active_job_manager()
         target_store = store or csv_store
         character_id = str(name or '').strip()
         display_name = str(payload.get('display_name') or '').strip()
@@ -1104,7 +1118,7 @@ def create_app(
     @app.get('/api/character/{name}/impact')
     def api_character_impact(name: str) -> JSONResponse:
         '''回傳角色刪除前影響預覽；相關生成任務活動中時拒絕。'''
-        target_manager = manager or job_manager
+        target_manager = active_job_manager()
         if target_manager.involves_character(name):
             return JSONResponse(
                 status_code=409,
@@ -1128,7 +1142,7 @@ def create_app(
     @app.post('/api/character/{name}/delete')
     def api_character_delete(name: str, payload: dict[str, Any] | None = None) -> JSONResponse:
         '''依勾選範圍把角色音檔移入回收站、刪除核心 CSV 列並回傳 batch id。'''
-        target_manager = manager or job_manager
+        target_manager = active_job_manager()
         if target_manager.involves_character(name):
             return JSONResponse(
                 status_code=409,
@@ -1280,7 +1294,7 @@ def create_app(
     ) -> JSONResponse:
         '''不覆寫地還原指定 batch，逐項回報檔案與 CSV 衝突。'''
         target_store = store or csv_store
-        target_manager = manager or job_manager
+        target_manager = active_job_manager()
         target_trash = trash_store or (
             trash_manager
             if target_store.root_dir == ROOT_DIR
@@ -1353,7 +1367,7 @@ def create_app(
             return JSONResponse(active_trash_manager().purge_batch(batch_id))
         except (TrashError, UnsafePathError, OSError) as error:
             message = f'永久刪除回收站項目失敗：{error}'
-            (manager or job_manager).write_webui_error(message)
+            active_job_manager().write_webui_error(message)
             return JSONResponse(status_code=400, content={'message': message})
 
     @app.post('/api/trash/clear')
@@ -1365,7 +1379,7 @@ def create_app(
             return JSONResponse(active_trash_manager().clear_all())
         except (TrashError, UnsafePathError, OSError) as error:
             message = f'清空回收站失敗：{error}'
-            (manager or job_manager).write_webui_error(message)
+            active_job_manager().write_webui_error(message)
             return JSONResponse(status_code=500, content={'message': message})
 
     @app.post('/api/audio/trash')
@@ -1410,7 +1424,7 @@ def create_app(
                 },
             )
 
-        target_manager = manager or job_manager
+        target_manager = active_job_manager()
         target_trash = trash_store or (
             trash_manager
             if target_store.root_dir == ROOT_DIR
@@ -1559,7 +1573,7 @@ def create_app(
             return JSONResponse(status_code=500, content={'message': str(error)})
         except OSError as error:
             message = f'參考音檔落地失敗：{error}'
-            (manager or job_manager).write_webui_error(message)
+            active_job_manager().write_webui_error(message)
             return JSONResponse(status_code=500, content={'message': message})
         return JSONResponse(result)
 
@@ -1739,7 +1753,7 @@ def create_app(
     @app.post('/api/jobs')
     async def api_start_job(payload: dict[str, Any]) -> JSONResponse:
         '''啟動白名單任務；同時間已有任務時回 409。'''
-        target_manager = manager or job_manager
+        target_manager = active_job_manager()
         job_type = str(payload.get('type') or '').strip()
         server = str(payload.get('server') or '').strip()
         character_id = str(payload.get('character_id') or '').strip()
@@ -1797,19 +1811,19 @@ def create_app(
     @app.get('/api/jobs/current')
     async def api_current_job() -> JSONResponse:
         '''回傳斷線重連所需的目前任務完整快照。'''
-        target_manager = manager or job_manager
+        target_manager = active_job_manager()
         return JSONResponse(target_manager.current())
 
     @app.post('/api/jobs/current/cancel')
     async def api_cancel_job() -> JSONResponse:
         '''取消目前任務；沒有活動任務時回傳現況。'''
-        target_manager = manager or job_manager
+        target_manager = active_job_manager()
         return JSONResponse(await target_manager.cancel())
 
     @app.websocket('/ws/jobs')
     async def websocket_jobs(websocket: WebSocket) -> None:
         '''傳送 state、log 與 progress；前端斷線後可重新連線。'''
-        target_manager = manager or job_manager
+        target_manager = active_job_manager()
         await websocket.accept()
         queue = target_manager.subscribe()
         try:
@@ -1910,7 +1924,7 @@ def create_app(
                     status_code=422, content={'message': 'character_ids 必須是字串陣列'}
                 )
             character_ids = raw
-        target_manager = manager or job_manager
+        target_manager = active_job_manager()
         try:
             result = active_storage_reporter().reclaim_candidates(
                 active_trash_manager(),

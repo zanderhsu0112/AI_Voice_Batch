@@ -369,3 +369,8 @@ def test_projects_api_returns_blocking_state_for_corrupt_file(tmp_path: Path) ->
     assert response.status_code == 409
     assert response.json()['blocking'] is True
     assert projects.path.read_text(encoding='utf-8') == '{bad'
+    errors = (tmp_path / 'logs' / 'errors.csv').read_text(
+        encoding='utf-8-sig'
+    )
+    assert '專案工作樹操作失敗' in errors
+    assert 'projects.json 損壞或無法讀取' in errors
