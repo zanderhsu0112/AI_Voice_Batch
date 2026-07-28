@@ -82,6 +82,7 @@ class JobManager:
             'id': '',
             'type': '',
             'character_id': '',
+            'character_ids': [],
             'state': 'idle',
             'server': '',
             'started_at': '',
@@ -96,7 +97,7 @@ class JobManager:
         self,
         job_type: str,
         server: str,
-        options: dict[str, str] | None = None,
+        options: dict[str, Any] | None = None,
     ) -> list[str]:
         '''依白名單任務類型組出不經 shell 的 python -u 命令。'''
         options = options or {}
@@ -115,6 +116,14 @@ class JobManager:
         command = [sys.executable, '-u', str(self.root_dir / 'src' / script)]
         if job_type in {'voice_design', 'production', 'clone_preview'}:
             command.append('--progress-json')
+        if job_type in {'voice_design', 'production'}:
+            raw_characters = options.get('character_ids') or []
+            if isinstance(raw_characters, str):
+                raw_characters = [raw_characters]
+            for character_id in raw_characters:
+                character = str(character_id or '').strip()
+                if character:
+                    command.extend(['--character-id', character])
         if job_type == 'clone_preview':
             character = str(options.get('character_id') or '').strip()
             text = str(options.get('text') or '').strip()
@@ -152,7 +161,7 @@ class JobManager:
         self,
         job_type: str,
         server: str,
-        options: dict[str, str],
+        options: dict[str, Any],
     ) -> list[str]:
         '''相容既有二參數測試 builder；新 builder 可接收第三個 options。'''
         try:
@@ -181,7 +190,7 @@ class JobManager:
         job_type: str,
         server: str = '',
         character_id: str = '',
-        options: dict[str, str] | None = None,
+        options: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         '''啟動白名單任務；已有活動任務時回報衝突。'''
         if job_type not in JOB_TYPES:
@@ -210,6 +219,12 @@ class JobManager:
         job_options['character_id'] = str(
             character_id or job_options.get('character_id') or ''
         ).strip()
+        scoped_characters = [
+            str(item or '').strip()
+            for item in (job_options.get('character_ids') or [])
+            if str(item or '').strip()
+        ]
+        job_options['character_ids'] = scoped_characters
         async with self._lock:
             if self._job['state'] in ACTIVE_STATES:
                 raise JobConflictError('目前有任務執行中')
@@ -223,6 +238,7 @@ class JobManager:
                 'id': uuid.uuid4().hex,
                 'type': job_type,
                 'character_id': str(character_id or '').strip(),
+                'character_ids': scoped_characters,
                 'state': 'running',
                 'server': server,
                 'started_at': datetime.now().isoformat(timespec='seconds'),
@@ -273,6 +289,13 @@ class JobManager:
         explicit = str(job.get('character_id') or '').strip()
         if explicit:
             return explicit == character
+        scoped_characters = {
+            str(item or '').strip()
+            for item in (job.get('character_ids') or [])
+            if str(item or '').strip()
+        }
+        if scoped_characters:
+            return character in scoped_characters
         progress_character = str((job.get('progress') or {}).get('character_id') or '').strip()
         if progress_character == character:
             return True

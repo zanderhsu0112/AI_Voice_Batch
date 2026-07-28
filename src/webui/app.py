@@ -584,6 +584,12 @@ def character_flow_status(
     profiles_by_character = {row.get("character_id", "").strip(): row for row in profile_rows}
     design_progress = _voice_design_flow_progress(design_rows, design_output)
     production_progress = _production_flow_progress(script_rows, production_output)
+    # 清單模式需要句數；此值只作顯示，不改變既有 take 完成度與生成輸入。
+    script_line_counts: dict[str, int] = {}
+    for row in script_rows:
+        character_id = str(row.get("character_id") or "").strip()
+        if character_id:
+            script_line_counts[character_id] = script_line_counts.get(character_id, 0) + 1
 
     # 角色來源：voice_design、script 與 voice_profiles 的聯集（保留出現順序）。
     characters: list[str] = []
@@ -641,6 +647,7 @@ def character_flow_status(
                 "production_takes": production_count,
                 "production_completed": production_stage['completed'],
                 "script_take_total": production_stage['target'],
+                "script_line_count": script_line_counts.get(character_id, 0),
             }
         )
     return flow
@@ -1740,6 +1747,37 @@ def create_app(
             key: str(payload.get(key) or '').strip()
             for key in ('text', 'ref_path', 'ref_text', 'language', 'profile_id')
         }
+        raw_character_ids = payload.get('character_ids')
+        if raw_character_ids is not None:
+            if (
+                job_type not in {'voice_design', 'production'}
+                or not isinstance(raw_character_ids, list)
+                or not all(isinstance(item, str) for item in raw_character_ids)
+            ):
+                return JSONResponse(
+                    status_code=422,
+                    content={'message': 'character_ids 只可用於兩階段生成，且必須是字串陣列'},
+                )
+            # 專案範圍在 Web 層展開為技術角色 ID；核心生成不接收 project 物件。
+            scoped_characters = list(dict.fromkeys(
+                item.strip() for item in raw_character_ids if item.strip()
+            ))
+            valid_characters = set(character_ids_from_store(store or csv_store))
+            unknown_characters = [
+                character for character in scoped_characters
+                if character not in valid_characters
+            ]
+            if not scoped_characters:
+                return JSONResponse(
+                    status_code=422,
+                    content={'message': '目前範圍沒有可生成的角色'},
+                )
+            if unknown_characters:
+                return JSONResponse(
+                    status_code=422,
+                    content={'message': f'找不到角色：{"、".join(unknown_characters)}'},
+                )
+            options['character_ids'] = scoped_characters
         if job_type == 'clone_preview' and options['ref_path']:
             guard = path_guard or path_security
             target_store = store or csv_store

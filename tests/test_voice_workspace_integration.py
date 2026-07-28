@@ -142,7 +142,7 @@ def test_character_rename_syncs_all_surfaces_and_preserves_dirty_drafts() -> Non
         'renamedPaths: payload.path_map || {}',
         'if (voicesState.selected === characterId) voicesState.selected = renamedCharacter',
         '同步 ${changedRows} 列資料、搬移 ${Number(result.moved_audio || 0)} 個音檔',
-        'renderFlow(characterFlowSnapshot)',
+        'renderOverviewWorkspace()',
         'renderVoicesWorkspace({preserveDesignInput: true})',
         'refreshProductionCharacterFilter()',
         'if (logState?.loaded) renderLogTable()',

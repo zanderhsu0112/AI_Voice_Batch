@@ -348,7 +348,7 @@
   }
   .char-card.needs-action { border-color: rgba(240,166,60,.45); }
   .char-card-head { display: flex; align-items: center; gap: 8px; }
-  .char-card-head b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 14px var(--font-mono); }
+  .char-card-head b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 14px var(--font-mono); cursor: pointer; }
   .char-card-head .char-name-input {
     flex: 1; min-width: 0; padding: 4px 6px; color: var(--ink); background: var(--bg);
     border: 1px solid var(--accent); border-radius: 4px; font: 14px var(--font-body);
@@ -397,6 +397,32 @@
     border: 1px dashed var(--line); border-radius: var(--radius); color: var(--ink-dim);
   }
   .char-wall-empty button { margin-top: 16px; font-size: 15px; padding: 10px 26px; }
+  .workspace-scope-bar {
+    display: flex; align-items: center; gap: 8px; min-width: 0;
+    margin-bottom: 12px; padding: 9px 12px;
+    border: 1px solid var(--line); border-radius: var(--radius);
+    background: rgba(240,166,60,.04);
+  }
+  .workspace-scope-bar b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .workspace-scope-bar .scope-count { color: var(--ink-dim); font-size: 12px; }
+  .overview-list-wrap { overflow-x: auto; }
+  .overview-list { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .overview-list th, .overview-list td {
+    padding: 9px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle;
+  }
+  .overview-list th { color: var(--ink-dim); font-weight: 600; white-space: nowrap; }
+  .overview-list tr.selected td { background: rgba(240,166,60,.08); }
+  .overview-list tr.busy td { box-shadow: inset 0 -2px var(--accent); }
+  .overview-list .role-button {
+    border: 0; padding: 0; background: transparent; color: var(--ink);
+    font-weight: 700; text-align: left;
+  }
+  .overview-list .role-button:hover { color: var(--accent); }
+  .overview-list .list-actions { display: flex; gap: 5px; white-space: nowrap; }
+  .overview-list .list-actions button { padding: 4px 7px; font-size: 11px; }
+  .overview-view-toggle { display: flex; gap: 4px; }
+  .overview-view-toggle button.active { border-color: var(--accent); color: var(--accent); }
+  .char-card.selected { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(240,166,60,.22); }
 
   /* ===== 新增角色精靈（U2.5）===== */
   #wizard-dialog { width: min(640px, 94vw); }
@@ -732,9 +758,10 @@
   }
   .audition-sidebar, .audition-final { position: sticky; top: 0; }
   .audition-sidebar {
-    display: flex; flex-direction: column; min-height: 0;
+    display: none; flex-direction: column; min-height: 0;
     max-height: calc(100vh - 40px); overflow: hidden;
   }
+  .audition-layout { grid-template-columns: minmax(360px, 1fr) 300px; }
   .character-list {
     display: flex; flex-direction: column; gap: 5px; min-height: 0;
     overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
@@ -887,7 +914,7 @@
     background: rgba(240,166,60,.05); font: 12px var(--font-mono); word-break: break-all;
   }
   @media (max-width: 1100px) {
-    .audition-layout { grid-template-columns: 160px minmax(320px, 1fr); }
+    .audition-layout { grid-template-columns: minmax(320px, 1fr); }
     .audition-final { position: static; grid-column: 1 / -1; }
   }
   @media (max-width: 760px) {
@@ -1308,8 +1335,16 @@
       <div class="toolbar">
         <span class="dim" id="check-time"></span>
         <span class="spacer"></span>
+        <div class="overview-view-toggle" aria-label="角色檢視方式">
+          <button type="button" id="btn-overview-card" aria-pressed="true">卡片</button>
+          <button type="button" id="btn-overview-list" aria-pressed="false">清單</button>
+        </div>
         <button type="button" id="btn-add-character" class="primary">＋ 新增角色</button>
         <button id="btn-refresh">重新整理</button>
+      </div>
+      <div class="workspace-scope-bar" id="overview-scope-bar">
+        <b id="overview-scope-title">全部角色</b>
+        <span class="scope-count" id="overview-scope-count"></span>
       </div>
 
       <div class="panel">
@@ -1329,7 +1364,7 @@
 
       <div class="page-action-bar">
         <h2 style="margin:0">音色工作區</h2>
-        <span class="dim">左欄選角色 → 設計 → 生成 → 一步定音</span>
+        <span class="dim">從全域專案樹選角色 → 設計 → 生成 → 一步定音</span>
         <span class="spacer"></span>
         <span class="shortcut-hint"><span class="mono">Space / ← → / ↑ ↓ / Enter / A / B</span></span>
         <button type="button" id="btn-audition-shortcuts">快捷鍵</button>
@@ -1338,10 +1373,14 @@
           <input type="checkbox" id="expert-mode-toggle"> 專家模式
         </label>
       </div>
+      <div class="workspace-scope-bar" id="voices-scope-bar">
+        <b id="voices-scope-title">全部角色</b>
+        <span class="scope-count" id="voices-scope-count"></span>
+      </div>
 
       <div id="audition-loading" class="panel"><span class="dim">掃描候選音檔中…</span></div>
       <div class="audition-layout" id="audition-layout" hidden>
-        <aside class="panel audition-sidebar">
+        <aside class="panel audition-sidebar" hidden aria-hidden="true">
           <h3>角色</h3>
           <div class="character-list" id="audition-characters"></div>
         </aside>
@@ -1478,6 +1517,12 @@
         <button type="button" class="line-error-button warn" id="btn-production-generate-anyway" data-job-type="production" hidden
           title="略過未定音角色的台詞，先生成其餘句子">仍要生成其餘台詞</button>
         <button type="button" class="primary" id="btn-production-generate" data-job-type="production">生成</button>
+      </div>
+      <div class="workspace-scope-bar" id="lines-scope-bar">
+        <b id="lines-scope-title">全部角色</b>
+        <span class="scope-count" id="lines-scope-count"></span>
+        <span class="spacer"></span>
+        <button type="button" id="btn-lines-project-all" hidden>查看專案全部台詞</button>
       </div>
 
       <div id="lines-table-zone">
@@ -1986,6 +2031,66 @@ function workspaceProjectForCharacter(characterId) {
   return item.project_id || WORKSPACE_UNASSIGNED_PROJECT;
 }
 
+function workspaceProjectCharacterIds(projectId = workspaceContext.selectedProjectId) {
+  const characters = projectTreeState.payload.characters || [];
+  if (projectId === WORKSPACE_ALL_PROJECT) {
+    return characters.map(item => item.character_id);
+  }
+  if (projectId === WORKSPACE_UNASSIGNED_PROJECT) {
+    return characters
+      .filter(item => !item.project_id)
+      .map(item => item.character_id);
+  }
+  return characters
+    .filter(item => item.project_id === projectId)
+    .map(item => item.character_id);
+}
+
+function workspaceActiveCharacterIds() {
+  if (workspaceContext.selectedCharacterId) return [workspaceContext.selectedCharacterId];
+  return workspaceProjectCharacterIds();
+}
+
+function workspaceScopedFlow({activeCharacter = false} = {}) {
+  const ids = new Set(activeCharacter
+    ? workspaceActiveCharacterIds()
+    : workspaceProjectCharacterIds());
+  return characterFlowSnapshot.filter(item => ids.has(item.character_id));
+}
+
+function workspaceScopeLabel({activeCharacter = false} = {}) {
+  if (activeCharacter && workspaceContext.selectedCharacterId) {
+    return `${workspaceProjectName(workspaceContext.selectedProjectId)} › ${characterDisplayName(workspaceContext.selectedCharacterId)}`;
+  }
+  return workspaceProjectName(workspaceContext.selectedProjectId);
+}
+
+function renderWorkspaceScopeBars() {
+  const projectIds = workspaceProjectCharacterIds();
+  const activeIds = workspaceActiveCharacterIds();
+  const overviewTitle = $("#overview-scope-title");
+  const overviewCount = $("#overview-scope-count");
+  const voicesTitle = $("#voices-scope-title");
+  const voicesCount = $("#voices-scope-count");
+  const linesTitle = $("#lines-scope-title");
+  const linesCount = $("#lines-scope-count");
+  if (overviewTitle) overviewTitle.textContent = workspaceScopeLabel();
+  if (overviewCount) overviewCount.textContent = `${projectIds.length} 個角色`;
+  if (voicesTitle) voicesTitle.textContent = workspaceScopeLabel({activeCharacter: true});
+  if (voicesCount) voicesCount.textContent = workspaceContext.selectedCharacterId
+    ? "目前角色"
+    : `${projectIds.length} 個角色`;
+  if (linesTitle) linesTitle.textContent = workspaceScopeLabel({activeCharacter: true});
+  if (linesCount) linesCount.textContent = workspaceContext.selectedCharacterId
+    ? "只顯示此角色"
+    : `${activeIds.length} 個角色`;
+  const showProjectAll = $("#btn-lines-project-all");
+  if (showProjectAll) {
+    showProjectAll.hidden = !workspaceContext.selectedCharacterId
+      || workspaceContext.selectedProjectId === WORKSPACE_ALL_PROJECT;
+  }
+}
+
 function reconcileWorkspaceContext() {
   if (!projectTreeState.loaded) return false;
   const before = JSON.stringify(workspaceContextPayload());
@@ -2041,15 +2146,28 @@ function applyWorkspaceContextToSurfaces() {
     } else {
       auditionState.pendingCharacter = characterId;
     }
+  } else if (!characterId && typeof voicesState !== "undefined") {
+    voicesState.selected = "";
   }
   const galleryFilter = $("#production-character-filter");
-  if (galleryFilter && characterId) {
-    const hasOption = Array.from(galleryFilter.options).some(option => option.value === characterId);
-    if (hasOption && galleryFilter.value !== characterId) {
-      galleryFilter.value = characterId;
-      if (productionAuditionState.loaded) renderProductionAudition();
-    }
+  if (galleryFilter) {
+    refreshProductionCharacterFilter();
+    galleryFilter.value = characterId
+      && Array.from(galleryFilter.options).some(option => option.value === characterId)
+        ? characterId
+        : "";
   }
+  renderWorkspaceScopeBars();
+  if (typeof renderOverviewWorkspace === "function") renderOverviewWorkspace();
+  if (typeof renderVoicesWorkspace === "function" && auditionState.loaded) {
+    renderVoicesWorkspace({preserveDesignInput: true, ensureSelectedVisible: true});
+  }
+  if (typeof renderProfileCharacterOptions === "function") renderProfileCharacterOptions();
+  if (typeof scriptEditor !== "undefined" && scriptEditor.columns?.length) scriptEditor.renderRows();
+  if (typeof productionPlanState !== "undefined" && productionPlanState.payload) {
+    renderProductionPlanScope(productionPlanState.payload);
+  }
+  if (productionAuditionState?.loaded) renderProductionAudition();
 }
 
 function selectWorkspaceProject(projectId, options = {}) {
@@ -2062,6 +2180,7 @@ function selectWorkspaceProject(projectId, options = {}) {
   reconcileWorkspaceContext();
   renderProjectTree();
   renderWorkspaceBreadcrumb();
+  applyWorkspaceContextToSurfaces();
   if (options.persist !== false) scheduleWorkspaceContextSave();
   if (options.closeDrawer !== false) closeProjectSidebarDrawer();
 }
@@ -3056,8 +3175,7 @@ async function loadCharacterLabels() {
 
 function refreshCharacterLabelViews() {
   if (characterFlowSnapshot.length) {
-    renderFlow(characterFlowSnapshot);
-    renderCharacterWall(characterFlowSnapshot);
+    renderOverviewWorkspace();
   }
   renderRecentErrors(recentErrorsSnapshot);
   if (typeof renderVoicesWorkspace === "function") {
@@ -4566,10 +4684,14 @@ class CsvEditor {
     this.inputStoredValue = options.inputStoredValue || (value => value);
     this.computedColumns = options.computedColumns || [];
     this.rowClass = options.rowClass || null;
+    this.rowFilter = options.rowFilter || null;
+    this.emptyFilterMessage = options.emptyFilterMessage || "目前範圍沒有資料。";
     this.reorder = !!options.reorder;
     this.afterLoad = options.afterLoad || null;
     this.displayName = options.displayName || `${options.name}.csv`;
     this.newRow = options.newRow || null;
+    this.canAdd = options.canAdd || (() => true);
+    this.addBlockedMessage = options.addBlockedMessage || "目前範圍不能新增資料列。";
     this.beforeSave = options.beforeSave || null;
     this.afterSave = options.afterSave || null;
     // 一頁最多一顆主色按鈕（§2.6）：只有以「儲存」為主要動作的頁面才把儲存鈕設為主色。
@@ -4720,6 +4842,12 @@ Object.assign(CsvEditor.prototype, {
     return this.computedColumns.filter(column => !column.expertOnly || expertModeEnabled);
   },
 
+  visibleRowEntries() {
+    return this.rows
+      .map((row, rowIndex) => ({row, rowIndex}))
+      .filter(entry => !this.rowFilter || this.rowFilter(entry.row, entry.rowIndex, this));
+  },
+
   render() {
     const headings = this.viewColumns().map(column =>
       `<th>${escapeHtml(this.labels[column] || column)}</th>`
@@ -4756,11 +4884,13 @@ Object.assign(CsvEditor.prototype, {
     const body = this.host.querySelector("tbody");
     const viewColumns = this.viewColumns();
     const viewComputed = this.viewComputedColumns();
-    if (!this.rows.length) {
-      body.innerHTML = `<tr><td class="csv-empty-row" colspan="${viewColumns.length + viewComputed.length + 2}">尚無資料。按「新增一列」開始。</td></tr>`;
+    const visibleEntries = this.visibleRowEntries();
+    if (!visibleEntries.length) {
+      const message = this.rows.length ? this.emptyFilterMessage : "尚無資料。按「新增一列」開始。";
+      body.innerHTML = `<tr><td class="csv-empty-row" colspan="${viewColumns.length + viewComputed.length + 2}">${escapeHtml(message)}</td></tr>`;
       return;
     }
-    body.innerHTML = this.rows.map((row, rowIndex) => {
+    body.innerHTML = visibleEntries.map(({row, rowIndex}, visibleIndex) => {
       const cells = viewColumns.map(column => {
         const classes = this.mono.has(column) ? "mono" : "";
         const displayValue = this.inputDisplayValue(row[column], rowIndex, column, row, this);
@@ -4774,7 +4904,7 @@ Object.assign(CsvEditor.prototype, {
       ).join("");
       const rowClass = this.rowClass ? this.rowClass(row, rowIndex, this) : "";
       return `<tr class="${escapeAttr(rowClass)}" data-row-index="${rowIndex}">
-        <td class="row-number" draggable="${this.reorder}">${rowIndex + 1}</td>
+        <td class="row-number" draggable="${this.reorder}" title="原始列 ${rowIndex + 1}">${visibleIndex + 1}</td>
         ${cells}
         ${computed}
         <td><div class="row-actions">
@@ -4850,7 +4980,8 @@ Object.assign(CsvEditor.prototype, {
   },
 
   refreshDerived() {
-    this.host.querySelectorAll("tbody tr[data-row-index]").forEach((rowElement, rowIndex) => {
+    this.host.querySelectorAll("tbody tr[data-row-index]").forEach(rowElement => {
+      const rowIndex = Number(rowElement.dataset.rowIndex);
       const row = this.rows[rowIndex];
       if (this.rowClass) rowElement.className = this.rowClass(row, rowIndex, this);
       for (const column of this.viewComputedColumns()) {
@@ -4901,6 +5032,10 @@ Object.assign(CsvEditor.prototype, {
       if (action === "save") {
         await this.save();
       } else if (action === "add") {
+        if (!this.canAdd(this)) {
+          toast(this.addBlockedMessage, "warn", 6000);
+          return;
+        }
         // 新列可由編輯器提供預設值（例如沿用上一列角色與情緒、記憶的候選／take 數）。
         this.clearUndoStep();
         this.rows.push(this.newRow ? this.newRow(this) : this.emptyRow());
@@ -5046,15 +5181,31 @@ Object.assign(CsvEditor.prototype, {
     const viewColumns = this.viewColumns();
     const startRow = Number(target.dataset.row);
     const startColumn = viewColumns.indexOf(target.dataset.column);
+    const visibleEntries = this.visibleRowEntries();
+    const startPosition = visibleEntries.findIndex(entry => entry.rowIndex === startRow);
+    const targetRows = visibleEntries.slice(Math.max(0, startPosition))
+      .map(entry => entry.rowIndex);
     // 貼上產生的新列沿用 newRow 預設（上一列角色與情緒、記憶的 take 數）。
-    while (this.rows.length < startRow + matrix.length) {
-      this.rows.push(this.newRow ? this.newRow(this) : this.emptyRow());
+    while (targetRows.length < matrix.length) {
+      if (!this.canAdd(this)) {
+        toast(this.addBlockedMessage, "warn", 6000);
+        return;
+      }
+      const rowIndex = this.rows.length;
+      const row = this.newRow ? this.newRow(this) : this.emptyRow();
+      this.rows.push(row);
+      if (!this.rowFilter || this.rowFilter(row, rowIndex, this)) targetRows.push(rowIndex);
+      else {
+        this.rows.pop();
+        toast("貼上的新列不符合目前專案／角色範圍。", "warn", 6000);
+        return;
+      }
     }
     matrix.forEach((cells, rowOffset) => {
       cells.forEach((value, columnOffset) => {
         const column = viewColumns[startColumn + columnOffset];
         if (column) {
-          const rowIndex = startRow + rowOffset;
+          const rowIndex = targetRows[rowOffset];
           const previousValue = this.rows[rowIndex][column];
           this.rows[rowIndex][column] = this.inputStoredValue(
             value, rowIndex, column, previousValue, this
@@ -5065,7 +5216,7 @@ Object.assign(CsvEditor.prototype, {
     this.renderRows();
     this.setDirty(true);
     if (this.onChange) this.onChange(this.rows, startRow, target.dataset.column, this);
-    const endRow = Math.min(this.rows.length - 1, startRow + matrix.length - 1);
+    const endRow = targetRows[matrix.length - 1];
     const endColumn = viewColumns[Math.min(viewColumns.length - 1, startColumn + matrix[0].length - 1)];
     this.host.querySelector(`[data-row="${endRow}"][data-column="${CSS.escape(endColumn)}"]`)?.focus();
     toast(`已貼上 ${matrix.length} 列資料。`, "ok");
@@ -5321,10 +5472,9 @@ function renderCheck(report) {
     host.appendChild(panel);
   }
 
-  renderFlow(characterFlowSnapshot);
+  renderOverviewWorkspace();
   renderRecentErrors(recentErrorsSnapshot);
   renderBlockingBanner(report);
-  renderCharacterWall(characterFlowSnapshot);
 }
 
 /* ===== 阻斷橫幅（U2.2）：只在有 A 級健康問題時出現 ===== */
@@ -5428,7 +5578,7 @@ function moveCharacterWallFocus(card, key) {
 function renderCharacterWall(flow) {
   const host = $("#character-wall");
   if (!flow.length) {
-    $("#btn-add-character").hidden = true;
+    $("#btn-add-character").hidden = false;
     host.innerHTML = `<div class="char-wall">
       <div class="char-wall-empty">
         <b>還沒有任何角色</b><br>從建立第一個角色開始：描述音色 → 試聽定音 → 寫台詞。
@@ -5453,7 +5603,7 @@ function renderCharacterWall(flow) {
     const folderPath = item.production_takes > 0
       ? `out/production/${item.character_id}`
       : (item.candidates > 0 ? `out/voice_design_candidates/${item.character_id}` : (source === "upload" ? "data/ref_audio" : "out"));
-    return `<article class="char-card${model.weight === 0 ? " needs-action" : ""}" data-character="${escapeAttr(item.character_id)}" tabindex="${item.character_id === focusedCharacter ? "0" : "-1"}" aria-label="角色 ${escapeAttr(displayName)}；${escapeAttr(model.badge)}；下一步：${escapeAttr(model.next.label)}">
+    return `<article class="char-card${model.weight === 0 ? " needs-action" : ""}${item.character_id === workspaceContext.selectedCharacterId ? " selected" : ""}" data-character="${escapeAttr(item.character_id)}" tabindex="${item.character_id === focusedCharacter ? "0" : "-1"}" aria-label="角色 ${escapeAttr(displayName)}；${escapeAttr(model.badge)}；下一步：${escapeAttr(model.next.label)}">
       <div class="char-card-head">
         <b title="${escapeAttr(characterNameTitle(item.character_id))}">${escapeHtml(displayName)}</b>
         <span class="char-badge ${model.badgeClass}">${escapeHtml(model.badge)}</span>
@@ -5462,6 +5612,7 @@ function renderCharacterWall(flow) {
       </div>
       <div class="char-menu" role="menu" hidden>
         <button type="button" role="menuitem" data-char-edit-name="${escapeAttr(item.character_id)}">重新命名角色</button>
+        <button type="button" role="menuitem" data-char-move="${escapeAttr(item.character_id)}">移動到專案…</button>
         ${refPath ? `<button type="button" role="menuitem" data-char-play-ref="${escapeAttr(refPath)}">播放正式音色</button>` : ""}
         ${item.profile ? `<button type="button" role="menuitem" data-char-replace-ref="${escapeAttr(item.character_id)}">更換參考音檔…</button>
         <button type="button" role="menuitem" data-char-clone-preview="${escapeAttr(item.character_id)}">克隆試聽</button>` : ""}
@@ -5504,6 +5655,11 @@ function renderCharacterWall(flow) {
   });
   host.querySelectorAll("[data-next-target]").forEach(button => {
     button.addEventListener("click", () => gotoFlowTarget(button.dataset.nextTarget, button.dataset.character));
+  });
+  host.querySelectorAll(".char-card-head b").forEach(name => {
+    name.addEventListener("click", () => {
+      selectWorkspaceCharacter(name.closest(".char-card").dataset.character);
+    });
   });
   host.querySelectorAll("[data-char-menu-trigger]").forEach(button => {
     button.addEventListener("click", event => {
@@ -5555,6 +5711,9 @@ function renderCharacterWall(flow) {
   host.querySelectorAll("[data-char-delete]").forEach(button => {
     button.addEventListener("click", () => openCharacterDelete(button.dataset.charDelete));
   });
+  host.querySelectorAll("[data-char-move]").forEach(button => {
+    button.addEventListener("click", () => openCharacterMoveDialog(button.dataset.charMove));
+  });
   host.querySelectorAll("[data-char-edit-name]").forEach(button => {
     button.addEventListener("click", () => beginCharacterNameEdit(button.closest(".char-card")));
   });
@@ -5566,6 +5725,215 @@ function renderCharacterWall(flow) {
   });
   updateCharacterWallProgress();
 }
+
+function renderCharacterList(flow) {
+  const host = $("#character-wall");
+  $("#btn-add-character").hidden = false;
+  if (!flow.length) {
+    host.innerHTML = `<div class="char-wall-empty">
+      <b>目前範圍還沒有角色</b><br>可直接在這個專案建立第一個角色。
+      <div><button type="button" class="primary" data-wall-add>新增角色</button></div>
+    </div>`;
+    host.querySelector("[data-wall-add]")?.addEventListener("click", () => $("#btn-add-character").click());
+    return;
+  }
+  const rows = flow
+    .map(item => ({item, model: characterCardModel(item)}))
+    .sort((a, b) => a.model.weight - b.model.weight);
+  host.innerHTML = `<div class="panel overview-list-wrap">
+    <table class="overview-list">
+      <thead><tr>
+        <th>角色</th><th>階段</th><th>候選</th><th>台詞</th><th>完成</th><th>下一步</th><th>動作</th>
+      </tr></thead>
+      <tbody>${rows.map(({item, model}) => {
+        const completed = Math.max(0, Number(item.production_completed || 0));
+        const target = Math.max(0, Number(item.script_take_total || 0));
+        const refPath = item.profile_ref_exists ? (profileRefPaths.get(item.character_id) || "") : "";
+        const folderPath = item.production_takes > 0
+          ? `out/production/${item.character_id}`
+          : (item.candidates > 0
+            ? `out/voice_design_candidates/${item.character_id}`
+            : (item.ref_source === "upload" ? "data/ref_audio" : "out"));
+        return `<tr class="${item.character_id === workspaceContext.selectedCharacterId ? "selected" : ""}" data-list-character="${escapeAttr(item.character_id)}">
+          <td><button type="button" class="role-button" data-list-select="${escapeAttr(item.character_id)}" title="${escapeAttr(characterNameTitle(item.character_id))}">${escapeHtml(characterDisplayName(item.character_id))}</button></td>
+          <td><span class="char-badge ${model.badgeClass}">${escapeHtml(model.badge)}</span></td>
+          <td class="mono">${Number(item.candidates || 0)}</td>
+          <td class="mono">${Number(item.script_line_count || 0)}</td>
+          <td class="mono">${target ? `${completed} / ${target} take` : "—"}</td>
+          <td><button type="button" data-list-next="${escapeAttr(model.next.target)}" data-character="${escapeAttr(item.character_id)}">${escapeHtml(model.next.label)}</button></td>
+          <td><div class="list-actions">
+            <button type="button" data-list-rename="${escapeAttr(item.character_id)}">重新命名</button>
+            <button type="button" data-list-move="${escapeAttr(item.character_id)}">移動</button>
+            ${refPath ? `<button type="button" data-list-play="${escapeAttr(refPath)}">播放</button>` : ""}
+            ${item.profile ? `<button type="button" data-list-ref="${escapeAttr(item.character_id)}">參考音色</button>` : ""}
+            <button type="button" data-list-folder="${escapeAttr(folderPath)}">資料夾</button>
+            <button type="button" class="danger" data-list-delete="${escapeAttr(item.character_id)}">刪除</button>
+          </div></td>
+        </tr>`;
+      }).join("")}</tbody>
+    </table>
+  </div>`;
+  host.querySelectorAll("[data-list-select]").forEach(button => {
+    button.addEventListener("click", () => selectWorkspaceCharacter(button.dataset.listSelect));
+  });
+  host.querySelectorAll("[data-list-next]").forEach(button => {
+    button.addEventListener("click", () => gotoFlowTarget(button.dataset.listNext, button.dataset.character));
+  });
+  host.querySelectorAll("[data-list-move]").forEach(button => {
+    button.addEventListener("click", () => openCharacterMoveDialog(button.dataset.listMove));
+  });
+  host.querySelectorAll("[data-list-delete]").forEach(button => {
+    button.addEventListener("click", () => openCharacterDelete(button.dataset.listDelete));
+  });
+  host.querySelectorAll("[data-list-play]").forEach(button => {
+    button.addEventListener("click", () => playSharedPath(button.dataset.listPlay));
+  });
+  host.querySelectorAll("[data-list-ref]").forEach(button => {
+    button.addEventListener("click", () => openCloneWorkspaceForCharacter(button.dataset.listRef));
+  });
+  host.querySelectorAll("[data-list-folder]").forEach(button => {
+    button.addEventListener("click", () => openLocalFolder(button.dataset.listFolder));
+  });
+  host.querySelectorAll("[data-list-rename]").forEach(button => {
+    button.addEventListener("click", () => beginOverviewListNameEdit(button));
+  });
+  updateCharacterWallProgress();
+}
+
+function beginOverviewListNameEdit(button) {
+  const characterId = button.dataset.listRename;
+  const row = button.closest("[data-list-character]");
+  const nameButton = row?.querySelector("[data-list-select]");
+  if (!nameButton || row.querySelector(".project-tree-name-input")) return;
+  const input = document.createElement("input");
+  input.className = "project-tree-name-input";
+  input.value = characterDisplayName(characterId);
+  input.maxLength = 80;
+  input.setAttribute("aria-label", `重新命名${characterDisplayName(characterId)}`);
+  nameButton.hidden = true;
+  nameButton.after(input);
+  let finished = false;
+  const cancel = () => {
+    if (finished) return;
+    finished = true;
+    input.remove();
+    nameButton.hidden = false;
+    nameButton.focus();
+  };
+  const save = async () => {
+    if (finished) return;
+    const nextName = input.value.trim();
+    if (!nextName || nextName === characterDisplayName(characterId)) {
+      cancel();
+      return;
+    }
+    input.disabled = true;
+    try {
+      finished = true;
+      await saveCharacterDisplayName(characterId, nextName);
+      toast(`角色已重新命名為「${nextName}」。`, "ok");
+    } catch (error) {
+      finished = false;
+      input.disabled = false;
+      input.setCustomValidity(error.message);
+      input.reportValidity();
+      input.focus();
+    }
+  };
+  input.addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      save();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      cancel();
+    }
+  });
+  input.addEventListener("blur", () => {
+    if (!finished) save();
+  });
+  input.focus();
+  input.select();
+}
+
+function renderProjectFlow(flow) {
+  const host = $("#flow-rows");
+  const count = flow.length;
+  if (!count) {
+    host.innerHTML = '<div class="dim">目前專案尚無角色；新增角色後會在這裡顯示專案流程。</div>';
+    return;
+  }
+  const totals = flow.reduce((result, item) => {
+    const uploadRoute = item.ref_source === "upload" && item.profile;
+    const candidateTarget = Math.max(0, Number(item.candidate_target || 0));
+    result.designTotal += uploadRoute ? 1 : Math.max(1, candidateTarget);
+    result.designDone += uploadRoute
+      ? 1
+      : (candidateTarget
+        ? Math.min(candidateTarget, Number(item.candidate_completed || 0))
+        : Number(item.candidates || 0) > 0 ? 1 : 0);
+    result.selectionDone += uploadRoute || item.selected_ref_exists
+      || (item.profile_ref_exists && item.ref_source === "candidate") ? 1 : 0;
+    result.profileDone += item.profile && item.profile_ref_exists ? 1 : 0;
+    result.productionTotal += Math.max(0, Number(item.script_take_total || 0));
+    result.productionDone += Math.max(0, Number(item.production_completed || 0));
+    return result;
+  }, {
+    designDone: 0, designTotal: 0, selectionDone: 0, profileDone: 0,
+    productionDone: 0, productionTotal: 0,
+  });
+  const productionStage = totals.productionTotal
+    ? stageCell(
+      totals.productionDone,
+      totals.productionTotal,
+      `${totals.productionDone} / ${totals.productionTotal} take`,
+      "lines",
+      false,
+      "",
+      `${workspaceScopeLabel()}的正式生成完成度`,
+    )
+    : stageCell(0, 1, "尚無台詞", "lines", false, "", `${workspaceScopeLabel()}目前沒有台詞`);
+  host.innerHTML = `<div class="flow-row">
+    <span class="name" title="${escapeAttr(workspaceScopeLabel())}">${escapeHtml(workspaceScopeLabel())}</span>
+    ${stageCell(totals.designDone, totals.designTotal, `${totals.designDone} / ${totals.designTotal}`, "design", false, "", "專案音色設計完成度")}
+    ${stageCell(totals.selectionDone, count, `${totals.selectionDone} / ${count}`, "audition", false, "", "專案選音完成度")}
+    ${stageCell(totals.profileDone, count, `${totals.profileDone} / ${count}`, "audition", totals.profileDone < count, "", "專案定音完成度")}
+    ${productionStage}
+  </div>`;
+  host.querySelectorAll("[data-goto]").forEach(button => {
+    button.addEventListener("click", () => gotoFlowTarget(button.dataset.goto));
+  });
+}
+
+function renderOverviewWorkspace() {
+  renderWorkspaceScopeBars();
+  const flow = workspaceScopedFlow();
+  if (workspaceContext.selectedProjectId === WORKSPACE_ALL_PROJECT) renderFlow(flow);
+  else renderProjectFlow(flow);
+  const listMode = workspaceContext.overviewViewMode === "list";
+  $("#btn-overview-card")?.classList.toggle("active", !listMode);
+  $("#btn-overview-list")?.classList.toggle("active", listMode);
+  $("#btn-overview-card")?.setAttribute("aria-pressed", String(!listMode));
+  $("#btn-overview-list")?.setAttribute("aria-pressed", String(listMode));
+  if (listMode) renderCharacterList(flow);
+  else renderCharacterWall(flow);
+}
+
+$("#btn-overview-card").addEventListener("click", () => {
+  workspaceContext.overviewViewMode = "card";
+  renderOverviewWorkspace();
+  scheduleWorkspaceContextSave();
+});
+
+$("#btn-overview-list").addEventListener("click", () => {
+  workspaceContext.overviewViewMode = "list";
+  renderOverviewWorkspace();
+  scheduleWorkspaceContextSave();
+});
+
+$("#btn-lines-project-all").addEventListener("click", () => {
+  selectWorkspaceProject(workspaceContext.selectedProjectId);
+});
 
 document.addEventListener("click", event => {
   if (event.target.closest(".char-menu") || event.target.closest("[data-char-menu-trigger]")) return;
@@ -5974,6 +6342,11 @@ function updateCharacterWallProgress() {
       const label = card.querySelector(".ring-label");
       if (label) label.textContent = total ? `生成中 ${percent}%` : "生成中…";
     }
+  });
+  document.querySelectorAll("[data-list-character]").forEach(row => {
+    const busy = !!busyCharacter && row.dataset.listCharacter === busyCharacter;
+    row.classList.toggle("busy", busy);
+    row.title = busy ? (total ? `生成中 ${percent}%` : "生成中…") : "";
   });
 }
 
@@ -6501,7 +6874,23 @@ const voiceDesignEditor = new CsvEditor({
   tab: "voices",
   host: "#voice-design-editor",
   displayName: "音色設計表",
-  newRow: editor => ({...editor.emptyRow(), audition_count: String(uiDefaults.audition_count)}),
+  newRow: editor => ({
+    ...editor.emptyRow(),
+    voice_id: nextVoiceId(),
+    character_id: workspaceContext.selectedCharacterId
+      || voicesState.selected
+      || workspaceProjectCharacterIds()[0]
+      || "",
+    audition_count: String(uiDefaults.audition_count),
+  }),
+  canAdd: () => !projectTreeState.loaded || workspaceActiveCharacterIds().length > 0,
+  addBlockedMessage: "目前專案沒有角色；請先從總覽新增角色。",
+  rowFilter: (_row, rowIndex, editor) => {
+    if (!projectTreeState.loaded) return true;
+    const characterId = voiceDesignMetadata(editor.rows)[rowIndex]?.character_id || "";
+    return new Set(workspaceActiveCharacterIds()).has(characterId);
+  },
+  emptyFilterMessage: "目前專案／角色尚無音色設計列。",
   labels: {
     voice_id: "voice_id",
     character_id: "character_id",
@@ -6558,7 +6947,7 @@ $("#btn-voice-design-generate").addEventListener("click", async () => {
   const lastCount = Number.parseInt(
     voiceDesignEditor.rows[voiceDesignEditor.rows.length - 1]?.audition_count, 10);
   if (Number.isInteger(lastCount) && lastCount > 0) saveUiDefaults({audition_count: lastCount});
-  await startWebJob("voice_design");
+  await startWebJob("voice_design", {character_ids: workspaceActiveCharacterIds()});
 });
 
 /* ===== 台詞生成分頁 ===== */
@@ -6601,8 +6990,13 @@ function setProfileCharacters(rows) {
 }
 
 function renderProfileCharacterOptions() {
+  const allowed = projectTreeState.loaded
+    ? new Set(workspaceProjectCharacterIds())
+    : null;
   const displayNames = new Set(
-    Array.from(profileCharacters, character => characterDisplayName(character))
+    Array.from(profileCharacters)
+      .filter(character => !allowed || allowed.has(character))
+      .map(character => characterDisplayName(character))
   );
   // datalist 只放最新顯示名稱；同一 option 同時有 value 與文字時，Chromium 會把兩者畫成兩行。
   $("#profile-character-options").innerHTML = Array.from(displayNames)
@@ -6700,7 +7094,9 @@ function renderScriptCharacterDisplay(row) {
 }
 
 function renderEmotionChips(editor) {
-  const current = editor.rows.map(row => String(row.emotion || "").trim()).filter(Boolean);
+  const current = editor.visibleRowEntries()
+    .map(entry => String(entry.row.emotion || "").trim())
+    .filter(Boolean);
   const emotions = Array.from(new Set([...uiDefaults.emotions, ...(editor.options?.emotion || []), ...current]));
   const host = $("#emotion-chips");
   host.innerHTML = '<span class="dim">常用情緒：</span>' + (
@@ -6716,7 +7112,9 @@ function updateScriptDerived(editor) {
 }
 
 /* ===== 就地錯誤與逐列狀態（U1.4）===== */
-const productionPlanState = {lines: new Map(), errorIds: new Set(), usedLineIds: new Set()};
+const productionPlanState = {
+  lines: new Map(), errorIds: new Set(), usedLineIds: new Set(), payload: null,
+};
 
 async function loadUsedLineIds() {
   // 從 production 紀錄收集歷史上生成過的 line_id：自動編號會避開這些號碼，
@@ -6877,6 +7275,55 @@ function renderPlanInline(payload) {
 }
 
 let productionPlanLoading = false;
+
+function scopedProductionPlanPayload(payload) {
+  if (!projectTreeState.loaded) return payload;
+  const allowed = new Set(workspaceActiveCharacterIds());
+  const items = (payload.items || []).filter(item => allowed.has(item.character_id));
+  const lines = (payload.lines || []).filter(line => allowed.has(line.character_id));
+  const missingProfiles = Array.from(new Set(
+    lines.filter(line => line.missing_profile).map(line => line.character_id)
+  ));
+  const skippedExists = items.filter(item => item.exists).length;
+  return {
+    ...payload,
+    total: items.length,
+    skipped_exists: skippedExists,
+    pending: items.length - skippedExists,
+    missing_profile_count: missingProfiles.length,
+    missing_profile_takes: items.filter(item => item.missing_profile).length,
+    missing_profiles: missingProfiles,
+    items,
+    lines,
+    engine_mismatches: (payload.engine_mismatches || [])
+      .filter(item => allowed.has(item.character_id)),
+  };
+}
+
+function renderProductionPlanScope(rawPayload) {
+  const payload = scopedProductionPlanPayload(rawPayload);
+  $("#plan-total").textContent = payload.total;
+  $("#plan-skipped").textContent = payload.skipped_exists;
+  $("#plan-missing").textContent = payload.missing_profile_count;
+  $("#production-plan-summary").textContent = `${workspaceScopeLabel({activeCharacter: true})}：共 ${payload.total} take・略過 ${payload.skipped_exists}・缺音色 ${payload.missing_profile_count}`;
+  const missing = payload.missing_profiles || [];
+  const planDetails = $("#production-plan-details");
+  planDetails.classList.toggle("has-missing", missing.length > 0);
+  if (missing.length > 0) planDetails.open = true;
+  if (!missing.length) $("#btn-production-generate-anyway").hidden = true;
+  $("#production-plan-detail").textContent = missing.length
+    ? `待處理 ${payload.pending} take；尚未定音：${missing.join("、")}`
+    : `待處理 ${payload.pending} take；目前範圍所有角色都已定音。`;
+  productionPlanState.lines = new Map(
+    (payload.lines || []).map(line => [String(line.line_id || ""), line])
+  );
+  const retryable = payload.pending > 0 && payload.skipped_exists > 0;
+  $("#btn-retry-failed").hidden = !retryable;
+  renderPlanInline(payload);
+  if (scriptEditor.columns.length) scriptEditor.refreshDerived();
+  return payload;
+}
+
 async function loadProductionPlan() {
   if (productionPlanLoading) return null;
   productionPlanLoading = true;
@@ -6890,29 +7337,8 @@ async function loadProductionPlan() {
     ]);
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.message || payload.errors?.[0]?.message || `HTTP ${response.status}`);
-    $("#plan-total").textContent = payload.total;
-    $("#plan-skipped").textContent = payload.skipped_exists;
-    $("#plan-missing").textContent = payload.missing_profile_count;
-    $("#production-plan-summary").textContent = `共 ${payload.total} take・略過 ${payload.skipped_exists}・缺音色 ${payload.missing_profile_count}`;
-    const missing = payload.missing_profiles || [];
-    // UX2.1：K>0 時預估卡自動展開並標警示色，不必使用者自己去點開才發現。
-    const planDetails = $("#production-plan-details");
-    planDetails.classList.toggle("has-missing", missing.length > 0);
-    if (missing.length > 0) planDetails.open = true;
-    // 缺音色已排除，收回上一輪的「仍要生成」讓步按鈕。
-    if (!missing.length) $("#btn-production-generate-anyway").hidden = true;
-    $("#production-plan-detail").textContent = missing.length
-      ? `待處理 ${payload.pending} take；尚未定音：${missing.join("、")}`
-      : `待處理 ${payload.pending} take；所有角色都已定音。`;
-    productionPlanState.lines = new Map(
-      (payload.lines || []).map(line => [String(line.line_id || ""), line])
-    );
-    // 只有「部分成品已存在、又有洞可補」時才顯示重試失敗。
-    const retryable = payload.pending > 0 && payload.skipped_exists > 0;
-    $("#btn-retry-failed").hidden = !retryable;
-    renderPlanInline(payload);
-    if (scriptEditor.columns.length) scriptEditor.refreshDerived();
-    return payload;
+    productionPlanState.payload = payload;
+    return renderProductionPlanScope(payload);
   } catch (error) {
     $("#production-plan-summary").textContent = "預估失敗；展開查看原因";
     $("#production-plan-detail").textContent = `預估失敗：${error.message}`;
@@ -6960,11 +7386,24 @@ const scriptEditor = new CsvEditor({
     const previous = editor.rows[editor.rows.length - 1] || {};
     return {
       ...editor.emptyRow(),
-      character_id: String(previous.character_id || ""),
+      character_id: String(
+        workspaceContext.selectedCharacterId
+        || editor.visibleRowEntries().at(-1)?.row?.character_id
+        || previous.character_id
+        || workspaceProjectCharacterIds()[0]
+        || ""
+      ),
       emotion: String(previous.emotion || ""),
       take_count: String(previous.take_count || uiDefaults.take_count),
     };
   },
+  canAdd: () => !projectTreeState.loaded || workspaceActiveCharacterIds().length > 0,
+  addBlockedMessage: "目前專案沒有角色；請先從總覽新增角色。",
+  rowFilter: row => {
+    if (!projectTreeState.loaded) return true;
+    return new Set(workspaceActiveCharacterIds()).has(String(row.character_id || "").trim());
+  },
+  emptyFilterMessage: "目前專案／角色還沒有台詞；按「新增一列」會自動帶入目前角色。",
   beforeSave: editor => autoFillLineIds(editor),
   // 儲存後自動重新預估，狀態欄與常駐預估立即反映最新內容。
   afterSave: () => loadProductionPlan(),
@@ -7026,9 +7465,13 @@ $("#script-editor").addEventListener("click", event => {
 
 $("#emotion-chips").addEventListener("click", event => {
   const button = event.target.closest("[data-emotion]");
-  if (!button || !scriptEditor.rows.length) return;
+  const visibleRows = scriptEditor.visibleRowEntries();
+  if (!button || !visibleRows.length) return;
   const active = scriptEditor.activeCell;
-  const rowIndex = active && active.column === "emotion" ? active.row : 0;
+  const rowIndex = active && active.column === "emotion"
+    && visibleRows.some(entry => entry.rowIndex === active.row)
+      ? active.row
+      : visibleRows[0].rowIndex;
   scriptEditor.rows[rowIndex].emotion = button.dataset.emotion;
   const input = scriptEditor.host.querySelector(`[data-row="${rowIndex}"][data-column="emotion"]`);
   if (input) {
@@ -7102,14 +7545,15 @@ async function prepareProductionRun() {
 }
 
 async function runProductionJob() {
-  const lastTake = Number.parseInt(scriptEditor.rows[scriptEditor.rows.length - 1]?.take_count, 10);
-  const usedEmotions = scriptEditor.rows.map(row => String(row.emotion || "").trim()).filter(Boolean);
+  const visibleRows = scriptEditor.visibleRowEntries().map(entry => entry.row);
+  const lastTake = Number.parseInt(visibleRows.at(-1)?.take_count, 10);
+  const usedEmotions = visibleRows.map(row => String(row.emotion || "").trim()).filter(Boolean);
   saveUiDefaults({
     ...(Number.isInteger(lastTake) && lastTake > 0 ? {take_count: lastTake} : {}),
     emotions: Array.from(new Set([...usedEmotions, ...uiDefaults.emotions])),
   });
   $("#btn-production-generate-anyway").hidden = true;
-  await startWebJob("production");
+  await startWebJob("production", {character_ids: workspaceActiveCharacterIds()});
 }
 
 $("#btn-production-generate").addEventListener("click", async () => {
@@ -7214,11 +7658,15 @@ function audioTrashMenuHtml(path) {
 function filteredGalleryRows() {
   const payload = productionAuditionState.payload;
   const selectedCharacter = $("#production-character-filter").value;
+  const allowedCharacters = projectTreeState.loaded
+    ? new Set(workspaceActiveCharacterIds())
+    : null;
   const query = $("#production-query-filter").value.trim().toLocaleLowerCase();
   const duplicatesOnly = $("#production-duplicate-filter").checked;
   const unheardOnly = $("#production-unheard-filter").checked;
   const rows = [];
   for (const group of payload.groups || []) {
+    if (allowedCharacters && !allowedCharacters.has(group.character_id)) continue;
     if (selectedCharacter && group.character_id !== selectedCharacter) continue;
     for (const line of group.lines || []) {
       if (duplicatesOnly && !(line.takes || []).some(take => take.duplicate)) continue;
@@ -7235,10 +7683,18 @@ function filteredGalleryRows() {
 
 function renderProductionAudition() {
   const payload = productionAuditionState.payload;
-  $("#production-summary").textContent = `${payload.count || 0} take／${payload.duplicates || 0} 個重複 hash${payload.removed_count ? `・${payload.removed_count} 筆已移除歷史` : ""}`;
+  const allowedCharacters = projectTreeState.loaded
+    ? new Set(workspaceActiveCharacterIds())
+    : null;
+  const scopedGroups = (payload.groups || [])
+    .filter(group => !allowedCharacters || allowedCharacters.has(group.character_id));
+  const scopedCount = scopedGroups.reduce((total, group) => total + Number(group.take_count || 0), 0);
+  const scopedDuplicates = scopedGroups.reduce((total, group) =>
+    total + (group.lines || []).flatMap(line => line.takes || []).filter(take => take.duplicate).length, 0);
+  $("#production-summary").textContent = `${scopedCount} take／${scopedDuplicates} 個重複項目${payload.removed_count ? `・全域 ${payload.removed_count} 筆已移除歷史` : ""}`;
   const host = $("#production-groups");
-  if (!payload.count && !payload.removed_count) {
-    host.innerHTML = '<div class="empty"><b>尚無正式成品</b>請先回到台詞表格確認預估，再開始生成。<br><button type="button" data-empty-lines>回到台詞表格</button></div>';
+  if (!scopedCount) {
+    host.innerHTML = `<div class="empty"><b>目前範圍尚無正式成品</b>${escapeHtml(workspaceScopeLabel({activeCharacter: true}))}還沒有可試聽的 take。<br><button type="button" data-empty-lines>回到台詞表格</button></div>`;
     galleryState.rows = [];
     galleryState.order = [];
     return;
@@ -7354,6 +7810,9 @@ $("#production-groups").addEventListener("click", event => {
     $("#production-query-filter").value = "";
     $("#production-duplicate-filter").checked = false;
     $("#production-unheard-filter").checked = false;
+    if (workspaceContext.selectedCharacterId) {
+      selectWorkspaceProject(workspaceContext.selectedProjectId);
+    }
     renderProductionAudition();
     return;
   }
@@ -7459,9 +7918,14 @@ function refreshProductionCharacterFilter() {
   const select = $("#production-character-filter");
   if (!select) return;
   const selected = select.value;
-  select.innerHTML = '<option value="">全部角色</option>' + (productionAuditionState.payload.groups || [])
+  const allowedCharacters = projectTreeState.loaded
+    ? new Set(workspaceProjectCharacterIds())
+    : null;
+  const groups = (productionAuditionState.payload.groups || [])
+    .filter(group => !allowedCharacters || allowedCharacters.has(group.character_id));
+  select.innerHTML = '<option value="">專案全部角色</option>' + groups
     .map(group => `<option value="${escapeAttr(group.character_id)}">${escapeHtml(characterDisplayName(group.character_id))}（${group.take_count}）</option>`).join("");
-  const characters = new Set((productionAuditionState.payload.groups || []).map(group => group.character_id));
+  const characters = new Set(groups.map(group => group.character_id));
   const contextCharacter = workspaceContext.selectedCharacterId;
   select.value = characters.has(contextCharacter)
     ? contextCharacter
@@ -7965,8 +8429,13 @@ function voicesCharacterList() {
   profileCharacters.forEach(name => {
     if (!names.includes(name)) names.push(name);
   });
+  const allowed = projectTreeState.loaded
+    ? new Set(workspaceActiveCharacterIds())
+    : null;
   const counts = new Map(auditionState.groups.map(group => [group.character_id, group.candidate_count]));
-  return names.map(name => ({
+  return names
+    .filter(name => !allowed || allowed.has(name))
+    .map(name => ({
     name,
     candidates: counts.get(name) || 0,
     finalized: profileCharacters.has(name),
@@ -8011,7 +8480,10 @@ function selectVoicesCharacter(name, options = {}) {
 function renderVoicesWorkspace(options = {}) {
   const list = voicesCharacterList();
   if (!voicesState.selected || !list.some(item => item.name === voicesState.selected)) {
-    voicesState.selected = list[0]?.name || "";
+    voicesState.selected = workspaceContext.selectedCharacterId
+      && list.some(item => item.name === workspaceContext.selectedCharacterId)
+        ? workspaceContext.selectedCharacterId
+        : "";
   }
   auditionState.characterIndex = auditionState.groups.findIndex(group => group.character_id === voicesState.selected);
   renderVoicesCharacters(list, !!options.ensureSelectedVisible);
@@ -9354,6 +9826,19 @@ const profilesEditor = new CsvEditor({
   host: "#profiles-editor",
   displayName: "角色檔案表",
   savePrimary: true,
+  newRow: editor => ({
+    ...editor.emptyRow(),
+    character_id: workspaceContext.selectedCharacterId
+      || workspaceProjectCharacterIds()[0]
+      || "",
+  }),
+  canAdd: () => !projectTreeState.loaded || workspaceActiveCharacterIds().length > 0,
+  addBlockedMessage: "目前專案沒有角色；請先從總覽新增角色。",
+  rowFilter: row => {
+    if (!projectTreeState.loaded) return true;
+    return new Set(workspaceActiveCharacterIds()).has(String(row.character_id || "").trim());
+  },
+  emptyFilterMessage: "目前專案／角色尚無正式音色資料。",
   labels: {
     character_id: "character_id",
     profile_id: "profile_id",
@@ -9899,7 +10384,7 @@ $("#btn-wizard-next").addEventListener("click", async () => {
       wizardState.generating = true;
       wizardState.step = 2;
       renderWizard();
-      await startWebJob("voice_design");
+      await startWebJob("voice_design", {character_ids: [wizardState.name]});
       closeJobDrawer();
     } finally {
       next.disabled = false;

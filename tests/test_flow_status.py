@@ -136,6 +136,7 @@ def test_flow_status_counts_only_current_planned_outputs(
         'production_takes': 2,
         'production_completed': 1,
         'script_take_total': 3,
+        'script_line_count': 1,
     }]
 
 

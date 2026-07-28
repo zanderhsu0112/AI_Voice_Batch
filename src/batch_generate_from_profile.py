@@ -343,6 +343,12 @@ def parse_args() -> argparse.Namespace:
         help="ComfyUI server；未指定時依 AVB_COMFY_SERVER／config/app_config.json，最後回到 127.0.0.1:8188",
     )
     parser.add_argument("--progress-json", action="store_true", help="額外輸出 Web UI 使用的機器可讀進度")
+    parser.add_argument(
+        "--character-id",
+        action="append",
+        default=[],
+        help="只處理指定角色；可重複傳入。未指定時維持整批生成。",
+    )
     args = parser.parse_args()
     if not args.server:
         # CLI 未指定時走設定層；設定為 auto（批次腳本不做探測）時沿用舊預設 8188。
@@ -362,6 +368,14 @@ def main() -> None:
         engine.ensure_ready("production")
         script = load_script()
         profiles = load_profiles()
+        scoped_character_ids = getattr(args, "character_id", [])
+        if scoped_character_ids:
+            # 專案層只展開成既有技術角色 ID；生成核心仍接收原本的台詞列與 profile。
+            selected_characters = set(scoped_character_ids)
+            script = [
+                line for line in script
+                if str(line.get("character_id") or "").strip() in selected_characters
+            ]
     except Exception as error:
         print("初始化失敗，已寫入 logs/errors.csv")
         write_error({}, {}, "", "", error)

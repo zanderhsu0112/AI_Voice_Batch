@@ -37,6 +37,11 @@ def test_default_commands_use_unbuffered_mode_and_progress_flag(tmp_path: Path) 
 
     voice = manager._default_command('voice_design', '127.0.0.1:8188')
     production = manager._default_command('production', '')
+    scoped_production = manager._default_command(
+        'production',
+        '',
+        {'character_ids': ['AKI', 'MIO']},
+    )
     review = manager._default_command('review', '')
     smoke = manager._default_command('test_one_line', '')
     preview = manager._default_command(
@@ -55,6 +60,9 @@ def test_default_commands_use_unbuffered_mode_and_progress_flag(tmp_path: Path) 
     assert '--progress-json' in voice
     assert voice[-2:] == ['--server', '127.0.0.1:8188']
     assert '--progress-json' in production
+    assert scoped_production.count('--character-id') == 2
+    assert scoped_production[scoped_production.index('--character-id') + 1] == 'AKI'
+    assert scoped_production[-2:] == ['--character-id', 'MIO']
     assert review[-1] == 'review'
     assert smoke[-1].endswith('test_one_line.py')
     assert preview[:2] == [sys.executable, '-u']
@@ -334,6 +342,53 @@ def test_jobs_rest_api_returns_conflict_and_current_state(tmp_path: Path) -> Non
             time.sleep(0.02)
         assert final['state'] == 'done'
         assert 'api-running' in final['logs']
+
+
+def test_generation_job_accepts_only_known_scoped_characters(tmp_path: Path) -> None:
+    '''專案範圍只展開為已存在技術角色 ID，並完整傳給任務命令。'''
+    store = CsvStore(tmp_path)
+    store.write(
+        'script',
+        [
+            {
+                'line_id': 'L1',
+                'character_id': 'AKI',
+                'text': '測試',
+                'emotion': '',
+                'take_count': '1',
+            },
+        ],
+    )
+    captured: dict[str, object] = {}
+
+    def command_builder(
+        job_type: str,
+        server: str,
+        options: dict[str, object],
+    ) -> list[str]:
+        '''保存專案範圍並回傳立即完成的隔離命令。'''
+        captured.update(options)
+        return _python_command("print('scoped-ok',flush=True)\n")
+
+    manager = JobManager(tmp_path, command_builder=command_builder)
+    with TestClient(create_app(manager=manager, store=store)) as client:
+        unknown = client.post(
+            '/api/jobs',
+            json={'type': 'production', 'character_ids': ['UNKNOWN']},
+        )
+        started = client.post(
+            '/api/jobs',
+            json={'type': 'production', 'character_ids': ['AKI']},
+        )
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            if client.get('/api/jobs/current').json()['state'] == 'done':
+                break
+            time.sleep(0.02)
+
+    assert unknown.status_code == 422
+    assert started.status_code == 200
+    assert captured['character_ids'] == ['AKI']
 
 
 def test_clone_preview_rest_api_forwards_uncommitted_profile_fields(tmp_path: Path) -> None:

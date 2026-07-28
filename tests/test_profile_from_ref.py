@@ -310,5 +310,6 @@ def test_character_flow_exposes_upload_source_for_badges(
             'production_takes': 0,
             'production_completed': 0,
             'script_take_total': 0,
+            'script_line_count': 0,
         }
     ]
