@@ -1855,7 +1855,11 @@ def create_app(
             if target_scanner is audio_scanner
             else StorageReporter(target_scanner.root_dir, scanner=target_scanner)
         )
-        return JSONResponse(reporter.report())
+        try:
+            result = reporter.report()
+        except OSError as error:
+            return storage_error_response('儲存盤點失敗', error)
+        return JSONResponse(result)
 
     def active_storage_reporter() -> StorageReporter:
         '''依測試注入或正式根目錄取得盤點器（重用同一掃描器）。'''
@@ -1864,13 +1868,35 @@ def create_app(
             return storage_reporter
         return StorageReporter(target_scanner.root_dir, scanner=target_scanner)
 
+    def storage_error_response(action: str, error: object) -> JSONResponse:
+        '''將儲存維護失敗寫入 errors.csv，並回傳一致的 500 訊息。'''
+        target_store = store or csv_store
+        target_manager = manager or (
+            job_manager
+            if target_store.root_dir == ROOT_DIR
+            else JobManager(target_store.root_dir)
+        )
+        message = f'{action}：{error}'
+        target_manager.write_webui_error(message)
+        return JSONResponse(status_code=500, content={'message': message})
+
     @app.post('/api/storage/reclaim/caches')
     def api_storage_reclaim_caches() -> JSONResponse:
         '''B0：清可再生快取（非音訊，直接刪）；下次掃描自動重建。'''
         try:
             result = active_storage_reporter().clear_caches()
         except OSError as error:
-            return JSONResponse(status_code=500, content={'message': f'清理快取失敗：{error}'})
+            return storage_error_response('清理快取失敗', error)
+        if result.get('errors'):
+            target_store = store or csv_store
+            target_manager = manager or (
+                job_manager
+                if target_store.root_dir == ROOT_DIR
+                else JobManager(target_store.root_dir)
+            )
+            target_manager.write_webui_error(
+                '清理快取部分失敗：' + '；'.join(str(item) for item in result['errors'])
+            )
         return JSONResponse(result)
 
     @app.post('/api/storage/reclaim/candidates')
@@ -1892,7 +1918,7 @@ def create_app(
                 is_busy=target_manager.involves_character,
             )
         except (TrashError, UnsafePathError, OSError) as error:
-            return JSONResponse(status_code=500, content={'message': f'回收候選失敗：{error}'})
+            return storage_error_response('回收候選失敗', error)
         return JSONResponse(result)
 
     @app.post('/api/storage/reclaim/clone-previews')
@@ -1901,7 +1927,7 @@ def create_app(
         try:
             result = active_storage_reporter().reclaim_clone_previews(active_trash_manager())
         except (TrashError, UnsafePathError, OSError) as error:
-            return JSONResponse(status_code=500, content={'message': f'回收克隆試聽失敗：{error}'})
+            return storage_error_response('回收克隆試聽失敗', error)
         return JSONResponse(result)
 
     @app.get('/api/audio')

@@ -229,6 +229,7 @@
 |---|---|---|---|---|
 | Cleanup-P0 | ✅ 基線完成／人工待驗 | Codex | 2026-07-28 | 依新任務書 §19 僅建立不可退化基線，不執行清理或重構。新增 `docs/qa/CLEANUP_BASELINE.md`：現行架構／資料流／前端 state、47 條 API route、import、快取失效、音訊／角色／專案生命週期及 30 項不可退化清單。完整 pytest 280 passed／1 個既有 dirty `run_webui.bat` 契約失敗／2 skipped，52.492 秒；CLI 六指令 `--help`、`run_pipeline.bat check`、API startup 與安全測試通過。現場效能基線：cold app 885ms、projects 98ms、plan 43ms、candidate scan 100ms、production scan 2.61s；合成 100 角色 summary 1.9ms、500 lines／1000 takes plan 64.6ms。Browser runtime 仍為 0 個 session，22 項人工 E2E 誠實標記未測。使用者既有 data／logs／音訊／`run_webui.bat`／scripts／`.tmp` 全部排除。 |
 | Cleanup-P1 | ✅ 盤點完成／待人工審查 | Codex | 2026-07-28 | 新增唯讀 `tools/cleanup_inventory.py` 與 `reports/cleanup_inventory/`：逐檔 SHA-256、Git 狀態、A～F 分類、large／duplicate／generated／machine 清冊，以及 Python import、47 routes、JS、CSS、docs、tests 引用圖。可讀工作樹共 12,298 檔；兩個 access-denied pytest cache 與報表自我目錄明示排除。高信心可刪項 0；中信心候選為 `wait_for_prompt`、`refreshCharacterLabelViews`、兩個 singular wizard CSS selector。`storage.py` 無直接測試證據、production scan 約 2.61s 為主要風險。新增 `docs/qa/CLEANUP_INVENTORY.md`，含風險登錄與 Phase 2～8 精確計畫；依任務書停在 Phase 1，未清理、搬移、刪除、重構或 push。 |
+| Cleanup-P2A | ✅ storage 安全測試完成 | Codex | 2026-07-28 | 新增 `tests/test_storage.py` 六項直接測試：report 前後逐檔 SHA-256 不變、使用中／挑選中候選與 profile ref 保護、production 只報告、cache 僅清非音訊、含音訊 cache 整批拒絕、API 注入 root、錯誤寫入 `logs/errors.csv`、錯誤 payload 零異動。`src/webui/app.py` 只補 storage API 一致錯誤紀律；25 項 storage／audio audit／trash／jobs 相鄰回歸通過。未操作正式 cache、音訊、data、logs 或回收站。 |
 
 ## 交接事件
 | 日期 | 從 → 到 | 基線 commit |
