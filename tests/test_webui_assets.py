@@ -9,7 +9,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from webui_source import read_webui_css, read_webui_html
+from webui_source import read_webui_css, read_webui_html, read_webui_js
 
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
@@ -27,6 +27,20 @@ CSS_ASSETS = (
     'project-tree.css',
 )
 ORIGINAL_CSS_SHA256 = '9a1843da88a3d080f2889482271cc7a8ed87b19e13a6ea5fed9b49376a08d2dc'
+JS_ASSETS = (
+    'core.js',
+    'workspace-context.js',
+    'jobs.js',
+    'settings-tools.js',
+    'csv-editor.js',
+    'overview.js',
+    'voice-design.js',
+    'script-workspace.js',
+    'gallery-downloads.js',
+    'voice-workspace.js',
+    'wizard.js',
+)
+ORIGINAL_JS_SHA256 = '6b8fef95c4b404d0ea7797eb53c23686740fc0e2847b13de9e8fa0f70ce413ba'
 
 
 def test_static_mount_is_local_and_rejects_parent_traversal() -> None:
@@ -57,3 +71,25 @@ def test_css_assets_preserve_original_bytes_order_and_local_delivery() -> None:
         response = client.get(f'/static/css/{name}')
         assert response.status_code == 200
         assert response.headers['content-type'].startswith('text/css')
+
+
+def test_js_assets_preserve_original_bytes_order_and_local_delivery() -> None:
+    '''JavaScript 僅按頂層區段搬移，執行順序與原內嵌腳本完全一致。'''
+    html = read_webui_html()
+    paths = tuple(
+        re.findall(r'<script src="/static/js/([^"]+\.js)"></script>', html)
+    )
+    javascript = read_webui_js()
+
+    assert paths == JS_ASSETS
+    assert re.search(r'<script(?![^>]*\bsrc=)', html) is None
+    assert hashlib.sha256(javascript.encode('utf-8')).hexdigest() == ORIGINAL_JS_SHA256
+    assert 'type="module"' not in html
+
+    client = TestClient(create_app())
+    for name in JS_ASSETS:
+        response = client.get(f'/static/js/{name}')
+        assert response.status_code == 200
+        assert response.headers['content-type'].startswith(
+            ('text/javascript', 'application/javascript')
+        )

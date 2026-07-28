@@ -1,0 +1,640 @@
+
+/* ===== 台詞生成分頁 ===== */
+const profileCharacters = new Set();
+// 角色 → reference 音檔路徑，供總覽卡片快速播放（純前端組合，後端零改動）。
+const profileRefPaths = new Map();
+const profileSources = new Map();
+const profileDetails = new Map();
+
+// UX8.1：切換 active 引擎的非阻斷影響摘要。資料全部取自既有 profiles 快取，不改 schema、不新增 API。
+function engineSwitchImpactMessage(activeEngine) {
+  const byEngine = new Map();
+  profileDetails.forEach((row, character) => {
+    const engine = String(row.engine || "").trim() || "qwen3_comfy";
+    if (!activeEngine || engine === activeEngine) return;
+    if (!byEngine.has(engine)) byEngine.set(engine, []);
+    byEngine.get(engine).push(character);
+  });
+  if (!byEngine.size) return "";
+  const parts = Array.from(byEngine.entries())
+    .map(([engine, names]) => `${names.length} 個角色的正式音色是用 ${engine} 定音（${names.join("、")}）`);
+  return `${parts.join("；")}。台詞工作區會以 ⚠ 標示，仍可照常生成——若聽起來不對，再重新定音即可。`;
+}
+
+function setProfileCharacters(rows) {
+  profileCharacters.clear();
+  profileRefPaths.clear();
+  profileSources.clear();
+  profileDetails.clear();
+  (rows || []).forEach(row => {
+    const character = String(row.character_id || "").trim();
+    if (character) {
+      profileCharacters.add(character);
+      profileRefPaths.set(character, String(row.ref_audio_path || "").trim());
+      profileSources.set(character, String(row.ref_source || "candidate").trim() || "candidate");
+      profileDetails.set(character, {...row});
+    }
+  });
+  renderProfileCharacterOptions();
+}
+
+function renderProfileCharacterOptions() {
+  const allowed = projectTreeState.loaded
+    ? new Set(workspaceProjectCharacterIds())
+    : null;
+  const displayNames = new Set(
+    Array.from(profileCharacters)
+      .filter(character => !allowed || allowed.has(character))
+      .map(character => characterDisplayName(character))
+  );
+  // datalist 只放最新顯示名稱；同一 option 同時有 value 與文字時，Chromium 會把兩者畫成兩行。
+  $("#profile-character-options").innerHTML = Array.from(displayNames)
+    .map(displayName => `<option value="${escapeAttr(displayName)}"></option>`).join("");
+}
+
+async function loadProfileCharacters() {
+  const response = await fetch("/api/csv/voice_profiles");
+  if (!response.ok) return;
+  const payload = await response.json();
+  setProfileCharacters(payload.rows);
+}
+
+function scriptCharacterIdFromInput(value, currentCharacter = "") {
+  const rawValue = String(value ?? "");
+  const inputName = rawValue.trim();
+  const currentId = String(currentCharacter || "").trim();
+  if (!inputName) return rawValue;
+
+  // 原列的最新顯示名稱優先映回原技術 ID，避免名稱編輯後把關聯鍵寫進核心 CSV。
+  if (currentId && characterDisplayName(currentId) === inputName) return currentId;
+  // 專家仍可直接輸入既有技術 ID；離開欄位後會統一顯示最新名稱。
+  if (profileCharacters.has(inputName) || characterLabels.has(inputName)) return inputName;
+
+  const matches = new Set();
+  characterLabels.forEach((displayName, characterId) => {
+    if (displayName === inputName) matches.add(characterId);
+  });
+  profileCharacters.forEach(characterId => {
+    if (characterDisplayName(characterId) === inputName) matches.add(characterId);
+  });
+  return matches.size === 1 ? Array.from(matches)[0] : rawValue;
+}
+
+function scriptInputDisplayValue(value, rowIndex, column) {
+  return column === "character_id" ? characterDisplayName(value) : value;
+}
+
+function scriptInputStoredValue(value, rowIndex, column, previousValue) {
+  return column === "character_id"
+    ? scriptCharacterIdFromInput(value, previousValue)
+    : value;
+}
+
+function validateScriptRows(rows) {
+  const issues = [];
+  const lineIds = new Map();
+  rows.forEach((row, index) => {
+    for (const column of ["line_id", "character_id", "text"]) {
+      if (!String(row[column] || "").trim()) {
+        issues.push({row: index + 1, column, message: `${column} 不可為空`});
+      }
+    }
+    const lineId = String(row.line_id || "").trim();
+    if (lineId && lineIds.has(lineId)) {
+      issues.push({row: index + 1, column: "line_id", message: `line_id 與第 ${lineIds.get(lineId)} 列重複`});
+    } else if (lineId) {
+      lineIds.set(lineId, index + 1);
+    }
+    if (!/^[1-9]\d*$/.test(String(row.take_count || "").trim())) {
+      issues.push({row: index + 1, column: "take_count", message: "take_count 必須是正整數"});
+    }
+  });
+  return issues;
+}
+
+function decorateScriptInput(input, rowIndex, column, editor) {
+  if (column === "character_id") {
+    input.setAttribute("list", "profile-character-options");
+    const character = String(editor.rows[rowIndex].character_id || "").trim();
+    // 名稱在總覽更新時，同步既有台詞儲存格；正在輸入的欄位則等 blur 再正規化。
+    if (document.activeElement !== input) input.value = characterDisplayName(character);
+    const missing = !!character && !profileCharacters.has(character);
+    input.classList.toggle("warning", missing);
+    input.title = missing ? "此角色尚未定音；仍可儲存，但生成前必須先定音。" : "";
+  } else if (column === "take_count") {
+    input.type = "number";
+    input.min = "1";
+    input.step = "1";
+  }
+}
+
+function renderScriptProfileBadge(row) {
+  const character = String(row.character_id || "").trim();
+  if (!character) return '<span class="profile-badge warn">未填角色</span>';
+  return profileCharacters.has(character)
+    ? '<span class="profile-badge ok">已定音</span>'
+    : '<span class="profile-badge warn">未定音</span>';
+}
+
+function renderScriptCharacterDisplay(row) {
+  const character = String(row.character_id || "").trim();
+  if (!character) return '<span class="dim">未填角色</span>';
+  return `<span class="mono" title="${escapeAttr(characterNameTitle(character))}">${escapeHtml(characterDisplayName(character))}</span>`;
+}
+
+function renderEmotionChips(editor) {
+  const current = editor.visibleRowEntries()
+    .map(entry => String(entry.row.emotion || "").trim())
+    .filter(Boolean);
+  const emotions = Array.from(new Set([...uiDefaults.emotions, ...(editor.options?.emotion || []), ...current]));
+  const host = $("#emotion-chips");
+  host.innerHTML = '<span class="dim">常用情緒：</span>' + (
+    emotions.length
+      ? emotions.map(emotion => `<button type="button" class="chip mono" data-emotion="${escapeAttr(emotion)}">${escapeHtml(emotion)}</button>`).join("")
+      : '<span class="dim">目前沒有已使用的情緒，可直接在表格輸入。</span>'
+  );
+}
+
+function updateScriptDerived(editor) {
+  editor.refreshDerived();
+  renderEmotionChips(editor);
+}
+
+/* ===== 就地錯誤與逐列狀態（U1.4）===== */
+const productionPlanState = {
+  lines: new Map(), errorIds: new Set(), usedLineIds: new Set(), payload: null,
+};
+
+async function loadUsedLineIds() {
+  // 從 production 紀錄收集歷史上生成過的 line_id：自動編號會避開這些號碼，
+  // 否則「刪光重寫」會編回舊號、與既有成品撞名而被 skip-exists 略過。
+  try {
+    const collected = new Set();
+    let offset = 0;
+    for (let page = 0; page < 10; page += 1) {
+      const response = await fetch(`/api/logs/production_manifest?limit=500&offset=${offset}`);
+      if (!response.ok) return;
+      const payload = await response.json();
+      (payload.rows || []).forEach(row => {
+        const lineId = String(row.line_id || "").trim();
+        if (lineId) collected.add(lineId);
+      });
+      offset += 500;
+      if (offset >= Number(payload.total || 0)) break;
+    }
+    productionPlanState.usedLineIds = collected;
+  } catch (error) {
+    // 歷史編號屬輔助防撞資訊，查詢失敗時安靜略過。
+  }
+}
+
+async function loadRecentErrorIds() {
+  // 取最近錯誤的編號集合（errors.csv 的 line_id 欄同時承載 voice_design 的 voice_id）。
+  try {
+    const response = await fetch("/api/logs/errors?limit=300&sort_by=created_at&sort_dir=desc");
+    if (!response.ok) return;
+    const payload = await response.json();
+    productionPlanState.errorIds = new Set(
+      (payload.rows || []).map(row => String(row.line_id || "").trim()).filter(Boolean)
+    );
+  } catch (error) {
+    // 錯誤標記屬輔助資訊，查詢失敗時安靜略過。
+  }
+}
+
+async function toggleInlineError(button, params) {
+  const anchorRow = button.closest("tr");
+  if (!anchorRow) return;
+  const next = anchorRow.nextElementSibling;
+  if (next?.classList.contains("inline-error-row")) {
+    next.remove();
+    return;
+  }
+  anchorRow.closest("tbody")?.querySelectorAll(".inline-error-row").forEach(el => el.remove());
+  const detailRow = document.createElement("tr");
+  detailRow.className = "inline-error-row";
+  const cell = document.createElement("td");
+  cell.colSpan = anchorRow.children.length;
+  cell.textContent = "查詢最近錯誤中…";
+  detailRow.appendChild(cell);
+  anchorRow.after(detailRow);
+  try {
+    const query = new URLSearchParams({...params, limit: "1", sort_by: "created_at", sort_dir: "desc"});
+    const response = await fetch(`/api/logs/errors?${query}`);
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+    const row = (payload.rows || [])[0];
+    if (!row) {
+      cell.textContent = "找不到這一列的錯誤紀錄；可能尚未生成或錯誤已超出查詢範圍。";
+      return;
+    }
+    cell.innerHTML = `
+      <div class="inline-error-meta">${escapeHtml(row.created_at || "")}　${escapeHtml(row.stage || "")}${row.take ? `　take ${escapeHtml(row.take)}` : ""}</div>
+      <div class="inline-error-text">${escapeHtml(row.error || "（無錯誤訊息）")}</div>
+      <div class="dim" style="margin-top:4px">完整 traceback 可到「紀錄」頁展開複製。</div>`;
+  } catch (error) {
+    cell.textContent = `查詢錯誤失敗：${error.message}`;
+  }
+}
+
+function renderScriptStatus(row) {
+  const lineId = String(row.line_id || "").trim();
+  const character = String(row.character_id || "").trim();
+  if (!character || !String(row.text || "").trim()) {
+    return '<span class="profile-badge">草稿（缺必填）</span>';
+  }
+  const plan = lineId ? productionPlanState.lines.get(lineId) : null;
+  if (!plan) return '<span class="dim mono">尚未預估</span>';
+  if (plan.missing_profile) return '<span class="profile-badge warn">角色未定音</span>';
+  if (plan.take_count > 0 && plan.exists >= plan.take_count) {
+    return `<button type="button" class="line-takes-button" data-line-takes="${escapeAttr(lineId)}"
+      title="全部 take 已生成；點擊行內試聽">✓ ${plan.exists} takes</button>`;
+  }
+  if (productionPlanState.errorIds.has(lineId)) {
+    return `<button type="button" class="line-error-button" data-line-error="${escapeAttr(lineId)}"
+      title="已生成 ${plan.exists}/${plan.take_count}，曾有失敗紀錄；點擊查看最近一筆錯誤">⚠ ${plan.exists}/${plan.take_count}</button>`;
+  }
+  return `<span class="profile-badge">待生成 ${plan.pending}</span>`;
+}
+
+/* ===== 行內 takes 展開（U2.4）===== */
+function takesForLine(lineId) {
+  for (const group of productionAuditionState.payload.groups || []) {
+    for (const line of group.lines || []) {
+      if (line.line_id === lineId) return line.takes || [];
+    }
+  }
+  return [];
+}
+
+async function toggleInlineTakes(button, lineId) {
+  const anchorRow = button.closest("tr");
+  if (!anchorRow) return;
+  const next = anchorRow.nextElementSibling;
+  if (next?.classList.contains("inline-takes-row")) {
+    next.remove();
+    return;
+  }
+  anchorRow.closest("tbody")?.querySelectorAll(".inline-takes-row, .inline-error-row").forEach(el => el.remove());
+  const detailRow = document.createElement("tr");
+  detailRow.className = "inline-takes-row";
+  const cell = document.createElement("td");
+  cell.colSpan = anchorRow.children.length;
+  cell.textContent = "載入成品中…";
+  detailRow.appendChild(cell);
+  anchorRow.after(detailRow);
+  if (!productionAuditionState.loaded) await loadProductionAudition(true);
+  const takes = takesForLine(lineId);
+  if (!takes.length) {
+    cell.textContent = "掃描不到這一句的成品；可到畫廊檢視重新整理。";
+    return;
+  }
+  // G5：行內展開＝共用 take 卡的窄版變體；播放、下載、seek 與中繼資料行為均與畫廊一致。
+  registerAudioItems(takes);
+  cell.innerHTML = `<div class="mono dim">${escapeHtml(lineId)}・${takes.length} takes</div>
+    <div class="production-takes">${takes.map(take => buildTakeCardHtml(take, {download: true})).join("")}</div>`;
+  observeAuditionWaveforms();
+}
+
+// 常駐預估（U2.4）：顯示在「生成」主按鈕旁，未定音角色可點擊直達選音。
+function renderPlanInline(payload) {
+  const host = $("#plan-inline");
+  if (!host) return;
+  const missing = payload.missing_profiles || [];
+  // E4：profile 引擎與 active 引擎不符的警告（可續跑，由使用者判斷 ref 是否通用）。
+  const mismatches = payload.engine_mismatches || [];
+  const mismatchNote = mismatches.length
+    ? `、<span class="mono" title="這些角色的正式音色由其他引擎定音：${escapeAttr(
+        mismatches.map(item => `${item.character_id}（${item.profile_engine}）`).join("、")
+      )}；目前 active 引擎為 ${escapeAttr(payload.active_engine || "")}。可續跑，但建議確認 ref 音檔通用性。">⚠ ${mismatches.length} 角色音色來自其他引擎</span>`
+    : "";
+  // UX2.1：缺音色不必展開預估卡就看得到，並直接寫出「會有幾個 take 生不出來」的代價。
+  const missingTakes = Number(payload.missing_profile_takes) || 0;
+  host.innerHTML = `${payload.pending} 個 take 待生成、${payload.skipped_exists} 個已存在將略過` + (
+    missing.length
+      ? `、<button type="button" class="line-error-button warn" data-plan-missing="${escapeAttr(missing[0])}"
+          title="尚未定音：${escapeAttr(missing.join("、"))}；點擊直達該角色的選音">⚠ ${missing.length} 角色未定音${
+            missingTakes ? `（${missingTakes} 個 take 生不出來）` : ""
+          }</button>`
+      : ""
+  ) + mismatchNote;
+  host.querySelector("[data-plan-missing]")?.addEventListener("click", event => {
+    gotoAuditionCharacter(event.currentTarget.dataset.planMissing);
+  });
+}
+
+let productionPlanLoading = false;
+
+function scopedProductionPlanPayload(payload) {
+  if (!projectTreeState.loaded) return payload;
+  const allowed = new Set(workspaceActiveCharacterIds());
+  const items = (payload.items || []).filter(item => allowed.has(item.character_id));
+  const lines = (payload.lines || []).filter(line => allowed.has(line.character_id));
+  const missingProfiles = Array.from(new Set(
+    lines.filter(line => line.missing_profile).map(line => line.character_id)
+  ));
+  const skippedExists = items.filter(item => item.exists).length;
+  return {
+    ...payload,
+    total: items.length,
+    skipped_exists: skippedExists,
+    pending: items.length - skippedExists,
+    missing_profile_count: missingProfiles.length,
+    missing_profile_takes: items.filter(item => item.missing_profile).length,
+    missing_profiles: missingProfiles,
+    items,
+    lines,
+    engine_mismatches: (payload.engine_mismatches || [])
+      .filter(item => allowed.has(item.character_id)),
+  };
+}
+
+function renderProductionPlanScope(rawPayload) {
+  const payload = scopedProductionPlanPayload(rawPayload);
+  $("#plan-total").textContent = payload.total;
+  $("#plan-skipped").textContent = payload.skipped_exists;
+  $("#plan-missing").textContent = payload.missing_profile_count;
+  $("#production-plan-summary").textContent = `${workspaceScopeLabel({activeCharacter: true})}：共 ${payload.total} take・略過 ${payload.skipped_exists}・缺音色 ${payload.missing_profile_count}`;
+  const missing = payload.missing_profiles || [];
+  const planDetails = $("#production-plan-details");
+  planDetails.classList.toggle("has-missing", missing.length > 0);
+  if (missing.length > 0) planDetails.open = true;
+  if (!missing.length) $("#btn-production-generate-anyway").hidden = true;
+  $("#production-plan-detail").textContent = missing.length
+    ? `待處理 ${payload.pending} take；尚未定音：${missing.join("、")}`
+    : `待處理 ${payload.pending} take；目前範圍所有角色都已定音。`;
+  productionPlanState.lines = new Map(
+    (payload.lines || []).map(line => [String(line.line_id || ""), line])
+  );
+  const retryable = payload.pending > 0 && payload.skipped_exists > 0;
+  $("#btn-retry-failed").hidden = !retryable;
+  renderPlanInline(payload);
+  if (scriptEditor.columns.length) scriptEditor.refreshDerived();
+  return payload;
+}
+
+async function loadProductionPlan() {
+  if (productionPlanLoading) return null;
+  productionPlanLoading = true;
+  $("#production-plan-summary").textContent = "正在重新預估…";
+  $("#production-plan-detail").textContent = "載入預估中…";
+  try {
+    const [response] = await Promise.all([
+      fetch("/api/production/plan"),
+      loadRecentErrorIds(),
+      loadUsedLineIds(),
+    ]);
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || payload.errors?.[0]?.message || `HTTP ${response.status}`);
+    productionPlanState.payload = payload;
+    return renderProductionPlanScope(payload);
+  } catch (error) {
+    $("#production-plan-summary").textContent = "預估失敗；展開查看原因";
+    $("#production-plan-detail").textContent = `預估失敗：${error.message}`;
+    toast(`載入生成預估失敗：${error.message}`, "err");
+    return null;
+  } finally {
+    productionPlanLoading = false;
+  }
+}
+
+function autoFillLineIds(editor) {
+  // line_id 全自動（U1.3）：儲存與生成前補齊空白編號，接續同前綴的最大既有號碼；
+  // 同時避開歷史上生成過的編號（表裡刪掉的舊句），免得與既有成品撞名。
+  const prefix = $("#line-prefix").value;
+  const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(`^${escaped}(\\d+)$`);
+  let max = 0;
+  const bump = value => {
+    const match = String(value || "").trim().match(pattern);
+    if (match) max = Math.max(max, Number(match[1]));
+  };
+  editor.rows.forEach(row => bump(row.line_id));
+  productionPlanState.usedLineIds.forEach(bump);
+  const start = Number.parseInt($("#line-start").value, 10);
+  let next = Math.max(max + 1, Number.isInteger(start) && start > 0 ? start : 1);
+  let filled = 0;
+  editor.rows.forEach(row => {
+    if (!String(row.line_id || "").trim()) {
+      row.line_id = `${prefix}${String(next).padStart(3, "0")}`;
+      next += 1;
+      filled += 1;
+    }
+  });
+  if (filled) editor.renderRows();
+  return filled;
+}
+
+const scriptEditor = new CsvEditor({
+  name: "script",
+  tab: "lines",
+  host: "#script-editor",
+  displayName: "台詞表",
+  newRow: editor => {
+    // 新列自動帶入上一列的角色與情緒（可改），take 數用記憶的預設值。
+    const previous = editor.rows[editor.rows.length - 1] || {};
+    return {
+      ...editor.emptyRow(),
+      character_id: String(
+        workspaceContext.selectedCharacterId
+        || editor.visibleRowEntries().at(-1)?.row?.character_id
+        || previous.character_id
+        || workspaceProjectCharacterIds()[0]
+        || ""
+      ),
+      emotion: String(previous.emotion || ""),
+      take_count: String(previous.take_count || uiDefaults.take_count),
+    };
+  },
+  canAdd: () => !projectTreeState.loaded || workspaceActiveCharacterIds().length > 0,
+  addBlockedMessage: "目前專案沒有角色；請先從總覽新增角色。",
+  rowFilter: row => {
+    if (!projectTreeState.loaded) return true;
+    return new Set(workspaceActiveCharacterIds()).has(String(row.character_id || "").trim());
+  },
+  emptyFilterMessage: "目前專案／角色還沒有台詞；按「新增一列」會自動帶入目前角色。",
+  beforeSave: editor => autoFillLineIds(editor),
+  // 儲存後自動重新預估，狀態欄與常駐預估立即反映最新內容。
+  afterSave: () => loadProductionPlan(),
+  labels: {
+    line_id: "line_id",
+    character_id: "character_id",
+    text: "台詞",
+    emotion: "情緒",
+    take_count: "take 數",
+  },
+  multiline: ["text"],
+  mono: ["line_id", "character_id", "emotion", "take_count"],
+  // 引導層只露出 台詞｜角色｜情緒；line_id 與 take 數收進專家層（自動產生／全域預設）。
+  visibleColumns: () => expertModeEnabled
+    ? ["line_id", "character_id", "text", "emotion", "take_count"]
+    : ["text", "character_id", "emotion"],
+  inputDisplayValue: scriptInputDisplayValue,
+  inputStoredValue: scriptInputStoredValue,
+  validate: validateScriptRows,
+  decorateInput: decorateScriptInput,
+  onChange: (rows, rowIndex, column, editor) => {
+    renderEmotionChips(editor);
+    // 台詞文字不在輸出檔名裡：已生成過成品的句子改字後，同名檔會被 skip-exists 略過。
+    // 因此清空編號，儲存時自動換新號重新生成；舊成品保留不動。
+    if (column === "text") {
+      const row = rows[rowIndex];
+      const lineId = String(row.line_id || "").trim();
+      const plan = lineId ? productionPlanState.lines.get(lineId) : null;
+      if (plan && plan.exists > 0) {
+        row.line_id = "";
+        editor.refreshDerived();
+        const input = editor.host.querySelector(`[data-row="${rowIndex}"][data-column="line_id"]`);
+        if (input) input.value = "";
+        toast(`「${lineId}」已生成過成品：修改台詞後會換新編號重新生成，舊成品保留。`, "warn", 6500);
+      }
+    }
+  },
+  afterLoad: async editor => {
+    await loadProfileCharacters();
+    updateScriptDerived(editor);
+    await loadProductionPlan();
+  },
+  computedColumns: [
+    {key: "display_name", label: "角色名稱", render: renderScriptCharacterDisplay},
+    {key: "profile", label: "定音狀態", render: renderScriptProfileBadge, expertOnly: true},
+    {key: "status", label: "狀態", render: renderScriptStatus},
+  ],
+});
+
+$("#script-editor").addEventListener("click", event => {
+  const errorButton = event.target.closest("[data-line-error]");
+  if (errorButton) {
+    toggleInlineError(errorButton, {line_id: errorButton.dataset.lineError});
+    return;
+  }
+  const takesButton = event.target.closest("[data-line-takes]");
+  if (takesButton) toggleInlineTakes(takesButton, takesButton.dataset.lineTakes);
+});
+
+$("#emotion-chips").addEventListener("click", event => {
+  const button = event.target.closest("[data-emotion]");
+  const visibleRows = scriptEditor.visibleRowEntries();
+  if (!button || !visibleRows.length) return;
+  const active = scriptEditor.activeCell;
+  const rowIndex = active && active.column === "emotion"
+    && visibleRows.some(entry => entry.rowIndex === active.row)
+      ? active.row
+      : visibleRows[0].rowIndex;
+  scriptEditor.rows[rowIndex].emotion = button.dataset.emotion;
+  const input = scriptEditor.host.querySelector(`[data-row="${rowIndex}"][data-column="emotion"]`);
+  if (input) {
+    input.value = button.dataset.emotion;
+    input.focus();
+  }
+  scriptEditor.setDirty(true);
+});
+
+$("#btn-fill-line-ids").addEventListener("click", async () => {
+  if (!scriptEditor.columns.length) await scriptEditor.load();
+  const prefix = $("#line-prefix").value;
+  const start = Number.parseInt($("#line-start").value, 10);
+  if (!Number.isInteger(start) || start < 0) {
+    toast("起始號必須是 0 以上的整數。", "err");
+    $("#line-start").focus();
+    return;
+  }
+  let next = start;
+  let filled = 0;
+  scriptEditor.rows.forEach(row => {
+    if (!String(row.line_id || "").trim()) {
+      row.line_id = `${prefix}${String(next).padStart(3, "0")}`;
+      next += 1;
+      filled += 1;
+    }
+  });
+  if (!filled) {
+    toast("目前沒有空白 line_id。", "warn");
+    return;
+  }
+  scriptEditor.renderRows();
+  scriptEditor.setDirty(true);
+  toast(`已補齊 ${filled} 個台詞編號，請確認後儲存。`, "ok");
+});
+
+// UX2.1：缺音色的台詞送出去只會逐句失敗，先擋下並定位到第一列，
+// 再由「仍要生成其餘台詞」讓使用者明確選擇略過它們——不新增確認對話框。
+function blockOnMissingProfiles(plan) {
+  const missing = plan.missing_profiles || [];
+  if (!missing.length) return false;
+  const missingSet = new Set(missing);
+  const rowIndex = scriptEditor.rows.findIndex(
+    row => missingSet.has(String(row.character_id || "").trim())
+  );
+  if (rowIndex >= 0) {
+    setLinesView("table");
+    scriptEditor.focusIssue({row: rowIndex + 1, column: "character_id"});
+  }
+  const takes = Number(plan.missing_profile_takes) || 0;
+  toast(
+    `「${missing.join("、")}」還沒有正式音色${takes ? `，${takes} 個 take 生不出來` : ""}。`
+    + "請先完成定音，或按「仍要生成其餘台詞」略過這些句子。",
+    "warn",
+    9000,
+  );
+  $("#btn-production-generate-anyway").hidden = false;
+  return true;
+}
+
+// 送出前共用準備：補存、欄位驗證、重新預估；回傳 plan 或 null（已擋下）。
+async function prepareProductionRun() {
+  if (!scriptEditor.columns.length) await scriptEditor.load();
+  if (scriptEditor.dirty && !(await scriptEditor.save())) return null;
+  const issues = scriptEditor.validateRows();
+  if (issues.length) {
+    scriptEditor.focusIssue(issues[0]);
+    return null;
+  }
+  return await loadProductionPlan();
+}
+
+async function runProductionJob() {
+  const visibleRows = scriptEditor.visibleRowEntries().map(entry => entry.row);
+  const lastTake = Number.parseInt(visibleRows.at(-1)?.take_count, 10);
+  const usedEmotions = visibleRows.map(row => String(row.emotion || "").trim()).filter(Boolean);
+  saveUiDefaults({
+    ...(Number.isInteger(lastTake) && lastTake > 0 ? {take_count: lastTake} : {}),
+    emotions: Array.from(new Set([...usedEmotions, ...uiDefaults.emotions])),
+  });
+  $("#btn-production-generate-anyway").hidden = true;
+  await startWebJob("production", {character_ids: workspaceActiveCharacterIds()});
+}
+
+$("#btn-production-generate").addEventListener("click", async () => {
+  const plan = await prepareProductionRun();
+  if (!plan) return;
+  if (blockOnMissingProfiles(plan)) return;
+  await runProductionJob();
+});
+
+// UX2.1：使用者已看過缺音色警告後的明確讓步——缺音色的句子照舊由 skip／失敗處理，其餘正常生成。
+$("#btn-production-generate-anyway").addEventListener("click", async () => {
+  const plan = await prepareProductionRun();
+  if (!plan) return;
+  await runProductionJob();
+});
+
+$("#btn-retry-failed").addEventListener("click", async () => {
+  const plan = await prepareProductionRun();
+  if (!plan) return;
+  if (!plan.pending) {
+    toast("沒有待補的 take，全部成品都已存在。", "warn");
+    return;
+  }
+  // UX2.1：補洞同樣走缺音色前置檢查，否則缺音色的洞每次重試都會再失敗一輪。
+  if (blockOnMissingProfiles(plan)) return;
+  // 重試＝重跑整批；既有成品由 skip-exists 規則自動略過，效果等於只補洞。
+  await runProductionJob();
+});
+
+$("#btn-refresh-production-plan").addEventListener("click", async () => {
+  if (scriptEditor.dirty) {
+    toast("目前有未儲存台詞；預估以磁碟上已儲存內容為準。", "warn");
+  }
+  await loadProductionPlan();
+});
