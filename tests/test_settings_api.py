@@ -40,6 +40,15 @@ def test_settings_first_read_and_update_are_persistent(tmp_path: Path) -> None:
         'last_defaults': {'audition_count': 10, 'take_count': 3, 'emotions': []},
         'trash_auto_cleanup': {'enabled': False, 'days': 30},
         'ref_audio_trim_silence': True,
+        'workspace_context': {
+            'selected_project_id': '__all__',
+            'selected_character_id': '',
+            'expanded_project_ids': [],
+            'sidebar_collapsed': False,
+            'sidebar_width': 300,
+            'overview_view_mode': 'card',
+            'last_character_by_project': {},
+        },
     }
 
     saved = client.put('/api/settings', json={'server': '127.0.0.1:8188'})
@@ -60,6 +69,7 @@ def test_settings_v11_fields_roundtrip_and_legacy_file(tmp_path: Path) -> None:
     assert legacy['last_defaults'] == {'audition_count': 10, 'take_count': 3, 'emotions': []}
     assert legacy['trash_auto_cleanup'] == {'enabled': False, 'days': 30}
     assert legacy['ref_audio_trim_silence'] is True
+    assert legacy['workspace_context']['selected_project_id'] == '__all__'
 
     saved = client.put('/api/settings', json={
         'server': '',
@@ -86,6 +96,41 @@ def test_settings_v11_fields_roundtrip_and_legacy_file(tmp_path: Path) -> None:
     assert client.put('/api/settings', json={'expert_mode': 'yes'}).status_code == 422
     assert client.put('/api/settings', json={'trash_auto_cleanup': {'enabled': True, 'days': 0}}).status_code == 422
     assert client.put('/api/settings', json={'ref_audio_trim_silence': 'no'}).status_code == 422
+
+
+def test_workspace_context_roundtrip_and_validation(tmp_path: Path) -> None:
+    '''工作上下文可持久化，重複展開項會去重，非法偏好則回傳 422。'''
+    client = _client(tmp_path, [])
+    context = {
+        'selected_project_id': 'project-a',
+        'selected_character_id': 'hero',
+        'expanded_project_ids': ['project-a', 'project-b', 'project-a'],
+        'sidebar_collapsed': True,
+        'sidebar_width': 360,
+        'overview_view_mode': 'list',
+        'last_character_by_project': {'project-a': 'hero'},
+    }
+
+    saved = client.put('/api/settings', json={'workspace_context': context})
+
+    assert saved.status_code == 200
+    assert saved.json()['workspace_context'] == {
+        **context,
+        'expanded_project_ids': ['project-a', 'project-b'],
+    }
+    assert client.get('/api/settings').json()['workspace_context'] == saved.json()['workspace_context']
+
+    invalid_payloads = (
+        {'workspace_context': []},
+        {'workspace_context': {'selected_character_id': 7}},
+        {'workspace_context': {'expanded_project_ids': ['']}},
+        {'workspace_context': {'sidebar_collapsed': 'yes'}},
+        {'workspace_context': {'sidebar_width': 500}},
+        {'workspace_context': {'overview_view_mode': 'table'}},
+        {'workspace_context': {'last_character_by_project': {'project-a': ''}}},
+    )
+    for payload in invalid_payloads:
+        assert client.put('/api/settings', json=payload).status_code == 422
 
 
 def test_settings_reject_invalid_server_type(tmp_path: Path) -> None:

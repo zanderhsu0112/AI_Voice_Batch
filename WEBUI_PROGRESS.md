@@ -216,6 +216,7 @@
 |---|---|---|---|---|
 | ProjectTree-P0 | ✅ 調查完成 | Codex | 2026-07-28 | 基線 commit `79073bf`；工作樹已有使用者的核心 CSV、manifest／errors、參考音檔、`run_webui.bat` 與 `scripts/` 修改，本任務一律排除。全域 pytest 受兩個不可讀暫存目錄與 `src/test_one_line.py` 缺 `qwen_tts` 阻擋；改用全新 workspace basetemp 後正式 `tests/` 基線為 241 passed／1 個既有 `run_webui.bat` 契約失敗／2 skipped。資料流確認：角色來自四張核心 CSV 與 scan；總覽焦點、音色 selected、畫廊 filter 為三套獨立狀態；完整 rename 路由為 `PUT /api/character/{name}/display-name`，交易由 `CharacterRenamer` 處理核心／輔助 CSV、音訊與 rollback；delete trash metadata 尚無 project_id；行內 takes 與畫廊共用 production scan。 |
 | ProjectTree-P1 | ✅ 自動完成 | Codex | 2026-07-28 | 新增 `data/projects.json` v1 與 `ProjectStore`：名稱／ID／單一 membership schema 驗證、程序內共用鎖、寫入前備份、fsync＋原子替換、損壞檔阻斷與備份位置、orphan doctor、CRUD、封存、空專案刪除、角色移動／未分類、生命週期 snapshot helpers。新增 `/api/projects` CRUD／move-character；摘要直接沿用既有 flow 計算，完成度不寫入 JSON；Web `/api/check` additive 回傳 projects doctor。移動安全測試確認四張核心 CSV、WAV 與 manifest SHA-256 不變。針對性 20 passed；完整回歸 259 passed／1 個基線既有 `run_webui.bat` 失敗／2 skipped；未修改生成核心、輸出路徑或 CLI。 |
+| ProjectTree-P2 | ✅ 自動完成 | Codex | 2026-07-28 | 新增單一 `workspace_context` 至 `webui_config.json`，集中保存目前專案／角色、展開節點、側欄偏好、總覽模式與各專案最後角色；後端驗證型別、數量、長度與邊界，舊設定檔自動補預設值。前端以 `workspaceContext` 統一音色 selected、成品角色 filter 與 flow 跳轉，載入專案後清除已刪除／封存的失效選取，切換頁簽不重設角色。所有 settings PUT（含回收站自動清理）改用完整共用 payload，避免互相洗掉設定。針對性 42 passed；完整回歸 261 passed／1 個基線既有 `run_webui.bat` 失敗／2 skipped；JavaScript syntax test 通過。 |
 
 ## 交接事件
 | 日期 | 從 → 到 | 基線 commit |

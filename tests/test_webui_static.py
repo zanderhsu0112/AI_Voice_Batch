@@ -344,6 +344,29 @@ def test_embedded_javascript_has_valid_syntax() -> None:
     assert result.returncode == 0, result.stderr.decode('utf-8', errors='replace')
 
 
+def test_workspace_context_is_single_persisted_cross_tab_selection() -> None:
+    '''專案與角色選取集中於同一上下文，切換頁簽不建立各自的選取來源。'''
+    html = INDEX_HTML.read_text(encoding='utf-8')
+
+    for marker in (
+        'const workspaceContext = {',
+        'function workspaceContextPayload()',
+        'function reconcileWorkspaceContext()',
+        'function selectWorkspaceProject(',
+        'function selectWorkspaceCharacter(',
+        'function applyWorkspaceContextToSurfaces()',
+        'workspace_context: workspaceContextPayload()',
+        'selectWorkspaceCharacter(name, {apply: false})',
+        'selectWorkspaceCharacter(characterId, {apply: false})',
+        '.then(() => loadProjects())',
+    ):
+        assert marker in html
+
+    # 所有設定寫入都必須經同一組 payload，避免其他設定頁面洗掉工作上下文。
+    assert html.count('fetch("/api/settings"') == 5
+    assert html.count('body: JSON.stringify(currentSettingsPayload(') == 4
+
+
 def test_d3_single_audio_trash_actions_are_shared_and_keyboard_safe() -> None:
     '''D3 的候選、畫廊與行內卡共用回收 API，Del 不攔截輸入欄位。'''
     html = INDEX_HTML.read_text(encoding='utf-8')

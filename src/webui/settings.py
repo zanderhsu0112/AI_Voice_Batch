@@ -11,17 +11,29 @@ from typing import Any
 # v1.1 新增 expert_mode 與 last_defaults（候選數、take 數、常用情緒），舊設定檔缺鍵時自動補預設值。
 DEFAULT_LAST_DEFAULTS = {'audition_count': 10, 'take_count': 3, 'emotions': []}
 DEFAULT_TRASH_AUTO_CLEANUP = {'enabled': False, 'days': 30}
+DEFAULT_WORKSPACE_CONTEXT = {
+    'selected_project_id': '__all__',
+    'selected_character_id': '',
+    'expanded_project_ids': [],
+    'sidebar_collapsed': False,
+    'sidebar_width': 300,
+    'overview_view_mode': 'card',
+    'last_character_by_project': {},
+}
 DEFAULT_SETTINGS = {
     'server': '',
     'expert_mode': False,
     'last_defaults': DEFAULT_LAST_DEFAULTS,
     'trash_auto_cleanup': DEFAULT_TRASH_AUTO_CLEANUP,
     'ref_audio_trim_silence': True,
+    'workspace_context': DEFAULT_WORKSPACE_CONTEXT,
 }
 
 # 常用情緒清單的保護上限，避免設定檔被塞爆。
 MAX_EMOTIONS = 30
 MAX_EMOTION_LENGTH = 60
+MAX_WORKSPACE_IDS = 500
+MAX_WORKSPACE_ID_LENGTH = 160
 
 
 class SettingsValidationError(ValueError):
@@ -78,6 +90,107 @@ class SettingsStore:
         defaults['emotions'] = cleaned[:MAX_EMOTIONS]
         return defaults
 
+    @staticmethod
+    def _workspace_id(value: Any, path: str, *, allow_empty: bool = True) -> str:
+        '''驗證純 UI 工作上下文使用的 project／character 識別字串。'''
+        if not isinstance(value, str):
+            raise SettingsValidationError(f'{path} 必須是字串')
+        cleaned = value.strip()
+        if not allow_empty and not cleaned:
+            raise SettingsValidationError(f'{path} 不可空白')
+        if len(cleaned) > MAX_WORKSPACE_ID_LENGTH:
+            raise SettingsValidationError(
+                f'{path} 最多 {MAX_WORKSPACE_ID_LENGTH} 個字元'
+            )
+        if any(ord(character) < 32 for character in cleaned):
+            raise SettingsValidationError(f'{path} 不可包含控制字元')
+        return cleaned
+
+    def _validate_workspace_context(self, payload: dict[str, Any]) -> dict[str, Any]:
+        '''驗證跨頁簽選取與側欄偏好；membership 不得存入此設定。'''
+        raw = payload.get('workspace_context', DEFAULT_WORKSPACE_CONTEXT)
+        if not isinstance(raw, dict):
+            raise SettingsValidationError('workspace_context 必須是物件')
+        selected_project_id = self._workspace_id(
+            raw.get(
+                'selected_project_id',
+                DEFAULT_WORKSPACE_CONTEXT['selected_project_id'],
+            ),
+            'workspace_context.selected_project_id',
+        )
+        selected_character_id = self._workspace_id(
+            raw.get('selected_character_id', ''),
+            'workspace_context.selected_character_id',
+        )
+        expanded = raw.get('expanded_project_ids', [])
+        if (
+            not isinstance(expanded, list)
+            or len(expanded) > MAX_WORKSPACE_IDS
+            or any(not isinstance(item, str) for item in expanded)
+        ):
+            raise SettingsValidationError(
+                f'workspace_context.expanded_project_ids 必須是不超過 {MAX_WORKSPACE_IDS} 筆的字串陣列'
+            )
+        expanded_ids: list[str] = []
+        for item in expanded:
+            project_id = self._workspace_id(
+                item,
+                'workspace_context.expanded_project_ids',
+                allow_empty=False,
+            )
+            if project_id not in expanded_ids:
+                expanded_ids.append(project_id)
+
+        sidebar_collapsed = raw.get('sidebar_collapsed', False)
+        if not isinstance(sidebar_collapsed, bool):
+            raise SettingsValidationError(
+                'workspace_context.sidebar_collapsed 必須是布林值'
+            )
+        sidebar_width = raw.get('sidebar_width', 300)
+        if (
+            isinstance(sidebar_width, bool)
+            or not isinstance(sidebar_width, int)
+            or not 220 <= sidebar_width <= 480
+        ):
+            raise SettingsValidationError(
+                'workspace_context.sidebar_width 必須是 220～480 的整數'
+            )
+        overview_view_mode = raw.get('overview_view_mode', 'card')
+        if overview_view_mode not in {'card', 'list'}:
+            raise SettingsValidationError(
+                'workspace_context.overview_view_mode 必須是 card 或 list'
+            )
+        last_character = raw.get('last_character_by_project', {})
+        if (
+            not isinstance(last_character, dict)
+            or len(last_character) > MAX_WORKSPACE_IDS
+        ):
+            raise SettingsValidationError(
+                f'workspace_context.last_character_by_project 必須是不超過 {MAX_WORKSPACE_IDS} 筆的物件'
+            )
+        last_character_by_project: dict[str, str] = {}
+        for raw_project_id, raw_character_id in last_character.items():
+            project_id = self._workspace_id(
+                raw_project_id,
+                'workspace_context.last_character_by_project.project_id',
+                allow_empty=False,
+            )
+            character_id = self._workspace_id(
+                raw_character_id,
+                f'workspace_context.last_character_by_project.{project_id}',
+                allow_empty=False,
+            )
+            last_character_by_project[project_id] = character_id
+        return {
+            'selected_project_id': selected_project_id or '__all__',
+            'selected_character_id': selected_character_id,
+            'expanded_project_ids': expanded_ids,
+            'sidebar_collapsed': sidebar_collapsed,
+            'sidebar_width': sidebar_width,
+            'overview_view_mode': overview_view_mode,
+            'last_character_by_project': last_character_by_project,
+        }
+
     def validate(self, payload: Any) -> dict[str, Any]:
         '''驗證整份設定；缺少的新欄位以預設值補齊，維持舊設定檔相容。'''
         if not isinstance(payload, dict):
@@ -110,6 +223,7 @@ class SettingsStore:
                 'days': cleanup_days,
             },
             'ref_audio_trim_silence': trim_silence,
+            'workspace_context': self._validate_workspace_context(payload),
         }
 
     def write(self, payload: Any) -> dict[str, Any]:

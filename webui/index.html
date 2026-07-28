@@ -1504,6 +1504,189 @@ const characterLabels = new Map();
 let characterFlowSnapshot = [];
 let recentErrorsSnapshot = [];
 
+/* ===== 全域工作上下文：專案／角色選取跨總覽、音色與台詞共用 ===== */
+const WORKSPACE_ALL_PROJECT = "__all__";
+const WORKSPACE_UNASSIGNED_PROJECT = "__unassigned__";
+const workspaceContext = {
+  selectedProjectId: WORKSPACE_ALL_PROJECT,
+  selectedCharacterId: "",
+  expandedProjectIds: new Set(),
+  sidebarCollapsed: false,
+  sidebarWidth: 300,
+  overviewViewMode: "card",
+  lastCharacterByProject: {},
+};
+const projectTreeState = {
+  loaded: false,
+  loading: false,
+  payload: {projects: [], unassigned_character_ids: [], characters: [], issues: []},
+};
+let workspaceContextSaveTimer = 0;
+
+function workspaceContextPayload() {
+  return {
+    selected_project_id: workspaceContext.selectedProjectId,
+    selected_character_id: workspaceContext.selectedCharacterId,
+    expanded_project_ids: Array.from(workspaceContext.expandedProjectIds),
+    sidebar_collapsed: workspaceContext.sidebarCollapsed,
+    sidebar_width: workspaceContext.sidebarWidth,
+    overview_view_mode: workspaceContext.overviewViewMode,
+    last_character_by_project: {...workspaceContext.lastCharacterByProject},
+  };
+}
+
+function acceptWorkspaceContext(payload = {}) {
+  workspaceContext.selectedProjectId = String(payload.selected_project_id || WORKSPACE_ALL_PROJECT);
+  workspaceContext.selectedCharacterId = String(payload.selected_character_id || "");
+  workspaceContext.expandedProjectIds = new Set(
+    Array.isArray(payload.expanded_project_ids) ? payload.expanded_project_ids.map(String) : []
+  );
+  workspaceContext.sidebarCollapsed = !!payload.sidebar_collapsed;
+  workspaceContext.sidebarWidth = Math.max(220, Math.min(480, Number(payload.sidebar_width) || 300));
+  workspaceContext.overviewViewMode = payload.overview_view_mode === "list" ? "list" : "card";
+  workspaceContext.lastCharacterByProject = (
+    payload.last_character_by_project && typeof payload.last_character_by_project === "object"
+      ? {...payload.last_character_by_project}
+      : {}
+  );
+}
+
+function workspaceCharacterItem(characterId) {
+  return (projectTreeState.payload.characters || [])
+    .find(item => item.character_id === characterId) || null;
+}
+
+function workspaceProjectForCharacter(characterId) {
+  const item = workspaceCharacterItem(characterId);
+  if (!item) return null;
+  return item.project_id || WORKSPACE_UNASSIGNED_PROJECT;
+}
+
+function reconcileWorkspaceContext() {
+  if (!projectTreeState.loaded) return false;
+  const before = JSON.stringify(workspaceContextPayload());
+  const projects = projectTreeState.payload.projects || [];
+  const activeProjects = new Set(
+    projects.filter(project => !project.archived).map(project => project.project_id)
+  );
+  const allProjects = new Set(projects.map(project => project.project_id));
+  const validCharacters = new Set(
+    (projectTreeState.payload.characters || []).map(item => item.character_id)
+  );
+  const validProjectSelection = (
+    workspaceContext.selectedProjectId === WORKSPACE_ALL_PROJECT
+    || workspaceContext.selectedProjectId === WORKSPACE_UNASSIGNED_PROJECT
+    || activeProjects.has(workspaceContext.selectedProjectId)
+  );
+  if (!validProjectSelection) {
+    workspaceContext.selectedProjectId = WORKSPACE_ALL_PROJECT;
+    workspaceContext.selectedCharacterId = "";
+  }
+  if (workspaceContext.selectedCharacterId) {
+    const character = workspaceContext.selectedCharacterId;
+    const projectId = workspaceProjectForCharacter(character);
+    const archived = projectId && projectId !== WORKSPACE_UNASSIGNED_PROJECT
+      && !activeProjects.has(projectId);
+    if (!validCharacters.has(character) || archived) {
+      workspaceContext.selectedCharacterId = "";
+      if (archived) workspaceContext.selectedProjectId = WORKSPACE_ALL_PROJECT;
+    } else {
+      workspaceContext.selectedProjectId = projectId || WORKSPACE_UNASSIGNED_PROJECT;
+      workspaceContext.lastCharacterByProject[workspaceContext.selectedProjectId] = character;
+    }
+  }
+  workspaceContext.expandedProjectIds = new Set(
+    Array.from(workspaceContext.expandedProjectIds).filter(projectId => allProjects.has(projectId))
+  );
+  for (const [projectId, characterId] of Object.entries(workspaceContext.lastCharacterByProject)) {
+    const itemProject = workspaceProjectForCharacter(characterId);
+    if (!validCharacters.has(characterId) || itemProject !== projectId) {
+      delete workspaceContext.lastCharacterByProject[projectId];
+    }
+  }
+  return JSON.stringify(workspaceContextPayload()) !== before;
+}
+
+function applyWorkspaceContextToSurfaces() {
+  const characterId = workspaceContext.selectedCharacterId;
+  if (characterId && typeof voicesState !== "undefined" && voicesState.selected !== characterId) {
+    if (voicesCharacterList().some(item => item.name === characterId)) {
+      selectVoicesCharacter(characterId, {syncWorkspace: false, ensureVisible: true});
+    } else {
+      auditionState.pendingCharacter = characterId;
+    }
+  }
+  const galleryFilter = $("#production-character-filter");
+  if (galleryFilter && characterId) {
+    const hasOption = Array.from(galleryFilter.options).some(option => option.value === characterId);
+    if (hasOption && galleryFilter.value !== characterId) {
+      galleryFilter.value = characterId;
+      if (productionAuditionState.loaded) renderProductionAudition();
+    }
+  }
+}
+
+function selectWorkspaceProject(projectId, options = {}) {
+  workspaceContext.selectedProjectId = String(projectId || WORKSPACE_ALL_PROJECT);
+  workspaceContext.selectedCharacterId = "";
+  reconcileWorkspaceContext();
+  if (options.persist !== false) scheduleWorkspaceContextSave();
+}
+
+function selectWorkspaceCharacter(characterId, options = {}) {
+  const character = String(characterId || "").trim();
+  if (!character) {
+    selectWorkspaceProject(workspaceContext.selectedProjectId, options);
+    return;
+  }
+  workspaceContext.selectedCharacterId = character;
+  workspaceContext.selectedProjectId = workspaceProjectForCharacter(character)
+    || WORKSPACE_UNASSIGNED_PROJECT;
+  workspaceContext.lastCharacterByProject[workspaceContext.selectedProjectId] = character;
+  if (options.apply !== false) applyWorkspaceContextToSurfaces();
+  if (options.persist !== false) scheduleWorkspaceContextSave();
+}
+
+function scheduleWorkspaceContextSave() {
+  clearTimeout(workspaceContextSaveTimer);
+  workspaceContextSaveTimer = setTimeout(() => saveWorkspaceContext(), 180);
+}
+
+async function saveWorkspaceContext() {
+  clearTimeout(workspaceContextSaveTimer);
+  workspaceContextSaveTimer = 0;
+  try {
+    const response = await fetch("/api/settings", {
+      method: "PUT",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(currentSettingsPayload()),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    acceptUiDefaults(await response.json());
+  } catch (error) {
+    console.warn("儲存工作上下文失敗", error);
+  }
+}
+
+async function loadProjects(force = false) {
+  if (projectTreeState.loading && !force) return projectTreeState.payload;
+  if (projectTreeState.loaded && !force) return projectTreeState.payload;
+  projectTreeState.loading = true;
+  try {
+    const response = await fetch("/api/projects");
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+    projectTreeState.payload = payload;
+    projectTreeState.loaded = true;
+    const changed = reconcileWorkspaceContext();
+    applyWorkspaceContextToSurfaces();
+    if (changed) scheduleWorkspaceContextSave();
+    return payload;
+  } finally {
+    projectTreeState.loading = false;
+  }
+}
+
 function characterDisplayName(characterId) {
   const id = String(characterId || "").trim();
   return characterLabels.get(id) || id;
@@ -1999,8 +2182,10 @@ $("#btn-review-job").addEventListener("click", () => startWebJob("review"));
 const uiDefaults = {audition_count: 10, take_count: 3, emotions: []};
 let expertModeEnabled = false;
 const trashCleanupSettings = {enabled: false, days: 30};
+let settingsSnapshot = {};
 
 function acceptUiDefaults(payload) {
+  settingsSnapshot = {...settingsSnapshot, ...payload};
   expertModeEnabled = !!payload.expert_mode;
   const defaults = payload.last_defaults || {};
   if (Number.isInteger(defaults.audition_count)) uiDefaults.audition_count = defaults.audition_count;
@@ -2015,6 +2200,19 @@ function acceptUiDefaults(payload) {
   const cleanupDays = $("#trash-auto-cleanup-days");
   if (cleanupEnabled) cleanupEnabled.checked = trashCleanupSettings.enabled;
   if (cleanupDays) cleanupDays.value = String(trashCleanupSettings.days);
+  acceptWorkspaceContext(payload.workspace_context || workspaceContextPayload());
+}
+
+function currentSettingsPayload(overrides = {}) {
+  return {
+    server: configuredComfyServer,
+    expert_mode: expertModeEnabled,
+    last_defaults: {...uiDefaults},
+    trash_auto_cleanup: {...trashCleanupSettings},
+    ref_audio_trim_silence: settingsSnapshot.ref_audio_trim_silence !== false,
+    workspace_context: workspaceContextPayload(),
+    ...overrides,
+  };
 }
 
 async function saveUiDefaults(partial) {
@@ -2023,12 +2221,7 @@ async function saveUiDefaults(partial) {
     const response = await fetch("/api/settings", {
       method: "PUT",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({
-        server: configuredComfyServer,
-        expert_mode: expertModeEnabled,
-        last_defaults: {...uiDefaults},
-        trash_auto_cleanup: {...trashCleanupSettings},
-      }),
+      body: JSON.stringify(currentSettingsPayload()),
     });
     if (response.ok) acceptUiDefaults(await response.json());
   } catch (error) {
@@ -2067,12 +2260,9 @@ $("#btn-save-settings").addEventListener("click", async () => {
     const response = await fetch("/api/settings", {
       method: "PUT",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({
+      body: JSON.stringify(currentSettingsPayload({
         server: $("#settings-server").value.trim(),
-        expert_mode: expertModeEnabled,
-        last_defaults: {...uiDefaults},
-        trash_auto_cleanup: {...trashCleanupSettings},
-      }),
+      })),
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
@@ -2417,12 +2607,7 @@ async function saveTrashCleanupSettings() {
   const response = await fetch("/api/settings", {
     method: "PUT",
     headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({
-      server: configuredComfyServer,
-      expert_mode: expertModeEnabled,
-      last_defaults: {...uiDefaults},
-      trash_auto_cleanup: {...trashCleanupSettings},
-    }),
+    body: JSON.stringify(currentSettingsPayload()),
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
@@ -3578,6 +3763,7 @@ function switchTab(tab, force = false) {
     if (scriptEditor.columns.length) loadProductionPlan();
     if (!$("#lines-gallery-zone").hidden) loadProductionAudition();
   }
+  applyWorkspaceContextToSurfaces();
   return true;
 }
 
@@ -4515,6 +4701,7 @@ function renderFlow(flow) {
 
 // 訊號條與卡片牆共用的跳轉：克隆角色回到參考音檔面板，其餘直達實際工作區。
 function gotoFlowTarget(target, characterId = "") {
+  if (characterId) selectWorkspaceCharacter(characterId, {apply: false});
   if (target === "clone") {
     openCloneWorkspaceForCharacter(characterId);
     return;
@@ -5895,7 +6082,10 @@ function refreshProductionCharacterFilter() {
   select.innerHTML = '<option value="">全部角色</option>' + (productionAuditionState.payload.groups || [])
     .map(group => `<option value="${escapeAttr(group.character_id)}">${escapeHtml(characterDisplayName(group.character_id))}（${group.take_count}）</option>`).join("");
   const characters = new Set((productionAuditionState.payload.groups || []).map(group => group.character_id));
-  select.value = characters.has(selected) ? selected : "";
+  const contextCharacter = workspaceContext.selectedCharacterId;
+  select.value = characters.has(contextCharacter)
+    ? contextCharacter
+    : (characters.has(selected) ? selected : "");
 }
 
 function closeAudioCardMenus(except = null) {
@@ -6182,7 +6372,15 @@ $("#take-default").addEventListener("change", event => {
   else event.target.value = String(uiDefaults.take_count);
 });
 
-$("#production-character-filter").addEventListener("change", renderProductionAudition);
+$("#production-character-filter").addEventListener("change", event => {
+  const characterId = event.target.value;
+  if (characterId) {
+    selectWorkspaceCharacter(characterId, {apply: false});
+  } else if (workspaceContext.selectedCharacterId) {
+    selectWorkspaceProject(workspaceContext.selectedProjectId);
+  }
+  renderProductionAudition();
+});
 $("#production-query-filter").addEventListener("input", renderProductionAudition);
 $("#production-duplicate-filter").addEventListener("change", renderProductionAudition);
 $("#production-unheard-filter").addEventListener("change", renderProductionAudition);
@@ -6419,6 +6617,9 @@ function renderVoicesCharacters(list, ensureSelectedVisible = false) {
 
 function selectVoicesCharacter(name, options = {}) {
   voicesState.selected = name;
+  if (options.syncWorkspace !== false) {
+    selectWorkspaceCharacter(name, {apply: false});
+  }
   auditionState.pins = {A: null, B: null};
   auditionState.characterIndex = auditionState.groups.findIndex(group => group.character_id === name);
   auditionState.sampleIndex = 0;
@@ -8423,7 +8624,13 @@ loadCharacterLabels()
   .catch(error => console.warn("載入角色顯示名稱失敗", error))
   .finally(() => {
     switchTab(location.hash.replace("#", ""));
-    loadSettings().then(() => refreshCheck());
+    loadSettings()
+      .then(() => loadProjects())
+      .then(() => refreshCheck())
+      .catch(error => {
+        toast(`載入專案工作上下文失敗：${error.message}`, "err", 6500);
+        refreshCheck();
+      });
     loadAppConfig();
     loadEngines();
     refreshSmokePlayer();
