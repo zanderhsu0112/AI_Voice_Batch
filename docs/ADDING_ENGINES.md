@@ -89,7 +89,7 @@ run_pipeline.bat check
 
 ## 路徑 B：非 ComfyUI 的 API 型引擎（進階）
 
-1. 複製 `src/engines/stub_api_engine.py` 範本，實作 `synthesize()`（必要）與 `design_voice()`（可選）：
+1. 複製 `src/engines/stub_api_engine.py` 範本，實作 `synthesize()`（必要）與 `design_voice()`（可選）。此檔是開發範本，刻意不在 runtime registry；選定實際供應商、補齊 request／timeout／doctor／no-overwrite／temp 回收測試後，才新增正式 engine type：
    - 呼叫你的 TTS API，把結果存成 `request.output_path.with_name(f"{stem}.__comfy_tmp.wav")` 暫存檔；
    - 回傳 `AudioResult(temp_wav_path, source_output)`；
    - 錯誤處理：逾時、HTTP 錯誤一律拋例外（中文訊息），管線層會寫 errors.csv；
