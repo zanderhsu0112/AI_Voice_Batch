@@ -1,7 +1,7 @@
 # AI_Voice_Batch — 角色生命週期・參考音檔克隆・UX 精煉 任務書（v1.3）
 
 > 定位：規劃三個接續工作流——**D 角色刪除與回收站**、**R 上傳參考音檔克隆（Qwen3）**、**S UX 精煉**。D 與 R 互相獨立，S 收尾整合兩者，因此執行順序 D → R → S（D、R 可對調，S 必須最後）。
-> 權威關係：`AGENTS.md` 前置紅線與 `WEBUI_TASKS.md` §6 全域規則繼續有效；`PLATFORM_TASKS.md`（C/P/E）與 `AUDITION_UX_TASKS.md`（G）若尚未完成或未合併，依本檔 §1「現況適配」處理。執行第一步會在 `AGENTS.md` 增補區加入第 11 條指向本檔，並套用 §2 的紅線增修。
+> 權威關係：`AGENTS.md` 前置紅線與 `WEBUI_TASKS.md` §6 全域規則繼續有效；`PLATFORM_TASKS.md`（C/P/E）與 `docs/archive/tasks/AUDITION_UX_TASKS.md`（G，已完成歸檔）依本檔 §1「現況適配」處理。執行第一步會在 `AGENTS.md` 增補區加入第 11 條指向本檔，並套用 §2 的紅線增修。
 > 版本：v1.3（2026-07-17）
 
 ---

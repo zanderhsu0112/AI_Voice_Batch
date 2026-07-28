@@ -85,7 +85,7 @@
 | E4 | ✅ 完成 | Claude Code | 2026-07-16 | engine 欄 additive 三處：voice_profiles（csv_store 新增 `optional_columns` 機制——修掉舊檔缺欄被 422 擋下的 bug、apply 定音戳記 active 引擎）、兩份 manifest（新檔含欄、舊檔沿用原表頭追加防錯位）；工具抽屜「引擎」區（清單＋能力 chips＋逐引擎 doctor＋active 切換寫回 engines.json 保留註解）；能力感知：無 voice_design 時設計區降級、「從既有音檔建立正式音色」（選檔限 out/data 白名單經 `/api/audio-files`、對所有引擎常駐）；plan 增 `active_engine`／`engine_mismatches`＋預估區 ⚠ 警告；新增 API `GET/POST /api/engines*`；6 項 pytest＋12 靜態標記，全套 102 passed、node --check OK、實機 `/api/engines` 與 plan 驗證通過 |
 | E5 | ✅ 完成（選配） | Claude Code | 2026-07-16 | `engines/stub_api_engine.py` TODO 範本（錯誤處理／逾時／doctor 樣板、紅線提醒）；ADDING_ENGINES.md「路徑 B：API 型引擎」章節（E3 時一併交付） |
 
-## v1.1.1 畫廊試聽 UX 統一（規格：AUDITION_UX_TASKS.md；分支 audition-ux，基底 platform-v1.2）
+## v1.1.1 畫廊試聽 UX 統一（歷史規格：docs/archive/tasks/AUDITION_UX_TASKS.md；分支 audition-ux，基底 platform-v1.2）
 | Task | 狀態 | 執行者 | 日期 | 備註 |
 |---|---|---|---|---|
 | G1 | ✅ 自動部分完成 | Claude Code | 2026-07-16 | 共用試聽元件三層落地：播放核心（全站唯一 Audio＝原 auditionPlayer 泛化為 `playSharedPath`、`audioCatalog` 場景登錄、波形 peaks 以路徑為 key 終身快取〔wav 不覆蓋紅線 ⇒ 內容恆定〕、`paintWaveform` 共用繪製）；候選卡改緊湊規格（72px 固定高一行排開、中繼資料收進 `card-meta-pop` 浮層 `i` 開合、原資訊一項不少含新增路徑）；候選區鍵盤與定音行為不變（Enter 仍定音、Space/方向鍵/A-B 原樣）；波形 pointer seek 改綁 document 供四場景共用；102 項測試全綠。[人工] 候選區全鍵盤走查比對 v1.1 |
@@ -231,6 +231,9 @@
 | Cleanup-P1 | ✅ 盤點完成／待人工審查 | Codex | 2026-07-28 | 新增唯讀 `tools/cleanup_inventory.py` 與 `reports/cleanup_inventory/`：逐檔 SHA-256、Git 狀態、A～F 分類、large／duplicate／generated／machine 清冊，以及 Python import、47 routes、JS、CSS、docs、tests 引用圖。可讀工作樹共 12,298 檔；兩個 access-denied pytest cache 與報表自我目錄明示排除。高信心可刪項 0；中信心候選為 `wait_for_prompt`、`refreshCharacterLabelViews`、兩個 singular wizard CSS selector。`storage.py` 無直接測試證據、production scan 約 2.61s 為主要風險。新增 `docs/qa/CLEANUP_INVENTORY.md`，含風險登錄與 Phase 2～8 精確計畫；依任務書停在 Phase 1，未清理、搬移、刪除、重構或 push。 |
 | Cleanup-P2A | ✅ storage 安全測試完成 | Codex | 2026-07-28 | 新增 `tests/test_storage.py` 六項直接測試：report 前後逐檔 SHA-256 不變、使用中／挑選中候選與 profile ref 保護、production 只報告、cache 僅清非音訊、含音訊 cache 整批拒絕、API 注入 root、錯誤寫入 `logs/errors.csv`、錯誤 payload 零異動。`src/webui/app.py` 只補 storage API 一致錯誤紀律；25 項 storage／audio audit／trash／jobs 相鄰回歸通過。未操作正式 cache、音訊、data、logs 或回收站。 |
 | Cleanup-P2B | ✅ ignore 規則完成 | Codex | 2026-07-28 | `.gitignore` 明確涵蓋 Python／pytest／Ruff／mypy／coverage、IDE／OS、本機 `.tmp/` 與既有機器層設定；`.tmp/` 只是不再污染 Git 狀態，絕不代表可直接刪除其中音訊。本 Task 未執行 cache 清理、`git clean`、檔案刪除或搬移。 |
+| Cleanup-P2A-F01 | ✅ 測試 log 隔離修正 | Codex | 2026-07-28 | Phase 2 全套測試揭露既有隔離缺陷：損壞 `projects.json` API 測試未注入 JobManager 時，會把模擬錯誤追加到正式 `logs/errors.csv`；14:59 已追加的一列依 append-only 規則保留，不回寫刪除。`create_app()` 新增依注入 root 取得 JobManager 的單一 helper，projects／角色／trash／upload／jobs／storage 錯誤與任務狀態全數改用；`test_projects` 明確要求錯誤寫在 tmp root。63 項相鄰回歸通過，測試前後正式 `logs/errors.csv` 長度與 SHA-256 不變。 |
+| Cleanup-P2C | ✅ 文件治理完成 | Codex | 2026-07-28 | 新增根目錄 `README.md` 與 `docs/INDEX.md`，建立現行規格／架構 API／QA／回收站／歷史任務／Omega 的權威地圖；四份 AGENTS 指定現行任務書留在 root。已完成的 `AUDITION_UX_TASKS.md` 歸檔至 `docs/archive/tasks/` 並同步 Character、Overview、Progress 引用。Omega 暫留同 repo 但排除主 Python／FastAPI／CLI／pytest；review HTML 維持 ignored，隔離測試證明兩份 index 可重建且音訊 hash 不變。新增 Markdown 顯式連結測試，斷鏈 0。 |
+| Cleanup-P2-Gate | ✅ 自動 gate 完成／人工待驗 | Codex | 2026-07-28 | 全套 291 collected：288 passed、1 個 Phase 0 已知 dirty `run_webui.bat` 契約失敗、2 skipped，無新增失敗；修正隔離後完整測試前後正式 `logs/errors.csv` 長度與 SHA-256 不變。六個 CLI `--help`、`run_pipeline.bat check`、48-route app 建立通過；Phase 1 清冊中的 3,466 個音訊逐檔 SHA-256 全數相同。未執行 cache 清理、正式 review 重建、音訊搬移／刪除、回收站動作或 push；Browser E2E 仍因無 session 未測。依任務書 §19.2 停在 Phase 2。 |
 
 ## 交接事件
 | 日期 | 從 → 到 | 基線 commit |

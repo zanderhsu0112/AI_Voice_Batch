@@ -1,7 +1,7 @@
 # AI_Voice_Batch 專案總覽
 
 > 本文件是整個 `D:\AI_Voice_Batch` 資料夾的完整說明，目的是讓任何 AI（例如網頁版 Claude）在**看不到實際檔案**的情況下，也能完全掌握專案架構、資料格式與程式邏輯，並能直接產出可用的修改建議或完整程式碼。
-> 最後更新：2026-07-28（全站「專案 → 角色」固定工作樹、跨頁範圍與角色生命週期整合完成；自動回歸已完成，人工 A～H E2E 待可用瀏覽器環境驗收，見 `docs/PROJECT_TREE_DESIGN_QA.md`）
+> 最後更新：2026-07-28（全站「專案 → 角色」固定工作樹完成；清理 Phase 2 建立 README／文件索引與安全測試，人工 A～H E2E 待可用瀏覽器環境驗收）
 
 ---
 
@@ -43,12 +43,12 @@
 ```
 D:\AI_Voice_Batch\
 ├── AGENTS.md                      # AI 協作規則（見 §3）
+├── README.md                      # 快速啟動、安全摘要與文件入口
 ├── PROJECT_OVERVIEW.md            # 本文件
 ├── PLATFORM_TASKS.md              # v1.2 平台化任務書（清理／可攜性／多引擎）
 ├── CHARACTER_LIFECYCLE_TASKS.md   # v1.3 角色刪除／參考音檔克隆／UX 精煉任務書
 ├── STORAGE_TASKS.md               # v1.4 儲存空間盤點與安全回收任務書
 ├── UX_AUDIT_TASKS.md              # UX 全流程走查與優化任務書（2026-07-21，11 項已完成）
-├── AUDITION_UX_TASKS.md           # v1.1.1 試聽 UX 任務書
 ├── WEBUI_PROGRESS.md              # 進度與交接紀錄（活文件）
 ├── SETUP.md                       # 新電腦從零到聽見第一個 wav 的逐步指南
 ├── environment.yml                # conda 環境鎖版（Python 3.12＋直接依賴鎖版；torch CUDA 例外見 SETUP）
@@ -103,12 +103,17 @@ D:\AI_Voice_Batch\
 │   ├── trash\                                  # v1.3 兩段式回收站 batch
 │   └── test_one_line.wav
 │
+├── docs\INDEX.md                  # 文件唯一導覽入口與權威關係
 ├── docs\PROJECT_TREE_DESIGN_QA.md # 專案工作樹架構、API、資料格式、測試與人工 E2E
-├── docs\archive\                  # 已完成的歷史任務書（WEBUI_TASKS.md、WEBUI_UX_TASKS.md）
+├── docs\qa\                       # 清理基線、盤點與後續回歸報告
+├── docs\archive\                  # 已完成的歷史任務書
+│   └── tasks\AUDITION_UX_TASKS.md # v1.1.1 G1～G5 試聽 UX 歷史規格
 └── omega-control-room\            # 獨立子專案：Next.js 音訊企劃控制台（見 §8）
 ```
 
 已退役項（2026-07-16，v1.2 Phase C；皆可從 git 歷史找回）：v1（`src/batch_generate.py`、`run_batch_generate.bat`、`data/characters.csv`＋範本）、v2（`src/batch_generate_comfy.py`、`workflows/qwen_tts_single_line_api.json`）、五支單指令 bat（`run_check`／`run_voice_design`／`run_apply_selection`／`run_production`／`run_review`）、`data/script_template.csv`。
+
+文件權威關係、現行規格與歷史任務的完整導覽見 [`docs/INDEX.md`](docs/INDEX.md)。
 
 ---
 
@@ -307,6 +312,8 @@ Next.js + TypeScript + Tailwind + Vitest 的「音訊企劃控制台」，**尚�
 - `data/rules/*.yaml`：`patch_manifest.yaml`（patch 註冊表）、`stage_router.yaml`（階段→patch 路由）、`output_schema.yaml`（輸出格式定義）
 - `package.json` scripts：`dev` / `build` / `test`（vitest）
 
+Phase 2 決策：暫留同一 repository，但主專案沒有 import、FastAPI、CLI 或 pytest 依賴；`python -m pytest tests` 明確不執行此子專案，`node_modules/` 維持 ignored。未來拆 repo／submodule／`_incubator/` 需另行人工裁決。
+
 ---
 
 ## 9. 常用操作速查
@@ -434,7 +441,7 @@ v1.3 R5 doctor 沿用原六大面向並同步供 CLI `check` 與 Web 卡片：�
 
 v1.0 Phase 0～5 已完成並通過 §8 E2E（62 項自動測試）。v1.1 UX 改版（`docs/archive/WEBUI_UX_TASKS.md` U1.1～U2.5）已完成：自動測試 66 項通過（新增 apply 子集、logs 篩選、plan lines[]、settings v1.1 欄位）、CLI `check`／`apply-selection` 回歸不變；`docs/archive/WEBUI_UX_TASKS.md` §5 的 E2E v1.1 腳本中涉及實際生成與瀏覽器操作的項目待人工執行。Phase 6 成品定案屬選配，目前未實作。
 
-v1.2 平台化 C／P／E 與 v1.1.1 試聽 UX G1～G5 已合併為 v1.3 基線；v1／v2／五支單指令 bat／script_template 已退役，任務書歸檔 `docs/archive/`。v1.3 D／R 自動驗收完成，R3 已做一次實機克隆預覽；S0～S4 已完成，自動收尾與人工 E2E 狀態見 §14.4 與 `WEBUI_PROGRESS.md`。
+v1.2 平台化 C／P／E 與 v1.1.1 試聽 UX G1～G5 已合併為 v1.3 基線；v1／v2／五支單指令 bat／script_template 已退役，G1～G5 任務書歸檔於 `docs/archive/tasks/AUDITION_UX_TASKS.md`。v1.3 D／R 自動驗收完成，R3 已做一次實機克隆預覽；S0～S4 已完成，自動收尾與人工 E2E 狀態見 §14.4 與 `WEBUI_PROGRESS.md`。
 
 ## 12. 機器層組態（v1.2 P1 起）
 

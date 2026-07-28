@@ -1,5 +1,7 @@
 # AI_Voice_Batch — 畫廊試聽 UX 統一任務書（v1.1.1）
 
+> 歷史歸檔：G1～G5 已於 2026-07-16 合併；現行功能以 [PROJECT_OVERVIEW](../../../PROJECT_OVERVIEW.md) 與 [UX_AUDIT_TASKS](../../../UX_AUDIT_TASKS.md) 為準。
+
 > 定位：針對「台詞工作區·畫廊檢視」的專項改版——把它的試聽體驗統一成與音色工作區候選區相同的互動模型，並解決卡片過大、操作不順的問題。屬 v1.1 的補丁級任務，**後端零改動**。
 > 前置閱讀：`PROJECT_OVERVIEW.md` §11、`WEBUI_PROGRESS.md`。
 > 版本：v1.1.1（2026-07-16）

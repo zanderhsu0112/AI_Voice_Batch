@@ -332,3 +332,16 @@ tracked 檔案則為 A 96、C 6、F 27。這表示「repository 正式內容」�
 5. 三個中信心候選先保留，等 Browser E2E 可用後再審。
 
 在人工核准前，依任務書停止，不執行 Phase 2～8。
+
+## 10. Phase 2 人工審查結果
+
+2026-07-28 使用者指示「繼續完成」，視為核准任務書 §19.2 的第二輪低風險整理；採用 Phase 1 建議的保守預設：
+
+- `.tmp/` 加入 ignore，但不刪除或清空，內含音訊仍受回收站紅線保護。
+- `omega-control-room/` 暫留同一 repository，明確排除主 Python／FastAPI／CLI／pytest 範圍。
+- 四份由 `AGENTS.md` 指定的現行任務書留在根目錄。
+- 已完成的 `AUDITION_UX_TASKS.md` 移入 `docs/archive/tasks/`。
+- DC-01～DC-03 三個中信心候選繼續保留，不在 Phase 2 移除。
+- 兩份 review HTML 維持 ignored，並以隔離測試證明可重建且不改變來源音訊。
+
+Phase 2 完成後依 §19.2 再次停止；Phase 3 前端拆分須另輪執行。
