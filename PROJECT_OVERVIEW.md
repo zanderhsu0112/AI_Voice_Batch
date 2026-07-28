@@ -1,7 +1,7 @@
 # AI_Voice_Batch 專案總覽
 
 > 本文件是整個 `D:\AI_Voice_Batch` 資料夾的完整說明，目的是讓任何 AI（例如網頁版 Claude）在**看不到實際檔案**的情況下，也能完全掌握專案架構、資料格式與程式邏輯，並能直接產出可用的修改建議或完整程式碼。
-> 最後更新：2026-07-22（流程訊號條依目前 CSV 規格與實際輸出顯示六格完成度；自動測試已過，**畫面與實機行為尚未人工驗收**，待驗清單見 `WEBUI_PROGRESS.md`）
+> 最後更新：2026-07-28（全站「專案 → 角色」固定工作樹、跨頁範圍與角色生命週期整合完成；自動回歸已完成，人工 A～H E2E 待可用瀏覽器環境驗收，見 `docs/PROJECT_TREE_DESIGN_QA.md`）
 
 ---
 
@@ -71,12 +71,13 @@ D:\AI_Voice_Batch\
 │   ├── comfy_client.py            # ComfyUI HTTP/WebSocket API 客戶端（見 §5.4）
 │   ├── pipeline_common.py         # 兩階段共用檔名清理、組字與穩定 seed
 │   ├── test_one_line.py           # 單句冒煙測試（Dylan 音色，輸出 out/test_one_line.wav）
-│   └── webui\                     # Web 控制台後端（見 §11.3）
+│   └── webui\                     # Web 控制台後端；projects.py 管理專案 membership（見 §11.3、§15）
 │
 ├── webui\index.html               # Web 控制台前端（單檔）
 ├── tests\                         # pytest 自動測試（66+ 項）
 │
 ├── data\
+│   ├── projects.json              # 專案顯示資料與單一角色 membership；不含流程完成度
 │   ├── voice_design.csv           # 【階段① 輸入】音色設計表
 │   ├── voice_selection.csv        # 【階段①→② 橋接】選音表（voice-design 後自動產生/更新）
 │   ├── voice_profiles.csv         # 【階段② 輸入】角色 reference voice 定案表
@@ -102,6 +103,7 @@ D:\AI_Voice_Batch\
 │   ├── trash\                                  # v1.3 兩段式回收站 batch
 │   └── test_one_line.wav
 │
+├── docs\PROJECT_TREE_DESIGN_QA.md # 專案工作樹架構、API、資料格式、測試與人工 E2E
 ├── docs\archive\                  # 已完成的歷史任務書（WEBUI_TASKS.md、WEBUI_UX_TASKS.md）
 └── omega-control-room\            # 獨立子專案：Next.js 音訊企劃控制台（見 §8）
 ```
@@ -605,3 +607,45 @@ S3 抽查 20 處：
 3. 對該角色的一個成品 take 執行 Del→復原→再 Del，確認回收站可見；角色整體刪除後確認紀錄顯示「已移除」，再還原。
 4. 輸入「清空」清空回收站，確認列表歸零與磁碟空間釋放。
 5. 中斷外網後重新整理，確認上傳、試聽、回收站與四組工具抽屜仍可使用；逐項確認 S0 已勾選功能的新位置。
+
+---
+
+## 15. 全站專案／角色工作樹（2026-07-28）
+
+### 15.1 定位與資料邊界
+
+- 左側工作樹是總覽、音色、台詞與台詞畫廊共用的唯一角色導航；桌面為固定側欄，窄版為有焦點圈限的抽屜。
+- 專案只是可同步的邏輯分類，不是磁碟資料夾。專案建立、改名、封存與角色移動都不改 WAV、核心 CSV、manifest、輸出路徑或 ComfyUI workflow。
+- `data/projects.json` 使用 schema version 1。每個實體專案保存穩定 `project_id`、顯示 `name`、`archived`、`sort_order` 與 `character_ids`；一個角色最多只能屬於一個專案。
+- 「全部角色」「未分類」「已封存」是 UI 衍生節點，不寫入 JSON；完成度、候選數與 take 數也只由現有 flow／scan 資料即時計算。
+- 專案資料由 `src/webui/projects.py` 驗證並寫入；每次正式變更先備份至 `data/backups/projects_*.json`，再以同目錄暫存檔、flush、fsync 與原子替換完成。損壞或不一致的正式檔會阻斷寫入，不會被靜默清空。
+
+### 15.2 API 與全域工作上下文
+
+| API | 用途 | 安全界線 |
+|---|---|---|
+| `GET /api/projects` | 專案樹、有效角色、未分類、真實流程摘要與 doctor issues | 不寫入、不掃描 WAV bytes／hash |
+| `POST /api/projects` | 建立空專案 | 不自動搬移既有角色 |
+| `PATCH /api/projects/{project_id}` | 修改專案顯示名稱 | `project_id` 與所有工作資料不變 |
+| `POST /api/projects/{project_id}/archive` | 封存專案 | membership 與角色資料保留 |
+| `POST /api/projects/{project_id}/unarchive` | 取消封存 | 不改角色資料 |
+| `DELETE /api/projects/{project_id}` | 刪除空專案 | 非空專案回 409；不進音訊回收站 |
+| `POST /api/projects/move-character` | 移至專案或 `null` 未分類 | 單次原子 membership 更新，不改 WAV／CSV／manifest |
+
+`webui_config.json` 的 `workspace_context` 是跨頁簽單一 UI 狀態來源，保存目前專案／角色、展開節點、側欄寬度與收合、總覽卡片／清單模式，以及各專案最後角色。membership 不存於此設定，也不存於 localStorage。失效、刪除或封存選取會套用安全 fallback，不讓右側工作區停在空白狀態。
+
+### 15.3 工作區與生命週期整合
+
+- 總覽：全部角色維持逐角色流程；專案／未分類範圍顯示一條彙總流程與同資料來源的角色卡片或七欄清單。
+- 音色：舊的重複角色側欄隱藏，角色選取只來自全域樹；一般／專家內容、草稿與播放狀態沿用原流程。
+- 台詞：以非破壞 row filter 顯示專案或角色列，仍保留原 CSV row index、dirty state、貼上、儲存、line ID、plan 與行內 takes。
+- 畫廊：篩選、波形、seek、下載與連續播放佇列服從同一專案／角色範圍。
+- Web 兩階段生成會先把目前範圍展開成已驗證的 `character_ids`；未指定範圍時 CLI 舊行為不變，專案物件不進生成核心、manifest 或輸出路徑。
+- 角色改名仍委派既有全系統 rename 交易，並把 projects snapshot／membership 納入 rollback。完整刪除才移除 membership 並把原 `project_id` 寫入 trash metadata；還原優先回原專案，原專案封存仍可回復，已不存在則進未分類。
+
+### 15.4 效能、驗證與交接
+
+- 收合專案不 render 角色子列；搜尋採 160ms debounce；一般角色移動只更新來源與目標分支，不重新 fetch、不掃 WAV、不算 hash、不觸發 ComfyUI。
+- 100 角色自動效能案例確認：收合為 0 個角色子列，展開為 100；後端摘要使用 casefold 索引，完成時間低於測試門檻。
+- 專案資料層、全域 state、樹 UI、移動／復原、改名 rollback、刪除／還原、全站範圍、窄版／鍵盤、音訊紅線與 CLI 回歸均已有自動測試。
+- 最終資料格式、API payload、復原程序、測試矩陣與 A～H 人工驗收表，以 [`docs/PROJECT_TREE_DESIGN_QA.md`](docs/PROJECT_TREE_DESIGN_QA.md) 為準。2026-07-28 執行環境沒有可用瀏覽器工作階段，人工項目保留為「未測」，不得以自動測試代填。
