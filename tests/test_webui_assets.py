@@ -9,7 +9,12 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from webui_source import read_webui_css, read_webui_html, read_webui_js
+from webui_source import (
+    read_webui_css,
+    read_webui_html,
+    read_webui_js,
+    read_webui_source,
+)
 
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
@@ -93,3 +98,26 @@ def test_js_assets_preserve_original_bytes_order_and_local_delivery() -> None:
         assert response.headers['content-type'].startswith(
             ('text/javascript', 'application/javascript')
         )
+
+
+def test_split_preserves_dom_ids_named_functions_and_fetch_calls() -> None:
+    '''拆檔後的 DOM 與 JavaScript 可觀察符號數須維持 Phase 0 基線。'''
+    source = read_webui_source()
+    javascript = read_webui_js()
+    literal_ids = re.findall(r'\bid="([^"]+)"', source)
+    duplicate_ids = {
+        value for value in literal_ids if literal_ids.count(value) > 1
+    }
+    named_functions = re.findall(
+        r'\bfunction\s+[A-Za-z_$][A-Za-z0-9_$]*\s*\(',
+        javascript,
+    )
+
+    assert len(literal_ids) == 280
+    assert len(set(literal_ids)) == 276
+    assert duplicate_ids == {
+        'wizard-progress-label',
+        '${escapeAttr(project.project_id)}',
+    }
+    assert len(named_functions) == 316
+    assert javascript.count('fetch(') == 64

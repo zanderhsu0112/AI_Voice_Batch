@@ -1,7 +1,7 @@
 # AI_Voice_Batch 專案總覽
 
 > 本文件是整個 `D:\AI_Voice_Batch` 資料夾的完整說明，目的是讓任何 AI（例如網頁版 Claude）在**看不到實際檔案**的情況下，也能完全掌握專案架構、資料格式與程式邏輯，並能直接產出可用的修改建議或完整程式碼。
-> 最後更新：2026-07-28（全站「專案 → 角色」固定工作樹完成；清理 Phase 2 建立 README／文件索引與安全測試，人工 A～H E2E 待可用瀏覽器環境驗收）
+> 最後更新：2026-07-28（清理重構 Phase 3 已把 WebUI CSS／JavaScript 原樣拆為本機靜態資產；不改 UX／API，人工 E2E 待可用瀏覽器環境驗收）
 
 ---
 
@@ -73,7 +73,11 @@ D:\AI_Voice_Batch\
 │   ├── test_one_line.py           # 單句冒煙測試（Dylan 音色，輸出 out/test_one_line.wav）
 │   └── webui\                     # Web 控制台後端；projects.py 管理專案 membership（見 §11.3、§15）
 │
-├── webui\index.html               # Web 控制台前端（單檔）
+├── webui\
+│   ├── index.html                 # Web 控制台 DOM shell
+│   └── static\
+│       ├── css\                   # 6 個依原順序載入的本機樣式檔
+│       └── js\                    # 11 個依原順序執行的本機腳本
 ├── tests\                         # pytest 自動測試（66+ 項）
 │
 ├── data\
@@ -105,7 +109,7 @@ D:\AI_Voice_Batch\
 │
 ├── docs\INDEX.md                  # 文件唯一導覽入口與權威關係
 ├── docs\PROJECT_TREE_DESIGN_QA.md # 專案工作樹架構、API、資料格式、測試與人工 E2E
-├── docs\qa\                       # 清理基線、盤點與後續回歸報告
+├── docs\qa\                       # 清理基線、盤點、前端拆分與後續回歸報告
 ├── docs\archive\                  # 已完成的歷史任務書
 │   └── tasks\AUDITION_UX_TASKS.md # v1.1.1 G1～G5 試聽 UX 歷史規格
 └── omega-control-room\            # 獨立子專案：Next.js 音訊企劃控制台（見 §8）
@@ -353,7 +357,7 @@ run_pipeline.bat review
 
 ## 11. Web 控制台
 
-Web 控制台是既有 CLI 的本機操作層，採 FastAPI＋單檔 `webui/index.html`，不取代 `run_pipeline.bat`。伺服器只綁定 `127.0.0.1`，預設網址為 `http://127.0.0.1:8765/`，前端不引用任何外網資源。
+Web 控制台是既有 CLI 的本機操作層，採 FastAPI＋`webui/index.html` DOM shell＋`webui/static/{css,js}` 本機資產，不取代 `run_pipeline.bat`。伺服器只綁定 `127.0.0.1`，預設網址為 `http://127.0.0.1:8765/`；資產由同源 `/static` 提供，前端不引用任何外網資源，也不需要 npm、bundler 或 build step。Phase 3 拆分的檔案順序、凍結雜湊與 QA 見 [`docs/qa/FRONTEND_ASSET_SPLIT_QA.md`](docs/qa/FRONTEND_ASSET_SPLIT_QA.md)。
 
 ### 11.1 啟動
 

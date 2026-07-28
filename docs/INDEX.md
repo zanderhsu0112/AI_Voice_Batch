@@ -40,9 +40,10 @@ FastAPI endpoint 摘要與現行後端責任見 `PROJECT_OVERVIEW.md` §11.3；P
 |---|---|
 | [清理前基線](qa/CLEANUP_BASELINE.md) | Phase 0 架構、測試、效能與不可退化清單 |
 | [完整盤點與風險報告](qa/CLEANUP_INVENTORY.md) | Phase 1 檔案分類、死碼候選、Phase 2～8 計畫 |
+| [前端資產拆分與 QA](qa/FRONTEND_ASSET_SPLIT_QA.md) | Phase 3 CSS／JS 搬移、凍結雜湊、自動 gate 與人工 E2E |
 | [盤點報表索引](../reports/cleanup_inventory/README.md) | 逐檔 hash、duplicate、引用與測試證據 |
 
-`CLEANUP_REGRESSION.md`、`PERFORMANCE_REPORT.md` 與 `ARCHITECTURE.md` 會在後續重構／效能 Phase 完成後建立；目前不建立空白占位文件。
+`CLEANUP_REGRESSION.md`、`PERFORMANCE_REPORT.md` 與後端／pipeline 的架構重構文件會在後續 Phase 完成後建立；目前不建立空白占位文件。
 
 ## 回收站與儲存清理
 
