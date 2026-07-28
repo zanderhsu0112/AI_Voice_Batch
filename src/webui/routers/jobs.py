@@ -17,7 +17,11 @@ from webui.jobs import (
     UnknownJobTypeError,
 )
 from webui.security import UnsafePathError, path_security
-from webui.services.workspace_scope import character_ids_from_store
+from webui.services.workspace_scope import (
+    WorkspaceScopeError,
+    character_ids_from_store,
+    validate_generation_scope,
+)
 
 
 def register_job_routes(
@@ -41,33 +45,17 @@ def register_job_routes(
         }
         raw_character_ids = payload.get('character_ids')
         if raw_character_ids is not None:
-            if (
-                job_type not in {'voice_design', 'production'}
-                or not isinstance(raw_character_ids, list)
-                or not all(isinstance(item, str) for item in raw_character_ids)
-            ):
-                return JSONResponse(
-                    status_code=422,
-                    content={'message': 'character_ids 只可用於兩階段生成，且必須是字串陣列'},
+            try:
+                # 專案範圍在 Web 層展開為技術角色 ID；核心生成不接收 project 物件。
+                scoped_characters = validate_generation_scope(
+                    job_type,
+                    raw_character_ids,
+                    character_ids_from_store(store or csv_store),
                 )
-            # 專案範圍在 Web 層展開為技術角色 ID；核心生成不接收 project 物件。
-            scoped_characters = list(dict.fromkeys(
-                item.strip() for item in raw_character_ids if item.strip()
-            ))
-            valid_characters = set(character_ids_from_store(store or csv_store))
-            unknown_characters = [
-                character for character in scoped_characters
-                if character not in valid_characters
-            ]
-            if not scoped_characters:
+            except WorkspaceScopeError as error:
                 return JSONResponse(
                     status_code=422,
-                    content={'message': '目前範圍沒有可生成的角色'},
-                )
-            if unknown_characters:
-                return JSONResponse(
-                    status_code=422,
-                    content={'message': f'找不到角色：{"、".join(unknown_characters)}'},
+                    content={'message': str(error)},
                 )
             options['character_ids'] = scoped_characters
         if job_type == 'clone_preview' and options['ref_path']:
