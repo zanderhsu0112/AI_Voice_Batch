@@ -238,6 +238,12 @@
 | Cleanup-P3-FE1 | ✅ CSS 原樣拆分完成 | Codex | 2026-07-28 | 唯一 `<style>` 依既有頂層註解搬為 6 個 CSS，順序不變；串接 SHA-256 `9a1843da…d2dc` 與拆分前一致。52 項相鄰回歸通過；未改 selector、class 或規則內容。commit `6c1f4d5`。 |
 | Cleanup-P3-FE2 | ✅ JavaScript 原樣拆分完成 | Codex | 2026-07-28 | 唯一 `<script>` 依既有頂層註解搬為 11 個 classic scripts，順序不變；串接 SHA-256 `6b8fef95…13ba` 與拆分前一致，316 個具名函式與 64 個 `fetch(` 字面呼叫不變。11 檔逐檔 Node syntax 與 53 項相鄰回歸通過；未合併重複函式、未改 state／事件／快捷鍵／播放／下載。commit `4943280`。 |
 | Cleanup-P3-Gate | ✅ 自動 gate 完成／人工待驗 | Codex | 2026-07-28 | 完整 295 collected：292 passed、1 個 Phase 0 已知 dirty `run_webui.bat` 契約失敗、2 skipped，無新增失敗；核心 data／logs／角色名稱表／啟動檔測試前後長度與 SHA-256 不變，Phase 1 的 3,466 個既有音訊 missing 0／changed 0。入口只載入同源 `/static`，無 CDN、module、npm、bundler 或 build step。Browser runtime 仍為 0 個 session，故 UI 截圖與人工 E2E 誠實標示待驗；詳見 `docs/qa/FRONTEND_ASSET_SPLIT_QA.md`。依任務書 §19.3 停在 Phase 3，不開始後端、pipeline 或效能 Phase。 |
+| Cleanup-P4-BE0 | ✅ 後端契約凍結完成 | Codex | 2026-07-28 | 新增 route／OpenAPI 契約：47 個 method／path／endpoint name（含 WebSocket）、41 個 OpenAPI paths，排序 schema SHA-256 `706c4487…219f`。commit `f41117b`。 |
+| Cleanup-P4-BE1 | ✅ app factory 邊界完成 | Codex | 2026-07-28 | `app.py` 縮至 96 行，只保留 FastAPI 建立、lifespan、靜態掛載、router include 與相容匯出；新增 `WebUIDependencies` 集中正式／測試依賴解析。完整回歸 294 passed／1 個既有 dirty bat 失敗／2 skipped。commit `baf3a8e`。 |
+| Cleanup-P4-BE2 | ✅ 查詢 services 完成 | Codex | 2026-07-28 | 抽出 Range、CSV 顯示資料、logs 分頁、production plan、project summary、workspace helpers 與角色刪除檔案蒐集；15 項相鄰測試通過。commit `13662fc`。 |
+| Cleanup-P4-BE3 | ✅ 領域 routers 完成 | Codex | 2026-07-28 | `routers/api.py` 由 1,456 行縮為 53 行；端點依 system、projects、csv_data、characters、production、maintenance、logs、settings、engines、audio、jobs、gallery 拆分並維持原註冊順序。OpenAPI 雜湊不變；102 passed／1 skipped。commit `a0c7f8b`。 |
+| Cleanup-P4-BE4 | ✅ 生命週期 service 完成 | Codex | 2026-07-28 | rename／impact／delete／restore、CSV snapshot、membership rollback、工作區 all／unassigned／project／character 解析與掃描 cache invalidation 全部移入 services；角色 router 僅做 HTTP 轉接。36 項生命週期／jobs scope 與 4 項契約／service 測試通過。commit `b9ec72d`。 |
+| Cleanup-P4-Gate | ✅ 自動 gate 完成 | Codex | 2026-07-28 | 完整 299 collected：296 passed、1 個 Phase 0 已知 dirty `run_webui.bat` 契約失敗、2 skipped，無新增失敗；受保護 data／logs／ref audio／啟動檔共 25 檔測試前後 SHA-256 changed 0。六個 CLI `--help` 全部 exit 0，實際 `run_pipeline.py check` exit 0、Comfy queue 0；41-path OpenAPI 雜湊維持 `706c4487…219f`。音訊安全紅線與角色 rollback 通過；詳見 `docs/qa/BACKEND_ROUTER_SERVICE_QA.md`。依任務書 §19.3 停在 Phase 4，不開始 Phase 5～8。 |
 
 ## 交接事件
 | 日期 | 從 → 到 | 基線 commit |

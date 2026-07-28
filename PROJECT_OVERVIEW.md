@@ -404,7 +404,10 @@ v1.1 依 `docs/archive/WEBUI_UX_TASKS.md` 完成 UX 簡化：角色為中心、�
 
 ### 11.3 後端結構
 
-- `src/webui/app.py`：FastAPI 組裝、API、Range 音訊串流與 production plan。
+- `src/webui/app.py`：FastAPI app factory、lifespan、同源靜態資產掛載與領域 router include；不再承擔業務端點。
+- `src/webui/dependencies.py`：集中解析正式執行與測試注入的 CSV、掃描器、路徑守門、任務、專案、回收站、設定與參考音檔服務。
+- `src/webui/routers/`：依 projects、characters、csv_data、audio、gallery、jobs、engines、settings、logs、maintenance 等領域保存 HTTP／WebSocket 轉接；`api.py` 只依凍結順序組裝。
+- `src/webui/services/`：角色生命週期與 rollback、production plan、workspace scope、cache invalidation、project summary、Range、CSV 顯示資料與紀錄查詢。
 - `src/webui/csv_store.py`：四張 CSV schema（voice_design／voice_selection／voice_profiles／script）、`utf-8-sig` 驗證、寫入前備份、原子替換。
 - `src/webui/scan.py`：候選／成品掃描、soundfile header、sha256 快取與重複標記。
 - `src/webui/jobs.py`：五種任務的單一併發子行程、2000 行日誌 ring、WebSocket 進度與取消。
