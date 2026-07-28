@@ -489,6 +489,7 @@ class TrashManager:
             'batch_id': batch_id,
             'action_type': str(payload.get('action_type') or ''),
             'character_id': str((payload.get('metadata') or {}).get('character_id') or ''),
+            'project_id': (payload.get('metadata') or {}).get('project_id'),
             'restored_files': [],
             'file_conflicts': [],
             'missing_files': [],

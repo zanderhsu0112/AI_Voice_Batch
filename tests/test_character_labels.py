@@ -7,6 +7,7 @@ import hashlib
 import sys
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 
@@ -14,8 +15,10 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT_DIR / 'src'))
 
 from webui.app import create_app
+from webui.character_rename import CharacterRenameError, CharacterRenamer
 from webui.csv_store import CsvStore
 from webui.jobs import JobManager
+from webui.projects import ProjectStore
 from webui.scan import AudioScanner
 from webui.security import PathSecurity
 from webui.trash import TrashManager
@@ -100,6 +103,9 @@ def _read_csv(path: Path) -> list[dict[str, str]]:
 def test_character_rename_syncs_core_audio_paths_profiles_and_logs(tmp_path: Path) -> None:
     '''總覽改名要同步所有核心角色鍵與索引，音訊只搬移且位元不變。'''
     client, store = _client(tmp_path)
+    projects = ProjectStore(tmp_path)
+    project = projects.create_project('故事專案')
+    projects.move_character('A', project['project_id'], valid_character_ids=['A'])
     candidate = tmp_path / 'out' / 'voice_design_candidates' / 'A' / '1_A_sample01_candidate01.wav'
     production = tmp_path / 'out' / 'production' / 'A' / 'S01_A__take01.wav'
     candidate.parent.mkdir(parents=True)
@@ -170,6 +176,8 @@ def test_character_rename_syncs_core_audio_paths_profiles_and_logs(tmp_path: Pat
     assert profile_row['character_id'] == '艾莉絲'
     assert profile_row['profile_id'] == '艾莉絲_PROFILE_001'
     assert store.read('script')[0]['character_id'] == '艾莉絲'
+    assert projects.membership(projects.read(), '艾莉絲') == project['project_id']
+    assert projects.membership(projects.read(), 'A') is None
     assert not store.path('character_labels').exists()
 
     moved_candidate = tmp_path / payload['path_map'][candidate.relative_to(tmp_path).as_posix()]
@@ -319,6 +327,48 @@ def test_character_rename_validates_name_and_unknown_character(tmp_path: Path) -
     assert hidden.status_code == 422
     assert missing.status_code == 404
     assert store.read('voice_design')[0]['character_id'] == 'A'
+
+
+def test_character_rename_rolls_back_when_project_membership_write_fails(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    '''projects.json 同步失敗時，核心 CSV 與已搬音訊都必須回到原角色。'''
+    _client_instance, store = _client(tmp_path)
+    projects = ProjectStore(tmp_path)
+    project = projects.create_project('回復測試')
+    projects.move_character('A', project['project_id'], valid_character_ids=['A'])
+    candidate = (
+        tmp_path
+        / 'out'
+        / 'voice_design_candidates'
+        / 'A'
+        / '1_A_sample01_candidate01.wav'
+    )
+    candidate.parent.mkdir(parents=True)
+    candidate.write_bytes(b'rollback-audio')
+    original_core = {
+        table: store.path(table).read_bytes()
+        for table in ('voice_design', 'voice_selection', 'voice_profiles', 'script')
+    }
+
+    def fail_membership(_old_name: str, _new_name: str) -> bool:
+        '''模擬專案 membership 原子寫入失敗。'''
+        raise OSError('模擬 projects.json 寫入失敗')
+
+    monkeypatch.setattr(projects, 'replace_character_id', fail_membership)
+
+    with pytest.raises(CharacterRenameError) as error:
+        CharacterRenamer(tmp_path, store, projects).rename('A', '艾莉絲')
+
+    assert error.value.code == 'rename_failed'
+    assert candidate.read_bytes() == b'rollback-audio'
+    assert not (candidate.parent.parent / '艾莉絲').exists()
+    assert {
+        table: store.path(table).read_bytes()
+        for table in original_core
+    } == original_core
+    assert projects.membership(projects.read(), 'A') == project['project_id']
 
 
 def test_full_delete_and_restore_include_display_name(tmp_path: Path) -> None:

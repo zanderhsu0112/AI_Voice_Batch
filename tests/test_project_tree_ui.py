@@ -141,3 +141,94 @@ def test_project_add_character_reuses_wizard_and_assigns_membership() -> None:
         '$("#btn-add-character").addEventListener("click", () => openWizard(null))',
     ):
         assert marker in html
+
+
+def test_character_move_menu_dialog_and_drag_share_one_function() -> None:
+    '''選單、移到未分類與桌面拖放都委派同一個移動函式與 API。'''
+    html = _html()
+
+    for marker in (
+        'id="character-move-dialog"',
+        'id="character-move-search"',
+        'data-tree-character-move=',
+        'data-tree-character-unassign=',
+        'function openCharacterMoveDialog(',
+        'async function moveCharacterToProject(',
+        'data-project-drop-target=',
+        'addEventListener("dragstart"',
+        'addEventListener("dragover"',
+        'addEventListener("drop"',
+        'event.dataTransfer.setDragImage',
+        'moveCharacterToProject(characterId, targetProjectId)',
+    ):
+        assert marker in html
+
+    drag_source = html.split(
+        '$("#project-tree").addEventListener("dragstart"', 1
+    )[1].split(
+        'document.addEventListener("click"', 1
+    )[0]
+    assert 'fetch(' not in drag_source
+    assert 'moveCharacterToProject(characterId, targetProjectId)' in drag_source
+
+
+def test_character_move_success_updates_context_and_offers_bounded_undo() -> None:
+    '''移動成功更新全域上下文、展開目標，Toast 復原再次使用同一 API。'''
+    html = _html()
+
+    move_source = html.split(
+        'async function moveCharacterToProject(', 1
+    )[1].split(
+        'function beginTreeCharacterNameEdit', 1
+    )[0]
+    for marker in (
+        '"/api/projects/move-character"',
+        'workspaceContext.expandedProjectIds.add(contextTarget)',
+        'selectWorkspaceCharacter(characterId',
+        'selectWorkspaceProject(contextTarget',
+        'label: "復原"',
+        'payload.original_project_id',
+        '{offerUndo: false, undo: true}',
+    ):
+        assert marker in move_source
+
+    assert 'moveHistory' not in html
+
+
+def test_tree_character_rename_reuses_existing_transaction_and_keyboard() -> None:
+    '''側欄改名與 F2 都呼叫既有 saveCharacterDisplayName 完整交易。'''
+    html = _html()
+
+    for marker in (
+        'data-tree-character-rename=',
+        'function beginTreeCharacterNameEdit(',
+        'const result = await saveCharacterDisplayName(characterId, nextName)',
+        'characterButton && event.key === "F2"',
+        'event.key === "Enter"',
+        'event.key === "Escape"',
+        'workspaceContext.selectedCharacterId = renamedCharacter',
+        'workspaceContext.lastCharacterByProject[projectId] = renamedCharacter',
+    ):
+        assert marker in html
+
+
+def test_character_lifecycle_refreshes_project_tree_and_preserves_context_rules() -> None:
+    '''改名、刪除與還原共用 mutation refresh，並依同專案鄰居更新選取。'''
+    html = _html()
+
+    refresh_source = html.split(
+        'async function refreshAfterCharacterMutation(', 1
+    )[1].split(
+        'async function restoreCharacterBatch', 1
+    )[0]
+    delete_source = html.split(
+        'async function confirmCharacterDelete()', 1
+    )[1].split(
+        '\n$("#btn-character-delete-confirm").addEventListener', 1
+    )[0]
+
+    assert 'await loadProjects(true)' in refresh_source
+    assert 'scheduleWorkspaceContextSave()' in refresh_source
+    assert 'projectPeers[projectPeerIndex + 1]' in delete_source
+    assert 'projectPeers[projectPeerIndex - 1]' in delete_source
+    assert 'workspaceContext.selectedCharacterId === character' in delete_source

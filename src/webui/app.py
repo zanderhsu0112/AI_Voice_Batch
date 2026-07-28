@@ -968,6 +968,7 @@ def create_app(
             result = CharacterRenamer(
                 target_store.root_dir,
                 target_store,
+                active_project_store(),
             ).rename(
                 character_id,
                 display_name,
@@ -1141,6 +1142,12 @@ def create_app(
             return JSONResponse(status_code=422, content={'message': '至少勾選一個刪除範圍'})
 
         target_store = store or csv_store
+        target_projects = active_project_store()
+        try:
+            projects_snapshot = target_projects.snapshot()
+            original_project_id = target_projects.membership(projects_snapshot, name)
+        except ProjectsError as error:
+            return projects_error_response(error)
         target_scanner = scanner
         if target_scanner is None:
             target_scanner = (
@@ -1160,6 +1167,8 @@ def create_app(
 
         files = collect_character_delete_files(target_store.root_dir, name, scopes, impact)
         snapshots: list[dict[str, Any]] = []
+        membership_removed = False
+        membership_attempted = False
         try:
             if scopes['design_rows']:
                 snapshots.extend(
@@ -1191,6 +1200,15 @@ def create_app(
                 except FileNotFoundError:
                     pass
 
+            character_still_exists = any(
+                character_id.casefold() == name.casefold()
+                for character_id in character_ids_from_store(target_store)
+            )
+            if not character_still_exists:
+                membership_attempted = True
+                target_projects.remove_character(name)
+                membership_removed = original_project_id is not None
+
             target_trash = trash_store or (
                 trash_manager
                 if target_store.root_dir == ROOT_DIR
@@ -1201,10 +1219,19 @@ def create_app(
                 action_type='character',
                 safe_name=name,
                 csv_rows=snapshots,
-                metadata={'character_id': name, 'scopes': scopes},
+                metadata={
+                    'character_id': name,
+                    'scopes': scopes,
+                    'project_id': original_project_id,
+                },
             )
         except Exception as error:
             rollback_errors: list[str] = []
+            if membership_attempted:
+                try:
+                    target_projects.restore_snapshot(projects_snapshot)
+                except Exception as rollback_error:
+                    rollback_errors.append(f'projects.json: {rollback_error}')
             for table in reversed(list(dict.fromkeys(item['table'] for item in snapshots))):
                 try:
                     target_store.restore_rows(
@@ -1233,6 +1260,8 @@ def create_app(
                 'scopes': scopes,
                 'moved_files': len(manifest['files']),
                 'removed_csv_rows': len(snapshots),
+                'project_id': original_project_id,
+                'membership_removed': membership_removed,
                 'cache_invalidated': cache_invalidated,
             }
         )
@@ -1267,6 +1296,22 @@ def create_app(
                 target_store,
                 source_paths=source_paths,
             )
+            membership_restored = False
+            if (
+                report.get('action_type') == 'character'
+                and report.get('character_id')
+                and any(
+                    character_id.casefold() == str(report['character_id']).casefold()
+                    for character_id in character_ids_from_store(target_store)
+                )
+            ):
+                membership = active_project_store().restore_character_membership(
+                    str(report['character_id']),
+                    report.get('project_id'),
+                )
+                membership_restored = not membership.get('no_op', False)
+                report['target_project_id'] = membership.get('target_project_id')
+            report['membership_restored'] = membership_restored
             target_scanner = scanner or (
                 audio_scanner
                 if target_store.root_dir == ROOT_DIR
@@ -1279,7 +1324,7 @@ def create_app(
                 report['cache_invalidated'] = False
                 target_manager.write_webui_error(f'回收站還原後清除掃描快取失敗：{error}')
             return JSONResponse(report)
-        except (TrashError, UnsafePathError, ValueError, OSError) as error:
+        except (TrashError, UnsafePathError, ProjectsError, ValueError, OSError) as error:
             message = f'還原回收站項目失敗：{error}'
             target_manager.write_webui_error(message)
             return JSONResponse(status_code=400, content={'message': message})

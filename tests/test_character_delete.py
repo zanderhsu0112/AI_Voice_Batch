@@ -9,6 +9,7 @@ import sys
 import wave
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 
@@ -18,6 +19,7 @@ sys.path.insert(0, str(ROOT_DIR / 'src'))
 from webui.app import create_app
 from webui.csv_store import CsvStore
 from webui.jobs import JobManager
+from webui.projects import ProjectStore
 from webui.scan import AudioScanner
 from webui.security import PathSecurity
 from webui.trash import TrashManager
@@ -109,6 +111,9 @@ def _prepare(tmp_path: Path) -> tuple[TestClient, CsvStore, TrashManager, dict[s
     )
     manager = JobManager(tmp_path)
     trash = TrashManager(tmp_path)
+    projects = ProjectStore(tmp_path)
+    project = projects.create_project('角色測試專案')
+    projects.move_character('A', project['project_id'], valid_character_ids=['A', 'B'])
     client = TestClient(
         create_app(
             store=store,
@@ -116,6 +121,7 @@ def _prepare(tmp_path: Path) -> tuple[TestClient, CsvStore, TrashManager, dict[s
             path_guard=PathSecurity(tmp_path),
             manager=manager,
             trash_store=trash,
+            projects_store=projects,
             comfy_input_dir=tmp_path / 'comfy-input',
         )
     )
@@ -143,6 +149,10 @@ def test_delete_all_and_restore_preserve_manifests_and_everything(tmp_path: Path
     payload = deleted.json()
     assert payload['moved_files'] == 6
     assert payload['removed_csv_rows'] == 6
+    assert payload['membership_removed'] is True
+    project_store_id = ProjectStore(tmp_path).read()['projects'][0]['project_id']
+    assert payload['project_id'] == project_store_id
+    assert ProjectStore(tmp_path).membership(ProjectStore(tmp_path).read(), 'A') is None
     assert payload['cache_invalidated'] is True
     assert all(not paths[key].exists() for key in paths if key != 'candidate_b' and key != 'production_b')
     assert paths['candidate_b'].exists() and paths['production_b'].exists()
@@ -167,6 +177,7 @@ def test_delete_all_and_restore_preserve_manifests_and_everything(tmp_path: Path
     batch_dir = trash.trash_root / payload['batch_id']
     manifest = json.loads((batch_dir / 'trash_manifest.json').read_text(encoding='utf-8'))
     assert manifest['metadata']['character_id'] == 'A'
+    assert manifest['metadata']['project_id'] == project_store_id
     assert manifest['metadata']['scopes'] == payload['scopes']
     assert len(manifest['csv_rows']) == 6
 
@@ -176,6 +187,9 @@ def test_delete_all_and_restore_preserve_manifests_and_everything(tmp_path: Path
     report = restored.json()
     assert report['state'] == 'restored'
     assert report['character_id'] == 'A'
+    assert report['membership_restored'] is True
+    assert report['target_project_id'] == project_store_id
+    assert ProjectStore(tmp_path).membership(ProjectStore(tmp_path).read(), 'A') == project_store_id
     assert report['cache_invalidated'] is True
     assert len(report['restored_files']) == 6
     assert len(report['csv_inserted']) == 6
@@ -244,6 +258,8 @@ def test_partial_scope_ref_and_profile_leaves_other_character_data(tmp_path: Pat
     payload = response.json()
     assert payload['moved_files'] == 1
     assert payload['removed_csv_rows'] == 1
+    assert payload['membership_removed'] is False
+    assert ProjectStore(tmp_path).membership(ProjectStore(tmp_path).read(), 'A') == payload['project_id']
     assert not paths['ref_a'].exists()
     assert paths['candidate_a1'].exists()
     assert paths['production_a1'].exists()
@@ -254,6 +270,61 @@ def test_partial_scope_ref_and_profile_leaves_other_character_data(tmp_path: Pat
         (trash.trash_root / payload['batch_id'] / 'trash_manifest.json').read_text(encoding='utf-8')
     )
     assert manifest['files'][0]['source_relative_path'] == 'data/ref_audio/A_deadbeef.wav'
+
+
+def test_delete_failure_restores_project_membership_and_core_rows(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    '''回收站批次建立失敗時，membership 與已刪核心列都必須回復。'''
+    client, store, trash, paths = _prepare(tmp_path)
+    projects = ProjectStore(tmp_path)
+    project_id = projects.membership(projects.read(), 'A')
+
+    def fail_trash(*_args: object, **_kwargs: object) -> dict[str, object]:
+        '''模擬音訊尚未搬移前的回收站寫入失敗。'''
+        raise OSError('模擬回收站失敗')
+
+    monkeypatch.setattr(trash, 'move_to_trash', fail_trash)
+
+    response = client.post('/api/character/A/delete', json={})
+
+    assert response.status_code == 500
+    assert projects.membership(projects.read(), 'A') == project_id
+    assert any(row['character_id'] == 'A' for row in store.read('voice_design'))
+    assert any(row['character_id'] == 'A' for row in store.read('script'))
+    assert all(path.exists() for path in paths.values())
+
+
+def test_restore_returns_to_archived_project_or_unassigned_if_project_missing(
+    tmp_path: Path,
+) -> None:
+    '''還原優先回封存原專案；原專案刪除後則安全回到未分類。'''
+    client, _store, _trash, _paths = _prepare(tmp_path)
+    projects = ProjectStore(tmp_path)
+    project_id = projects.membership(projects.read(), 'A')
+    assert project_id
+
+    first_delete = client.post('/api/character/A/delete', json={}).json()
+    projects.set_archived(project_id, True)
+    archived_restore = client.post(
+        f"/api/trash/{first_delete['batch_id']}/restore"
+    )
+
+    assert archived_restore.status_code == 200
+    assert archived_restore.json()['target_project_id'] == project_id
+    assert projects.membership(projects.read(), 'A') == project_id
+
+    projects.set_archived(project_id, False)
+    second_delete = client.post('/api/character/A/delete', json={}).json()
+    projects.delete_empty_project(project_id)
+    missing_restore = client.post(
+        f"/api/trash/{second_delete['batch_id']}/restore"
+    )
+
+    assert missing_restore.status_code == 200
+    assert missing_restore.json()['target_project_id'] is None
+    assert projects.membership(projects.read(), 'A') is None
 
 
 def test_delete_character_reanchors_next_shared_voice_id_and_undo_restores_format(tmp_path: Path) -> None:

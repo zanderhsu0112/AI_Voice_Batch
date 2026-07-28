@@ -13,6 +13,7 @@ from typing import Any, Iterable
 from pipeline_common import safe_filename_part
 
 from webui.csv_store import CsvStore
+from webui.projects import ProjectStore
 
 
 CORE_TABLES = ('voice_design', 'voice_selection', 'voice_profiles', 'script')
@@ -90,9 +91,15 @@ def _renamed_audio_filename(filename: str, old_safe: str, new_safe: str) -> str:
 class CharacterRenamer:
     '''同步角色 ID、路徑與歷史索引，音訊只做不覆寫的 rename。'''
 
-    def __init__(self, root_dir: Path, store: CsvStore) -> None:
+    def __init__(
+        self,
+        root_dir: Path,
+        store: CsvStore,
+        projects: ProjectStore | None = None,
+    ) -> None:
         self.root_dir = Path(root_dir).resolve()
         self.store = store
+        self.projects = projects
 
     @staticmethod
     def _validate_name(name: str) -> str:
@@ -455,7 +462,11 @@ class CharacterRenamer:
         '''只移除搬空後的空資料夾；任何非空內容都原樣保留。'''
         warnings: list[str] = []
         candidates = sorted(
-            {move.source.parent for move in moves},
+            {
+                directory
+                for move in moves
+                for directory in (move.source.parent, move.target.parent)
+            },
             key=lambda path: len(path.parts),
             reverse=True,
         )
@@ -488,6 +499,12 @@ class CharacterRenamer:
 
         with _RENAME_LOCK:
             core, labels_exist = self._read_core()
+            # projects.json 先完成讀取與驗證；損壞時整筆改名在搬音訊前即阻斷。
+            projects_snapshot = (
+                self.projects.read(create=not dry_run)
+                if self.projects is not None
+                else None
+            )
             legacy_repair = self._preflight_identity(
                 core,
                 old_character,
@@ -517,6 +534,10 @@ class CharacterRenamer:
                 **core_counts,
                 **auxiliary_counts,
             }
+            if projects_snapshot is not None:
+                changed_rows['data/projects.json'] = int(
+                    self.projects.membership(projects_snapshot, old_character) is not None
+                )
             path_map = {
                 move.source_relative: move.target_relative for move in moves
             }
@@ -537,6 +558,8 @@ class CharacterRenamer:
             moved: list[AudioMove] = []
             written_core: list[str] = []
             written_auxiliary: list[CsvDocument] = []
+            projects_changed = False
+            projects_attempted = False
             try:
                 for move in moves:
                     move.target.parent.mkdir(parents=True, exist_ok=True)
@@ -561,8 +584,20 @@ class CharacterRenamer:
                     document = by_path[path]
                     self._write_auxiliary(document, rows)
                     written_auxiliary.append(document)
+                if self.projects is not None:
+                    projects_attempted = True
+                    projects_changed = self.projects.replace_character_id(
+                        old_character,
+                        new_character,
+                    )
+                    changed_rows['data/projects.json'] = int(projects_changed)
             except Exception as error:
                 rollback_errors: list[str] = []
+                if projects_attempted and projects_snapshot is not None:
+                    try:
+                        self.projects.restore_snapshot(projects_snapshot)
+                    except Exception as rollback_error:
+                        rollback_errors.append(f'projects.json: {rollback_error}')
                 for document in reversed(written_auxiliary):
                     try:
                         self._restore_bytes(document.path, document.original_bytes)
@@ -581,6 +616,8 @@ class CharacterRenamer:
                         move.target.rename(move.source)
                     except Exception as rollback_error:
                         rollback_errors.append(f'{move.target.name}: {rollback_error}')
+                # 回復後只清理由本交易建立且已搬空的目錄；含任何檔案時 rmdir 會保留。
+                self._cleanup_empty_directories(moves)
                 message = f'角色重新命名失敗，已嘗試回復：{error}'
                 if rollback_errors:
                     message += f'；回復異常：{"；".join(rollback_errors)}'
