@@ -1,0 +1,4 @@
+﻿relative_path,file_type,size_bytes,git_status,sha256,classification,classification_reason,regenerable,regenerable_reason,work_data,external_reference_hint
+run_pipeline.bat,batch,560,,2347fbc2e282640434caa83224c8f0fb81c5af5acb2d536c161bd458473f4837,A.現行核心,現行程式、資料、測試、設定或權威文件,False,,False,manual_entry
+run_webui.bat,batch,2468, M,68c29d3d7f1fdc0146fc4abb9bb5b1e626690224a2c79715877c472ddfa0d628,A.現行核心,現行程式、資料、測試、設定或權威文件,False,,False,manual_entry
+webui_config.json,json,876,,eace0ecd68dda6c3d98818487e1a659bd9993995cfc521006f884743312184dd,D.機器專屬,本機設定、IDE、虛擬環境或套件快取,False,,False,not_determined

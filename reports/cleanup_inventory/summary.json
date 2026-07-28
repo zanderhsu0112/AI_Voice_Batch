@@ -1,0 +1,28 @@
+{
+  "scanned_files": 12298,
+  "tracked_files": 131,
+  "untracked_files": 8486,
+  "ignored_files": 3681,
+  "total_bytes": 170863686,
+  "large_files": 4,
+  "duplicate_groups": 580,
+  "duplicate_files": 9841,
+  "classification_counts": {
+    "A.現行核心": 3720,
+    "B.可重新產生": 8543,
+    "C.歷史與稽核": 6,
+    "D.機器專屬": 1,
+    "F.不可判定": 28
+  },
+  "warnings": [
+    "warning: could not open directory 'pytest-cache-files-43hnuqwf/': Permission denied\nwarning: could not open directory 'pytest-cache-files-rn08x0jt/': Permission denied",
+    "warning: could not open directory 'pytest-cache-files-43hnuqwf/': Permission denied\nwarning: could not open directory 'pytest-cache-files-rn08x0jt/': Permission denied",
+    "warning: could not open directory 'pytest-cache-files-43hnuqwf/': Permission denied\nwarning: could not open directory 'pytest-cache-files-rn08x0jt/': Permission denied",
+    "D:\\AI_Voice_Batch\\pytest-cache-files-43hnuqwf: [WinError 5] 存取被拒。: 'D:\\\\AI_Voice_Batch\\\\pytest-cache-files-43hnuqwf'",
+    "D:\\AI_Voice_Batch\\pytest-cache-files-rn08x0jt: [WinError 5] 存取被拒。: 'D:\\\\AI_Voice_Batch\\\\pytest-cache-files-rn08x0jt'"
+  ],
+  "excluded": [
+    ".git/**（Git 內部 metadata）",
+    "reports/cleanup_inventory/**（避免報表自我引用）"
+  ]
+}
