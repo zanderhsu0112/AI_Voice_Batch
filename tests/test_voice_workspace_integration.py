@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from webui_source import read_webui_source
 
 
-ROOT_DIR = Path(__file__).resolve().parents[1]
-HTML = (ROOT_DIR / 'webui' / 'index.html').read_text(encoding='utf-8')
+HTML = read_webui_source()
 
 
 def test_character_sidebar_has_independent_responsive_scroll() -> None:

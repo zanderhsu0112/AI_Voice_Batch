@@ -13,6 +13,7 @@ from typing import Any, Callable, Iterator
 
 from fastapi import FastAPI, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 
 import run_pipeline
 from app_config import ConfigError, get_app_config, save_machine_config
@@ -50,7 +51,9 @@ from webui.trash import TrashError, TrashManager, trash_manager
 
 # 專案根目錄與前端單檔頁面位置。
 ROOT_DIR = Path(__file__).resolve().parents[2]
-INDEX_HTML = ROOT_DIR / "webui" / "index.html"
+WEBUI_DIR = ROOT_DIR / "webui"
+WEBUI_STATIC_DIR = WEBUI_DIR / "static"
+INDEX_HTML = WEBUI_DIR / "index.html"
 
 # 可由紀錄分頁查詢的檔名固定白名單，避免任意讀取專案檔案。
 LOG_FILES = {
@@ -773,6 +776,8 @@ def create_app(
         redoc_url=None,
         lifespan=lifespan,
     )
+    # 前端資產僅由專案內建目錄提供，確保離線環境不需 CDN 或建置工具。
+    app.mount("/static", StaticFiles(directory=WEBUI_STATIC_DIR), name="static")
 
     @app.get("/")
     def index() -> FileResponse:

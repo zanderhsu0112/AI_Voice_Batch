@@ -23,6 +23,7 @@ from webui.projects import ProjectStore
 from webui.scan import AudioScanner
 from webui.security import PathSecurity
 from webui.trash import TrashManager
+from webui_source import read_webui_source
 
 
 def _wav(path: Path, marker: bytes = b'\x00\x00') -> None:
@@ -353,7 +354,7 @@ def test_delete_character_reanchors_next_shared_voice_id_and_undo_restores_forma
 
 def test_character_card_delete_ui_has_impact_scopes_and_undo() -> None:
     '''角色卡應以選單開影響預覽，並把 batch 還原接到 Toast 復原。'''
-    html = (ROOT_DIR / 'webui' / 'index.html').read_text(encoding='utf-8')
+    html = read_webui_source()
 
     for marker in (
         'data-char-menu-trigger',

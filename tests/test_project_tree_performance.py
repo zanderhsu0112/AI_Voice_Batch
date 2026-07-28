@@ -8,10 +8,10 @@ import time
 from pathlib import Path
 
 from webui.projects import ProjectStore
+from webui_source import read_webui_source
 
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
-INDEX_HTML = ROOT_DIR / 'webui' / 'index.html'
 
 
 def test_tree_summary_handles_one_hundred_characters_without_audio_scan(
@@ -61,7 +61,7 @@ def test_tree_summary_handles_one_hundred_characters_without_audio_scan(
 
 def test_collapsed_project_does_not_render_one_hundred_character_rows() -> None:
     '''收合專案只能輸出專案列；展開後才建立 100 個角色子列。'''
-    html = INDEX_HTML.read_text(encoding='utf-8')
+    html = read_webui_source()
     source = html.split(
         'function projectTreeProjectHtml(', 1
     )[1].split(

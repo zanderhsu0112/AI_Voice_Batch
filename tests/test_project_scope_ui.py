@@ -11,14 +11,12 @@ sys.path.insert(0, str(ROOT_DIR / 'src'))
 
 from webui.app import character_flow_status
 from webui.csv_store import CsvStore
-
-
-INDEX_HTML = ROOT_DIR / 'webui' / 'index.html'
+from webui_source import read_webui_source
 
 
 def test_project_scope_is_shared_by_all_primary_workspaces() -> None:
     '''各主工作區必須取用同一份專案／角色上下文，不另存第二份選取狀態。'''
-    html = INDEX_HTML.read_text(encoding='utf-8')
+    html = read_webui_source()
 
     expected_markers = (
         'function workspaceProjectCharacterIds',

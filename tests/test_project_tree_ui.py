@@ -1,15 +1,11 @@
 '''驗證全站固定專案／角色工作樹的結構、鍵盤契約與安全 API 邊界。'''
 
-from pathlib import Path
-
-
-ROOT_DIR = Path(__file__).resolve().parents[1]
-INDEX_HTML = ROOT_DIR / 'webui' / 'index.html'
+from webui_source import read_webui_source
 
 
 def _html() -> str:
-    '''讀取單檔 Web UI，供靜態契約測試共用。'''
-    return INDEX_HTML.read_text(encoding='utf-8')
+    '''讀取 Web UI 本機資產，供靜態契約測試共用。'''
+    return read_webui_source()
 
 
 def test_project_tree_has_fixed_desktop_and_mobile_drawer_structure() -> None:

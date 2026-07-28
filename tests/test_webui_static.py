@@ -1,16 +1,13 @@
-'''檢查單檔 Web UI 的離線、通用編輯器與試聽選音契約。'''
+'''檢查 Web UI 本機資產的離線、通用編輯器與試聽選音契約。'''
 
 import subprocess
-from pathlib import Path
 
-
-ROOT_DIR = Path(__file__).resolve().parents[1]
-INDEX_HTML = ROOT_DIR / 'webui' / 'index.html'
+from webui_source import read_webui_js, read_webui_source
 
 
 def test_csv_editor_features_are_embedded() -> None:
-    '''通用表格所需能力必須全部留在單檔 HTML。'''
-    html = INDEX_HTML.read_text(encoding='utf-8')
+    '''通用表格所需能力必須全部留在本機前端資產。'''
+    html = read_webui_source()
 
     expected_markers = (
         'class CsvEditor',
@@ -234,7 +231,7 @@ def test_csv_editor_features_are_embedded() -> None:
 
 def test_destructive_actions_do_not_use_browser_confirm() -> None:
     '''S2：破壞性動作不得再使用零復原路徑的瀏覽器 confirm。'''
-    html = INDEX_HTML.read_text(encoding='utf-8')
+    html = read_webui_source()
 
     assert 'confirm(' not in html
     assert 'function restoreProfilesSnapshot' in html
@@ -246,7 +243,7 @@ def test_destructive_actions_do_not_use_browser_confirm() -> None:
 
 def test_s0_selected_information_architecture_is_applied() -> None:
     '''S0：六組工具、重複新增入口與展開式預估依裁決完成收斂。'''
-    html = INDEX_HTML.read_text(encoding='utf-8')
+    html = read_webui_source()
     tabs = html.split('id="tools-drawer-tabs"', 1)[1].split('</div>', 1)[0]
 
     assert tabs.count('data-tools-section=') == 4
@@ -261,7 +258,7 @@ def test_s0_selected_information_architecture_is_applied() -> None:
 
 def test_webui_keeps_offline_resource_rule() -> None:
     '''前端不得因新增元件而引用外網資源。'''
-    html = INDEX_HTML.read_text(encoding='utf-8').lower()
+    html = read_webui_source().lower()
 
     assert 'cdn' not in html
     assert 'googleapis' not in html
@@ -271,7 +268,7 @@ def test_webui_keeps_offline_resource_rule() -> None:
 
 def test_visual_contract_and_finished_empty_states() -> None:
     '''T5.1 必須保留 design tokens、完整鍵盤焦點與可行動的繁中狀態文案。'''
-    html = INDEX_HTML.read_text(encoding='utf-8')
+    html = read_webui_source()
 
     for token in (
         '--bg: #14181D', '--panel: #1C2229', '--line: #2A323B',
@@ -293,7 +290,7 @@ def test_visual_contract_and_finished_empty_states() -> None:
 
 def test_performance_contract_uses_virtual_window_lazy_waveforms_and_page_cache() -> None:
     '''T5.3 必須限制大型候選 DOM，並以懶載入、loaded 快取及手動刷新控成本。'''
-    html = INDEX_HTML.read_text(encoding='utf-8')
+    html = read_webui_source()
 
     assert 'const CANDIDATE_VIRTUAL_THRESHOLD = 200' in html
     assert 'const CANDIDATE_WINDOW_SIZE = 60' in html
@@ -329,10 +326,9 @@ if (!result.virtual || result.start !== 180 || result.end !== 201) process.exit(
     assert result.returncode == 0, result.stderr.decode('utf-8', errors='replace')
 
 
-def test_embedded_javascript_has_valid_syntax() -> None:
-    '''把單檔內嵌程式交給 Node 語法檢查，避免瀏覽器載入後整頁失效。'''
-    html = INDEX_HTML.read_text(encoding='utf-8')
-    script = html.split('<script>', 1)[1].split('</script>', 1)[0]
+def test_javascript_assets_have_valid_combined_syntax() -> None:
+    '''依載入順序把腳本交給 Node 語法檢查，避免瀏覽器載入後整頁失效。'''
+    script = read_webui_js()
 
     result = subprocess.run(
         ['node', '--check', '-'],
@@ -346,7 +342,7 @@ def test_embedded_javascript_has_valid_syntax() -> None:
 
 def test_workspace_context_is_single_persisted_cross_tab_selection() -> None:
     '''專案與角色選取集中於同一上下文，切換頁簽不建立各自的選取來源。'''
-    html = INDEX_HTML.read_text(encoding='utf-8')
+    html = read_webui_source()
 
     for marker in (
         'const workspaceContext = {',
@@ -369,7 +365,7 @@ def test_workspace_context_is_single_persisted_cross_tab_selection() -> None:
 
 def test_d3_single_audio_trash_actions_are_shared_and_keyboard_safe() -> None:
     '''D3 的候選、畫廊與行內卡共用回收 API，Del 不攔截輸入欄位。'''
-    html = INDEX_HTML.read_text(encoding='utf-8')
+    html = read_webui_source()
 
     for marker in (
         'function audioTrashMenuHtml',
@@ -388,7 +384,7 @@ def test_d3_single_audio_trash_actions_are_shared_and_keyboard_safe() -> None:
 
 def test_production_gallery_has_single_file_download_with_safe_fallback() -> None:
     '''台詞畫廊下載需具備儲存選擇器、一般下載、取消與防連點標記。'''
-    html = INDEX_HTML.read_text(encoding='utf-8')
+    html = read_webui_source()
 
     for marker in (
         'function audioDownloadButtonHtml',
@@ -412,7 +408,7 @@ def test_production_gallery_has_single_file_download_with_safe_fallback() -> Non
 
 def test_production_gallery_download_browser_behaviors() -> None:
     '''以 Node 模擬取消、fallback、儲存寫入與同檔防連點，不需真的開瀏覽器。'''
-    html = INDEX_HTML.read_text(encoding='utf-8')
+    html = read_webui_source()
     download_source = 'const AUDIO_DOWNLOAD_TYPES' + html.split(
         'const AUDIO_DOWNLOAD_TYPES',
         1,
@@ -536,7 +532,7 @@ const button = () => ({
 
 def test_inline_takes_reuse_gallery_download_render_and_delegation() -> None:
     '''行內 take 必須啟用同一張下載卡，且全頁只能有一個下載事件委派。'''
-    html = INDEX_HTML.read_text(encoding='utf-8')
+    html = read_webui_source()
     inline_source = 'async function toggleInlineTakes' + html.split(
         'async function toggleInlineTakes',
         1,
@@ -561,7 +557,7 @@ def test_inline_takes_reuse_gallery_download_render_and_delegation() -> None:
 
 def test_inline_take_download_buttons_keep_stable_paths_across_renders() -> None:
     '''一筆／多筆行內卡都應依 take.path 產生按鈕，重繪不累積狀態且已移除卡不下載。'''
-    html = INDEX_HTML.read_text(encoding='utf-8')
+    html = read_webui_source()
     card_source = 'function buildTakeCardHtml' + html.split(
         'function buildTakeCardHtml',
         1,
@@ -612,7 +608,7 @@ if (removed.includes("data-audio-download-path")) throw new Error("已移除 tak
 
 def test_d4_trash_panel_has_safe_restore_purge_clear_and_cleanup_controls() -> None:
     '''D4 面板需完整呈現容量、明細、還原、雙確認永久刪除與自動清理設定。'''
-    html = INDEX_HTML.read_text(encoding='utf-8')
+    html = read_webui_source()
 
     for marker in (
         'id="trash-panel"',
@@ -635,7 +631,7 @@ def test_d4_trash_panel_has_safe_restore_purge_clear_and_cleanup_controls() -> N
 
 def test_d5_removed_audio_uses_status_labels_without_trash_playback() -> None:
     '''D5 紀錄與畫廊以不可播放狀態卡呈現回收站／已清空歷史。'''
-    html = INDEX_HTML.read_text(encoding='utf-8')
+    html = read_webui_source()
 
     for marker in (
         'take.removed_state',
@@ -651,7 +647,7 @@ def test_d5_removed_audio_uses_status_labels_without_trash_playback() -> None:
 
 def test_flow_signal_bar_renders_actual_fraction_and_clone_route() -> None:
     '''流程訊號條需以六格呈現實際分數，並區分缺檔與免選音的克隆路徑。'''
-    html = INDEX_HTML.read_text(encoding='utf-8')
+    html = read_webui_source()
 
     for marker in (
         'function flowLitSegments(completed, total)',
@@ -671,7 +667,7 @@ def test_flow_signal_bar_renders_actual_fraction_and_clone_route() -> None:
 
 def test_flow_signal_segment_math_matches_six_led_meter() -> None:
     '''六格 LED 的 0%、部分與完成狀態需精確映射，超額成品不得溢出。'''
-    html = INDEX_HTML.read_text(encoding='utf-8')
+    html = read_webui_source()
     start = html.index('const FLOW_METER_SEGMENTS = 6;')
     end = html.index('function stageCell(', start)
     source = html[start:end]
