@@ -11,9 +11,7 @@ from fastapi.responses import JSONResponse
 from webui.csv_store import CsvValidationError, csv_store
 from webui.dependencies import ROOT_DIR, WebUIDependencies
 from webui.jobs import JobManager, job_manager
-from webui.scan import audio_scanner
 from webui.security import PathSecurity, UnsafePathError, path_security
-from webui.storage import StorageReporter, storage_reporter
 from webui.trash import TrashError, TrashManager, trash_manager
 from webui.services.character_lifecycle import single_audio_dependencies
 from webui.services.workspace_scope import normalized_project_path
@@ -130,31 +128,18 @@ def register_storage_routes(
 ) -> None:
     """將此領域端點依原始順序註冊到共用 router。"""
     store = dependencies.store_override
-    scanner = dependencies.scanner_override
     manager = dependencies.manager_override
     active_job_manager = dependencies.active_job_manager
+    active_storage_reporter = dependencies.active_storage_reporter
     active_trash_manager = dependencies.active_trash_manager
     @router.get('/api/storage/report')
     def api_storage_report() -> JSONResponse:
         '''儲存空間盤點（唯讀）：各消耗點大小、可回收量、外部快取；不刪除任何檔案。'''
-        target_scanner = scanner or audio_scanner
-        reporter = (
-            storage_reporter
-            if target_scanner is audio_scanner
-            else StorageReporter(target_scanner.root_dir, scanner=target_scanner)
-        )
         try:
-            result = reporter.report()
+            result = active_storage_reporter().report()
         except OSError as error:
             return storage_error_response('儲存盤點失敗', error)
         return JSONResponse(result)
-
-    def active_storage_reporter() -> StorageReporter:
-        '''依測試注入或正式根目錄取得盤點器（重用同一掃描器）。'''
-        target_scanner = scanner or audio_scanner
-        if target_scanner is audio_scanner:
-            return storage_reporter
-        return StorageReporter(target_scanner.root_dir, scanner=target_scanner)
 
     def storage_error_response(action: str, error: object) -> JSONResponse:
         '''將儲存維護失敗寫入 errors.csv，並回傳一致的 500 訊息。'''
