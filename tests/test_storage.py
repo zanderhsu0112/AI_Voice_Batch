@@ -97,7 +97,11 @@ def _storage_fixture(root: Path) -> None:
         b'RIFF-pending',
     )
     _write_file(root, 'data/ref_audio/referenced.wav', b'RIFF-ref')
-    _write_file(root, 'data/ref_audio/orphan.wav', b'RIFF-orphan')
+    _write_file(
+        root,
+        'data/ref_audio/OLD_HERO_1234abcd.wav',
+        b'RIFF-orphan',
+    )
     _write_file(root, 'out/production/HERO/line_take01.wav', b'RIFF-take')
 
 
@@ -134,7 +138,8 @@ def test_report_is_read_only_and_classifies_protected_audio(
     refs = categories['orphan_refs']['detail']
     assert refs['referenced_count'] == 1
     assert refs['orphan_count'] == 1
-    assert refs['orphans'][0]['path'] == 'data/ref_audio/orphan.wav'
+    assert refs['orphans'][0]['path'] == 'data/ref_audio/OLD_HERO_1234abcd.wav'
+    assert refs['orphans'][0]['character_hint'] == 'OLD_HERO'
     assert categories['production']['reclaimable_bytes'] == 0
 
 
@@ -255,3 +260,106 @@ def test_storage_reclaim_rejects_invalid_character_ids_without_changes(
     assert response.status_code == 422
     assert response.json()['message'] == 'character_ids 必須是字串陣列'
     assert _snapshot(tmp_path) == before
+
+
+def test_storage_orphan_ref_reclaim_moves_only_orphan_and_can_restore(
+    tmp_path: Path,
+) -> None:
+    '''B4 公開 API 只回收孤兒 ref，引用中檔案須受保護且整批可還原。'''
+    _storage_fixture(tmp_path)
+    client = _client(tmp_path)
+    referenced = tmp_path / 'data' / 'ref_audio' / 'referenced.wav'
+    orphan = tmp_path / 'data' / 'ref_audio' / 'OLD_HERO_1234abcd.wav'
+    referenced_hash = hashlib.sha256(referenced.read_bytes()).hexdigest()
+    orphan_content = orphan.read_bytes()
+    preview = client.get('/api/storage/report').json()
+    preview_category = next(
+        item for item in preview['categories']
+        if item['key'] == 'orphan_refs'
+    )
+    preview_paths = [
+        item['path'] for item in preview_category['detail']['orphans']
+    ]
+    late_orphan = _write_file(
+        tmp_path,
+        'data/ref_audio/LATE_87654321.wav',
+        b'RIFF-late',
+    )
+
+    response = client.post(
+        '/api/storage/reclaim/orphan-refs',
+        json={'paths': preview_paths},
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload['moved'] == 1
+    assert payload['batch_id']
+    assert referenced.is_file()
+    assert hashlib.sha256(referenced.read_bytes()).hexdigest() == referenced_hash
+    assert not orphan.exists()
+    assert late_orphan.is_file()
+
+    trash = client.get('/api/trash').json()
+    batch = next(
+        item for item in trash['batches']
+        if item['batch_id'] == payload['batch_id']
+    )
+    assert [item['source_path'] for item in batch['files']] == [
+        'data/ref_audio/OLD_HERO_1234abcd.wav'
+    ]
+
+    restored = client.post(f"/api/trash/{payload['batch_id']}/restore")
+
+    assert restored.status_code == 200
+    assert orphan.read_bytes() == orphan_content
+    assert hashlib.sha256(referenced.read_bytes()).hexdigest() == referenced_hash
+    playable = client.get(
+        '/api/audio',
+        params={'path': 'data/ref_audio/OLD_HERO_1234abcd.wav'},
+    )
+    assert playable.status_code == 200
+    assert playable.content == orphan_content
+
+
+def test_storage_orphan_ref_reclaim_rejects_invalid_preview_paths(
+    tmp_path: Path,
+) -> None:
+    '''B4 確認 payload 必須是路徑陣列，格式錯誤時不得移動檔案。'''
+    _storage_fixture(tmp_path)
+    before = _snapshot(tmp_path)
+
+    response = _client(tmp_path).post(
+        '/api/storage/reclaim/orphan-refs',
+        json={'paths': 'data/ref_audio/OLD_HERO_1234abcd.wav'},
+    )
+
+    assert response.status_code == 422
+    assert response.json()['message'] == 'paths 必須是非空路徑字串陣列'
+    assert _snapshot(tmp_path) == before
+
+
+def test_storage_orphan_ref_reclaim_failure_writes_errors_csv(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    '''B4 掃描遇到 CSV 解碼錯誤時必須回 500 並寫入隔離 errors.csv。'''
+    _storage_fixture(tmp_path)
+
+    def fail_reclaim(_reporter: StorageReporter, _trash, *, paths=None) -> dict:
+        '''模擬 voice_profiles.csv 無法解碼。'''
+        raise UnicodeError('profile decode failed')
+
+    monkeypatch.setattr(StorageReporter, 'reclaim_orphan_refs', fail_reclaim)
+
+    response = _client(tmp_path).post(
+        '/api/storage/reclaim/orphan-refs',
+        json={'paths': ['data/ref_audio/OLD_HERO_1234abcd.wav']},
+    )
+
+    assert response.status_code == 500
+    assert response.json()['message'] == '回收孤兒參考音檔失敗：profile decode failed'
+    errors = (tmp_path / 'logs' / 'errors.csv').read_text(
+        encoding='utf-8-sig'
+    )
+    assert '回收孤兒參考音檔失敗：profile decode failed' in errors

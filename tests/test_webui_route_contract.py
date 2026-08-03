@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT_DIR / 'src'))
 from webui.app import create_app
 
 
-OPENAPI_SHA256 = '706c44876d8429895f78b0a593eafa4956397cf3219eb4cfb2cff3fd506a219f'
+OPENAPI_SHA256 = '83e724ac6c9bd3cb819aac7a8c6cccb6f32e8cc531b5f6ad6aeec6382fb9dd1a'
 
 ROUTE_CONTRACT = (
     ('GET', '/', 'index'),
@@ -68,6 +68,11 @@ ROUTE_CONTRACT = (
         '/api/storage/reclaim/clone-previews',
         'api_storage_reclaim_clone_previews',
     ),
+    (
+        'POST',
+        '/api/storage/reclaim/orphan-refs',
+        'api_storage_reclaim_orphan_refs',
+    ),
     ('GET', '/api/audio', 'api_audio'),
     ('GET', '/api/audio/download', 'api_audio_download'),
 )
@@ -109,5 +114,5 @@ def test_openapi_schema_is_byte_stable_under_sorted_json() -> None:
         separators=(',', ':'),
     )
 
-    assert len(schema['paths']) == 41
+    assert len(schema['paths']) == 42
     assert hashlib.sha256(serialized.encode('utf-8')).hexdigest() == OPENAPI_SHA256

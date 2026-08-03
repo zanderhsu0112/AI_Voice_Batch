@@ -129,7 +129,7 @@
 | B1 | ✅ 完成（整合） | Claude Code | 2026-07-18 | 儲存面板↔回收站互通：trash 列以 empty_trash 呈現「清空即釋放」＋「前往回收站」按鈕捲動至回收站面板；單 batch 選擇性永久刪與每 batch 大小顯示 D4 已具備，清空沿用「輸入清空」守門（唯一不可逆點、使用者親自觸發）。 |
 | B2 | ✅ 完成 | Claude Code | 2026-07-18 | `POST /api/storage/reclaim/candidates`（storage.py 計算、呼叫 trash.py 移動）＋面板「回收未選用」逐角色預覽對話框＋undo toast。守門：使用中候選＋profile ref 保護、未定音角色略過（not_finalized）、忙碌角色 involves_character 跳過（busy）。實料 E2E：美人魚夏日賽蓮 40 未選用移入 trash、選用 1 保留（41→1）、回收站可見、整批復原 conflicts 0／missing 0、候選回復 41、trash 淨零。 |
 | B3 | ✅ 完成（自動清理設定待接） | Claude Code | 2026-07-18 | `POST /api/storage/reclaim/clone-previews`＋面板「回收」按鈕＋undo toast：out/clone_preview 的 9 個 wav 移入 trash、preview_log.csv 保留、復原後回復 10。實料 E2E round-trip conflicts 0／missing 0。[待接] 「超過 N 天自動移入回收站」設定：暫緩，避免在無 pytest 的家用機動 settings.py 驗證；手動「回收」按鈕已達成回收目的，自動排程可日後補。 |
-| B4 | ⏳ 未選（目前無孤兒） | — | 2026-07-18 | 使用者本輪未選 B4；且 data/ref_audio 目前無任何孤兒上傳（報告不出現此列）。日後有「更換參考音檔」殘留時再實作 `POST /api/storage/reclaim/orphan-refs`。 |
+| B4 | ✅ 自動完成／⏳ 人工待驗 | Codex | 2026-08-03 | 新增 `POST /api/storage/reclaim/orphan-refs`：確認請求帶入預覽過的精確路徑，後端再讀取最新 `voice_profiles.csv`，只把「已預覽且當下仍無任何 profile 引用」的 `data/ref_audio/*.wav` 交給既有 `TrashManager.move_to_trash()`；預覽後才出現、已被引用或已不存在者一律略過，零直接刪除／覆寫。儲存面板新增孤兒檔名、大小與可由上傳檔名推定的原角色預覽，確認後移入回收站並提供 undo toast；Unicode／CSV 掃描失敗會回應 500 並寫入 `logs/errors.csv`。FastAPI 公開介面測試以隔離 root 完成「孤兒移入／引用 ref 雜湊不變／新孤兒不越界／回收站列表／整批還原／`GET /api/audio` 可播放」round-trip；storage、trash、安全、前端資產與 route 契約相鄰回歸 48 passed，Python 編譯與 Node syntax 通過；完整回歸 308 passed／1 個既有 dirty `run_webui.bat` 契約失敗／2 skipped。Browser runtime 無可用 session，故面板預覽→確認→undo 的真人點擊待驗。本 Task 未對正式 `data/ref_audio/` 或 `out/trash/` 執行回收、還原、清空或任何音訊異動。 |
 | B5 | ⏸ 選配 | — | — | 紀錄歷史歸檔輪替；預設不啟用，須使用者明確同意，且以 D5 走查為硬關卡 |
 
 ## 台詞畫廊單檔下載增補

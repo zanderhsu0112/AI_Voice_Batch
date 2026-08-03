@@ -105,9 +105,20 @@ $("#btn-save-settings").addEventListener("click", async () => {
 
 $("#btn-settings-redetect").addEventListener("click", () => refreshCheck(true));
 
-/* ===== 儲存空間盤點與安全回收（v1.4 A1／A2＋B0／B2／B3）===== */
+/* ===== 儲存空間盤點與安全回收（v1.4 A1／A2＋B0／B2／B3／B4）===== */
 let storageReportLoaded = false;
 let storageReport = null;  // 最近一次盤點結果，供回收動作按鈕取用。
+const STORAGE_ACTIONS = {
+  caches: {label: "清理快取", run: reclaimCaches},
+  candidates: {label: "回收未選用", run: reclaimCandidates},
+  clone_preview: {label: "回收", run: reclaimClonePreviews},
+  orphan_refs: {label: "回收", run: reclaimOrphanRefs},
+  trash: {
+    label: "前往回收站",
+    requiresReclaimable: false,
+    run: () => $("#trash-panel").scrollIntoView({behavior: "smooth", block: "start"}),
+  },
+};
 
 function storageMethodLabel(method) {
   return ({
@@ -121,16 +132,10 @@ function storageMethodLabel(method) {
 
 // 各可回收類別對應的動作按鈕（回收站列改為導向下方回收站面板）。
 function storageActionButton(cat) {
-  const map = {
-    caches: {action: "caches", label: "清理快取"},
-    candidates: {action: "candidates", label: "回收未選用"},
-    clone_preview: {action: "clone_previews", label: "回收"},
-    trash: {action: "goto-trash", label: "前往回收站"},
-  };
-  const config = map[cat.key];
+  const config = STORAGE_ACTIONS[cat.key];
   if (!config) return "—";
-  if (config.action !== "goto-trash" && cat.reclaimable_bytes <= 0) return "—";
-  return `<button type="button" data-storage-action="${config.action}">${config.label}</button>`;
+  if (config.requiresReclaimable !== false && cat.reclaimable_bytes <= 0) return "—";
+  return `<button type="button" data-storage-action="${cat.key}">${config.label}</button>`;
 }
 
 function renderStorageReport(report) {
@@ -191,7 +196,7 @@ async function loadStorageReport(force = false) {
 
 $("#btn-storage-refresh").addEventListener("click", () => loadStorageReport(true));
 
-/* ---- 回收動作（B0／B2／B3；音訊一律移入回收站、可復原）---- */
+/* ---- 回收動作（B0／B2／B3／B4；音訊一律移入回收站、可復原）---- */
 let storageConfirmHandler = null;
 
 function openStorageConfirm({title, bodyHtml, confirmLabel = "確認", onConfirm}) {
@@ -221,6 +226,26 @@ async function restoreStorageBatch(batchId) {
     await Promise.allSettled([loadStorageReport(true), loadTrash(), refreshAudioSurfaces()]);
   } catch (error) {
     toast(`復原失敗：${error.message}`, "err", 6500);
+  }
+}
+
+async function runStorageTrashReclaim({url, payload, itemLabel, errorLabel}) {
+  try {
+    const options = {method: "POST"};
+    if (payload !== undefined) {
+      options.headers = {"Content-Type": "application/json"};
+      options.body = JSON.stringify(payload);
+    }
+    const response = await fetch(url, options);
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.message || `HTTP ${response.status}`);
+    await Promise.allSettled([loadStorageReport(true), loadTrash(), refreshAudioSurfaces()]);
+    const undo = result.batch_id ? {label: "復原", run: () => restoreStorageBatch(result.batch_id)} : undefined;
+    let message = `已將 ${result.moved} 個${itemLabel}移入回收站`;
+    if (result.skipped) message += `；${result.skipped} 個因已被引用或不存在而略過`;
+    toast(message, result.moved ? "ok" : "warn", 9000, undo);
+  } catch (error) {
+    toast(`${errorLabel}：${error.message}`, "err", 6500);
   }
 }
 
@@ -289,29 +314,45 @@ function reclaimClonePreviews() {
     title: "回收克隆試聽暫存",
     bodyHtml: `<p>把 <span class="mono">out/clone_preview</span> 的一次性驗貨 wav 移入回收站（<span class="mono">preview_log.csv</span> 保留、不影響生成史）。</p><p class="dim">移入回收站後仍占空間，清空回收站才會釋放。</p>`,
     confirmLabel: "移入回收站",
-    onConfirm: async () => {
-      try {
-        const response = await fetch("/api/storage/reclaim/clone-previews", {method: "POST"});
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
-        await Promise.allSettled([loadStorageReport(true), loadTrash(), refreshAudioSurfaces()]);
-        const undo = payload.batch_id ? {label: "復原", run: () => restoreStorageBatch(payload.batch_id)} : undefined;
-        toast(`已將 ${payload.moved} 個克隆試聽移入回收站`, payload.moved ? "ok" : "warn", 9000, undo);
-      } catch (error) {
-        toast(`回收克隆試聽失敗：${error.message}`, "err", 6500);
-      }
-    },
+    onConfirm: () => runStorageTrashReclaim({
+      url: "/api/storage/reclaim/clone-previews",
+      itemLabel: "克隆試聽",
+      errorLabel: "回收克隆試聽失敗",
+    }),
+  });
+}
+
+// B4：孤兒參考音檔預覽後移入回收站。
+function reclaimOrphanRefs() {
+  const cat = (storageReport?.categories || []).find(c => c.key === "orphan_refs");
+  const orphans = cat?.detail?.orphans || [];
+  if (!orphans.length) { toast("目前沒有可回收的孤兒參考音檔。", "warn", 6000); return; }
+  const rows = orphans.map(item => {
+    const hint = item.character_hint
+      ? `<br><span class="dim">原關聯角色（推定）：${escapeHtml(item.character_hint)}</span>`
+      : "";
+    return `<div class="trash-file-row">
+      <span class="mono" title="${escapeAttr(item.path || "")}">${escapeHtml(item.name || item.path || "")}${hint}</span>
+      <span>${formatTrashBytes(item.size_bytes)}</span>
+    </div>`;
+  }).join("");
+  openStorageConfirm({
+    title: "回收孤兒參考音檔",
+    bodyHtml: `<p>下列檔案目前沒有任何正式音色 profile 引用。確認時會依最新 profile 再次判定，引用中的檔案一律保護。</p><div style="margin:8px 0;max-height:220px;overflow:auto">${rows}</div><p class="dim">檔案只會移入回收站；清空回收站才會永久刪除。</p>`,
+    confirmLabel: "移入回收站",
+    onConfirm: () => runStorageTrashReclaim({
+      url: "/api/storage/reclaim/orphan-refs",
+      payload: {paths: orphans.map(item => item.path)},
+      itemLabel: "孤兒參考音檔",
+      errorLabel: "回收孤兒參考音檔失敗",
+    }),
   });
 }
 
 $("#storage-categories").addEventListener("click", event => {
   const button = event.target.closest("[data-storage-action]");
   if (!button) return;
-  const action = button.dataset.storageAction;
-  if (action === "caches") reclaimCaches();
-  else if (action === "candidates") reclaimCandidates();
-  else if (action === "clone_previews") reclaimClonePreviews();
-  else if (action === "goto-trash") $("#trash-panel").scrollIntoView({behavior: "smooth", block: "start"});
+  STORAGE_ACTIONS[button.dataset.storageAction]?.run();
 });
 
 /* ===== 回收站（D4：列表、還原、永久刪除、清空與保留設定）===== */

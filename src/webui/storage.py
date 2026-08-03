@@ -2,7 +2,7 @@
 
 設計原則（STORAGE_TASKS.md §3–§4）：
 - 盤點（report）路徑保證唯讀：只用 stat／os.walk 取大小，絕不刪除或移動。
-- 音訊回收（B2／B3）一律呼叫 trash.py 移入 out/trash/，本模組不自寫音訊移動或刪除；
+- 音訊回收（B2／B3／B4）一律呼叫 trash.py 移入 out/trash/，本模組不自寫音訊移動或刪除；
   除 trash.py 清空外，全專案不得對音訊 unlink／覆寫（AGENTS.md 紅線）。
 - 唯一的直接刪除路徑是 clear_caches（B0），且只刪非音訊、可再生的快取，並以副檔名防呆
   絕不碰音訊。
@@ -27,7 +27,7 @@ _AUDIO_SUFFIXES = {'.wav', '.flac', '.mp3', '.ogg', '.m4a', '.aac'}
 
 
 class StorageReporter:
-    '''走查專案各消耗點，產出可勾選的回收報告；全程唯讀。'''
+    '''集中儲存盤點與回收判定；report 唯讀，音訊異動一律委派 TrashManager。'''
 
     def __init__(self, root_dir: Path, scanner: AudioScanner | None = None) -> None:
         self.root_dir = Path(root_dir).resolve()
@@ -204,6 +204,19 @@ class StorageReporter:
             'characters': characters,
         }
 
+    @staticmethod
+    def _ref_audio_character_hint(path: Path) -> str:
+        '''由正式上傳檔名尾端的八碼 hash 推定原角色安全名稱。'''
+        prefix, separator, digest = path.stem.rpartition('_')
+        if (
+            separator
+            and prefix
+            and len(digest) == 8
+            and all(character in '0123456789abcdefABCDEF' for character in digest)
+        ):
+            return prefix
+        return ''
+
     def _orphan_ref_breakdown(self) -> dict[str, Any]:
         '''把 data/ref_audio 上傳檔分為 被引用（保護）／孤兒（可回收）。'''
         normalize = self.scanner._normalized_project_path
@@ -232,6 +245,7 @@ class StorageReporter:
                             'path': path.relative_to(self.root_dir).as_posix(),
                             'name': path.name,
                             'size_bytes': size,
+                            'character_hint': self._ref_audio_character_hint(path),
                         }
                     )
         return {
@@ -633,6 +647,39 @@ class StorageReporter:
             metadata={'source': 'clone_preview', 'reason': 'clone_preview_cleanup'},
         )
         return {'moved': len(manifest['files']), 'batch_id': manifest['batch_id']}
+
+    # ---- B4：孤兒參考音檔移入回收站（呼叫 trash.py）----
+
+    def reclaim_orphan_refs(
+        self,
+        trash_manager: Any,
+        *,
+        paths: Sequence[str],
+    ) -> dict[str, Any]:
+        '''重掃 profile，且只把使用者預覽確認過、目前仍為孤兒的 ref 移入回收站。'''
+        detail = self._orphan_ref_breakdown()
+        normalize = self.scanner._normalized_project_path
+        requested = {normalize(str(path)) for path in paths}
+        requested.discard('')
+        relative = [
+            str(item['path'])
+            for item in detail['orphans']
+            if normalize(str(item['path'])) in requested
+        ]
+        skipped = len(requested) - len(relative)
+        if not relative:
+            return {'moved': 0, 'skipped': skipped, 'batch_id': None}
+        manifest = trash_manager.move_to_trash(
+            relative,
+            action_type='files',
+            safe_name='孤兒參考音檔',
+            metadata={'source': 'ref_audio', 'reason': 'orphan_ref_cleanup'},
+        )
+        return {
+            'moved': len(manifest['files']),
+            'skipped': skipped,
+            'batch_id': manifest['batch_id'],
+        }
 
 
 # FastAPI 正式路由共用的盤點器。

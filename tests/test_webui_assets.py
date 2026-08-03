@@ -45,7 +45,7 @@ JS_ASSETS = (
     'voice-workspace.js',
     'wizard.js',
 )
-ORIGINAL_JS_SHA256 = '6b8fef95c4b404d0ea7797eb53c23686740fc0e2847b13de9e8fa0f70ce413ba'
+JS_BUNDLE_SHA256 = 'f8730aa0e48241d098972952f8aaebf2b78fce3ff474f7cf09afefd5ccd6b412'
 
 
 def test_static_mount_is_local_and_rejects_parent_traversal() -> None:
@@ -82,8 +82,8 @@ def test_css_assets_preserve_original_bytes_order_and_local_delivery() -> None:
         assert response.headers['content-type'].startswith('text/css')
 
 
-def test_js_assets_preserve_original_bytes_order_and_local_delivery() -> None:
-    '''JavaScript 僅按頂層區段搬移，執行順序與原內嵌腳本完全一致。'''
+def test_js_assets_preserve_load_order_current_bundle_and_local_delivery() -> None:
+    '''JavaScript 維持核准載入順序、目前 bundle 內容與同源本機交付。'''
     html = read_webui_html()
     paths = tuple(
         re.findall(r'<script src="/static/js/([^"]+\.js)"></script>', html)
@@ -92,7 +92,7 @@ def test_js_assets_preserve_original_bytes_order_and_local_delivery() -> None:
 
     assert paths == JS_ASSETS
     assert re.search(r'<script(?![^>]*\bsrc=)', html) is None
-    assert hashlib.sha256(javascript.encode('utf-8')).hexdigest() == ORIGINAL_JS_SHA256
+    assert hashlib.sha256(javascript.encode('utf-8')).hexdigest() == JS_BUNDLE_SHA256
     assert 'type="module"' not in html
 
     client = TestClient(create_app())
@@ -104,8 +104,8 @@ def test_js_assets_preserve_original_bytes_order_and_local_delivery() -> None:
         )
 
 
-def test_split_preserves_dom_ids_named_functions_and_fetch_calls() -> None:
-    '''拆檔後的 DOM 與 JavaScript 可觀察符號數須維持 Phase 0 基線。'''
+def test_webui_preserves_dom_ids_named_functions_and_fetch_calls() -> None:
+    '''DOM 與 JavaScript 可觀察符號數須維持目前核准契約。'''
     source = read_webui_source()
     javascript = read_webui_js()
     literal_ids = re.findall(r'\bid="([^"]+)"', source)
@@ -123,5 +123,5 @@ def test_split_preserves_dom_ids_named_functions_and_fetch_calls() -> None:
         'wizard-progress-label',
         '${escapeAttr(project.project_id)}',
     }
-    assert len(named_functions) == 316
+    assert len(named_functions) == 318
     assert javascript.count('fetch(') == 64

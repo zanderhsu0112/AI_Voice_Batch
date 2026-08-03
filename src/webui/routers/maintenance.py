@@ -217,3 +217,27 @@ def register_storage_routes(
         except (TrashError, UnsafePathError, OSError) as error:
             return storage_error_response('回收克隆試聽失敗', error)
         return JSONResponse(result)
+
+    @router.post('/api/storage/reclaim/orphan-refs')
+    def api_storage_reclaim_orphan_refs(
+        payload: dict[str, Any] | None = None,
+    ) -> JSONResponse:
+        '''B4：把無任何 profile 引用的上傳 ref 移入回收站。'''
+        raw_paths = None if payload is None else payload.get('paths')
+        if (
+            not isinstance(raw_paths, list)
+            or not raw_paths
+            or not all(isinstance(path, str) and path.strip() for path in raw_paths)
+        ):
+            return JSONResponse(
+                status_code=422,
+                content={'message': 'paths 必須是非空路徑字串陣列'},
+            )
+        try:
+            result = active_storage_reporter().reclaim_orphan_refs(
+                active_trash_manager(),
+                paths=raw_paths,
+            )
+        except (TrashError, UnsafePathError, OSError, UnicodeError, csv.Error) as error:
+            return storage_error_response('回收孤兒參考音檔失敗', error)
+        return JSONResponse(result)
