@@ -107,3 +107,19 @@ def test_selection_toolbar_and_lifecycle_hooks_are_present() -> None:
     assert 'gallery !== $("#lines-table-zone").hidden' in source
     assert 'new MutationObserver' in source
     assert 'if (typeof clearAudioSelection === "function") clearAudioSelection();' in source
+
+
+def test_batch_trash_ui_has_no_confirmation_and_keeps_reasons_plus_undo() -> None:
+    """批次操作直接送出，partial result 同時提供略過原因與可復原 batch。"""
+    source = read_webui_source()
+
+    assert 'fetch("/api/audio/trash/batch"' in source
+    assert 'JSON.stringify({paths})' in source
+    assert 'id="audio-batch-result-dialog"' in source
+    assert 'label: "查看原因"' in source
+    assert 'dismiss: false' in source
+    assert 'label: "復原"' in source
+    assert 'async function refreshAfterAudioBatchTrash(payload)' in source
+    assert 'const candidateChanged' in source
+    assert 'const productionChanged' in source
+    assert 'confirm(' not in SELECTION_JS.read_text(encoding="utf-8")

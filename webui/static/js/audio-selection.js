@@ -136,7 +136,7 @@ async function restoreAudioTrashBatch(batchId) {
       conflicts ? "warn" : "ok",
       6500,
     );
-    if (typeof refreshAfterAudioBatchTrash === "function") refreshAfterAudioBatchTrash(payload);
+    if (typeof refreshAfterAudioBatchTrash === "function") await refreshAfterAudioBatchTrash(payload);
   } catch (error) {
     toast(`批次復原失敗：${error.message}`, "err", 7000);
   }
@@ -156,17 +156,22 @@ async function batchTrashSelectedAudioPaths() {
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
     clearAudioSelection();
-    if (typeof refreshAfterAudioBatchTrash === "function") refreshAfterAudioBatchTrash(payload);
+    if (typeof refreshAfterAudioBatchTrash === "function") await refreshAfterAudioBatchTrash(payload);
     const moved = payload.moved?.length || 0;
     const skipped = payload.skipped?.length || 0;
     const summary = skipped ? `已將 ${moved} 個音檔移入回收站，${skipped} 個未處理。` : `已將 ${moved} 個音檔移入回收站。`;
-    toast(
-      summary,
-      skipped ? "warn" : "ok",
-      8000,
-      payload.batch_id ? {label: "復原", run: () => restoreAudioTrashBatch(payload.batch_id)} : null,
-    );
-    if (skipped && typeof showAudioBatchSkipReasons === "function") showAudioBatchSkipReasons(payload.skipped);
+    const actions = [];
+    if (skipped && typeof showAudioBatchSkipReasons === "function") {
+      actions.push({
+        label: "查看原因",
+        dismiss: false,
+        run: () => showAudioBatchSkipReasons(payload.skipped),
+      });
+    }
+    if (payload.batch_id) {
+      actions.push({label: "復原", run: () => restoreAudioTrashBatch(payload.batch_id)});
+    }
+    toast(summary, skipped ? "warn" : "ok", 8000, actions);
   } catch (error) {
     toast(`批次移入回收站失敗：${error.message}`, "err", 7000);
   } finally {
@@ -213,6 +218,9 @@ if (typeof document !== "undefined") {
   document.addEventListener("DOMContentLoaded", () => {
     document.querySelector("#btn-audio-selection-clear")?.addEventListener("click", clearAudioSelection);
     document.querySelector("#btn-audio-selection-trash")?.addEventListener("click", batchTrashSelectedAudioPaths);
+    document.querySelector("#btn-audio-batch-result-close")?.addEventListener("click", () => {
+      document.querySelector("#audio-batch-result-dialog")?.close();
+    });
     // 對話框開關代表操作情境已切換；觀察 open 屬性可涵蓋所有既有與未來 dialog。
     const dialogObserver = new MutationObserver(mutations => {
       if (audioSelection.items.size && mutations.some(item => item.target instanceof HTMLDialogElement)) {

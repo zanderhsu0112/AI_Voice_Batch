@@ -259,7 +259,8 @@
 | Regen-P2 | ✅ Append batch 完成／實機待驗 | Codex | 2026-08-11 | 新增原子 `production_batches.json`、fresh seed trace、`--batch-id`、GET/POST batch API、既有 JobManager 整合及「再生成一批」dialog。CSV、profile、ref 與舊 takes 不動；partial append 成功 WAV 保留。後端／allocator／jobs／route gate 34 passed，Python 與 JS syntax 通過；未實際呼叫 ComfyUI。 |
 | Regen-P3 | ✅ 安全取代完成／實機待驗 | Codex | 2026-08-11 | 精確 old snapshot、同 batch 補完、取消保留新舊 takes、完整成功後單一 trash transaction、失敗 rollback 與 Undo 均完成；reload/restart 狀態與 UI 已接通。相鄰 gate 54 passed，Python／JS syntax 通過；未實際呼叫 ComfyUI 或操作正式音訊。 |
 | AudioSelect-P1 | ✅ Ctrl 多選完成／人工待驗 | Codex | 2026-08-11 | 候選、成品行內、成品畫廊、工作區與精靈克隆試聽共用短期 selection model；Ctrl＋左鍵只切換選取並在 capture 階段阻斷播放／seek／定音，正式 profile reference 顯示鎖定且不可選。浮動列、ARIA、同畫面重繪保留與跨分頁／專案／角色／檢視／dialog／任務結束清理均完成；模型／表面／生命週期契約 5 passed，JavaScript syntax 通過。 |
-| AudioSelect-P2／Regen-P4～P7 | ⬜ 未完成 | Codex | 2026-08-11 | 後續完成共用 batch trash、角色生命週期、文件與最終回歸。 |
+| AudioSelect-P2 | ✅ 批次安全回收完成／人工待驗 | Codex | 2026-08-11 | 單檔與批次共用 `AudioTrashService`；批次逐項重驗相對路徑、白名單、一般檔、音訊副檔名、symlink、正式 reference、take_selection 與 open replacement，合法項目進同一可復原 trash batch，違規項目 partial skip 並顯示原因。Undo 不覆寫、搬移失敗全 rollback、CSV／生成 manifest 不動，後端與前端只失效／刷新受影響角色與表面。相關 gate 83 passed／1 skipped；一次 Windows fixture 暫時鎖於全新 basetemp 重跑通過；JavaScript／Python syntax 通過。 |
+| Regen-P4～P7 | ⬜ 未完成 | Codex | 2026-08-11 | 後續完成角色生命週期相容、文件、人工走查與最終回歸。 |
 
 ## 交接事件
 | 日期 | 從 → 到 | 基線 commit |

@@ -534,6 +534,93 @@ async function refreshAudioSurfaces() {
   ]);
 }
 
+function audioMutationPaths(payload) {
+  // 回收回應是字串陣列，還原回應則是 {path, recovered_manifest} 陣列。
+  const values = payload?.moved || payload?.restored_files || [];
+  return values.map(item => String(typeof item === "string" ? item : item?.path || "")).filter(Boolean);
+}
+
+function renderRestoredOverviewClonePreview(paths) {
+  if (!paths.includes(clonePreviewState.outputPath) || !clonePreviewState.outputPath) return;
+  const progress = clonePreviewState.metadata || {};
+  const take = {
+    path: clonePreviewState.outputPath,
+    name: progress.name || clonePreviewState.outputPath.split("/").pop(),
+    duration: Number(progress.duration || 0),
+    sample_rate: Number(progress.sample_rate || 0),
+    channels: Number(progress.channels || 0),
+    frames: Number(progress.frames || 0),
+    sha256: progress.sha256 || "",
+    hash12: progress.hash12 || "",
+    take_number: 1,
+  };
+  registerAudioItems([take]);
+  $("#from-audio-preview-result").innerHTML = buildTakeCardHtml(take, {
+    label: "克隆試聽",
+    focusPath: take.path,
+    extraClass: "clone-preview-card",
+    audioKind: "clone_preview",
+    characterId: clonePreviewState.completedProfile?.character_id || "",
+    selectionScope: "overview:clone-preview",
+  });
+  $("#btn-from-audio-create").disabled = !clonePreviewState.completedProfile;
+  observeAuditionWaveforms();
+}
+
+async function refreshAfterAudioBatchTrash(payload) {
+  const paths = audioMutationPaths(payload);
+  const restored = Array.isArray(payload?.restored_files);
+  if (!paths.length) return;
+  const candidateChanged = paths.some(path =>
+    path.replaceAll("\\", "/").startsWith("out/voice_design_candidates/")
+  );
+  const productionChanged = paths.some(path =>
+    path.replaceAll("\\", "/").startsWith("out/production/")
+  );
+  const cloneChanged = paths.some(path =>
+    path === clonePreviewState.outputPath || path === wizardState.cloneOutput
+  );
+  if (!restored) paths.forEach(detachDeletedAudio);
+
+  const tasks = [refreshCheck()];
+  if (candidateChanged) {
+    auditionState.loaded = false;
+    if (currentTab === "voices") tasks.push(loadAudition(true));
+    if ($("#wizard-dialog").open && wizardState.step === 2 && wizardState.route === "design") {
+      tasks.push(wizardShowCandidates());
+    }
+  }
+  if (productionChanged) {
+    document.querySelectorAll(".inline-takes-row").forEach(row => row.remove());
+    productionAuditionState.loaded = false;
+    if (currentTab === "lines") tasks.push(loadProductionPlan());
+    if (currentTab === "lines" && !$("#lines-gallery-zone").hidden) {
+      tasks.push(loadProductionAudition(true));
+    }
+  }
+  if (cloneChanged) {
+    if (restored) {
+      renderRestoredOverviewClonePreview(paths);
+      if ($("#wizard-dialog").open) renderWizard();
+    } else if (paths.includes(clonePreviewState.outputPath)) {
+      $("#from-audio-preview-result").innerHTML =
+        '<div class="dim">此克隆試聽已移入回收站；可從完成提示復原。</div>';
+      $("#btn-from-audio-create").disabled = true;
+    }
+  }
+  await Promise.allSettled(tasks);
+}
+
+function showAudioBatchSkipReasons(skipped) {
+  const dialog = $("#audio-batch-result-dialog");
+  const host = $("#audio-batch-skip-list");
+  host.innerHTML = (skipped || []).map(item => `<div class="audio-batch-skip-item">
+    <b>${escapeHtml(item.message || item.reason || "未處理")}</b>
+    <span class="mono dim">${escapeHtml(item.path || "（空路徑）")}</span>
+  </div>`).join("") || '<div class="dim">沒有略過項目。</div>';
+  if (!dialog.open) dialog.showModal();
+}
+
 function detachDeletedAudio(path) {
   if (auditionState.audioPath === path) {
     auditionPlayer.pause();

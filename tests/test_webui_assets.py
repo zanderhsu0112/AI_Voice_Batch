@@ -31,7 +31,7 @@ CSS_ASSETS = (
     'audio.css',
     'project-tree.css',
 )
-ORIGINAL_CSS_SHA256 = '21d33c49619e7665bb3bb752f797d940b3f56bfc119fdd01976bbc4da63666e4'
+ORIGINAL_CSS_SHA256 = 'dcec4ed9dbd790f9b9cfb81e7ec0e97c82a83642ed415a780cca847177694b91'
 JS_ASSETS = (
     'core.js',
     'audio-selection.js',
@@ -46,8 +46,8 @@ JS_ASSETS = (
     'voice-workspace.js',
     'wizard.js',
 )
-# AudioSelect-P1：加入共用 selection adapter 與五個既有音訊表面接線。
-JS_BUNDLE_SHA256 = '3962e48089108b13e6487e692927df7cb693d7e2160c30af9770a33bd0318920'
+# AudioSelect-P2：加入批次結果、雙 Toast 動作與受影響表面局部刷新。
+JS_BUNDLE_SHA256 = 'c430b218504b45fa7eedd2ca5221d859afed8bf13a9a968f47107020f969201a'
 
 
 def test_static_mount_is_local_and_rejects_parent_traversal() -> None:
@@ -119,11 +119,11 @@ def test_webui_preserves_dom_ids_named_functions_and_fetch_calls() -> None:
         javascript,
     )
 
-    assert len(literal_ids) == 301
-    assert len(set(literal_ids)) == 297
+    assert len(literal_ids) == 304
+    assert len(set(literal_ids)) == 300
     assert duplicate_ids == {
         'wizard-progress-label',
         '${escapeAttr(project.project_id)}',
     }
-    assert len(named_functions) == 336
+    assert len(named_functions) == 340
     assert javascript.count('fetch(') == 73

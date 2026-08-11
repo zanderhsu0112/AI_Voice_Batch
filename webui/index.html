@@ -312,6 +312,15 @@
   <button type="button" class="danger" id="btn-audio-selection-trash">移入回收站 0 個</button>
 </div>
 
+<dialog id="audio-batch-result-dialog" aria-label="批次回收略過原因">
+  <h2>未處理的音檔</h2>
+  <p class="dim">下列項目未移動；其餘合法音檔已在同一個回收批次中。</p>
+  <div id="audio-batch-skip-list" class="audio-batch-skip-list"></div>
+  <div class="dialog-actions">
+    <button type="button" id="btn-audio-batch-result-close">關閉</button>
+  </div>
+</dialog>
+
 <dialog id="production-regenerate-dialog" aria-label="再生成一批">
   <form id="production-regenerate-form">
     <h2>再生成一批</h2>

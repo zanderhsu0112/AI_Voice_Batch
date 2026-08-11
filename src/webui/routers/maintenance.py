@@ -8,13 +8,16 @@ from typing import Any
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
-from webui.csv_store import CsvValidationError, csv_store
+from webui.csv_store import csv_store
 from webui.dependencies import ROOT_DIR, WebUIDependencies
 from webui.jobs import JobManager, job_manager
-from webui.security import PathSecurity, UnsafePathError, path_security
-from webui.trash import TrashError, TrashManager, trash_manager
-from webui.services.character_lifecycle import single_audio_dependencies
-from webui.services.workspace_scope import normalized_project_path
+from webui.security import UnsafePathError
+from webui.trash import TrashError
+from webui.services.audio_trash import (
+    AudioTrashOperationError,
+    AudioTrashRequestError,
+    AudioTrashService,
+)
 
 
 def register_trash_routes(
@@ -22,11 +25,19 @@ def register_trash_routes(
     dependencies: WebUIDependencies,
 ) -> None:
     """將此領域端點依原始順序註冊到共用 router。"""
-    store = dependencies.store_override
-    path_guard = dependencies.path_guard_override
-    trash_store = dependencies.trash_store_override
     active_job_manager = dependencies.active_job_manager
     active_trash_manager = dependencies.active_trash_manager
+    def audio_trash_service() -> AudioTrashService:
+        '''建立單檔與批次端點共用的安全回收服務。'''
+        target_store = dependencies.store
+        guard = dependencies.guard
+        return AudioTrashService(
+            store=target_store,
+            guard=guard,
+            trash=dependencies.active_trash_manager(),
+            scanner=dependencies.character_scanner(),
+            manager=dependencies.active_job_manager(),
+        )
     @router.get('/api/trash')
     def api_trash_list() -> JSONResponse:
         '''回傳回收站容量、batch 摘要與檔案明細。'''
@@ -66,60 +77,61 @@ def register_trash_routes(
         confirm_selected = payload.get('confirm_selected', False)
         if not isinstance(confirm_selected, bool):
             return JSONResponse(status_code=422, content={'message': 'confirm_selected 必須是布林值'})
-        target_store = store or csv_store
-        guard = path_guard or (
-            path_security
-            if target_store.root_dir == ROOT_DIR
-            else PathSecurity(target_store.root_dir)
-        )
         try:
-            audio_path = guard.resolve_audio(raw_path)
-        except UnsafePathError as error:
-            return JSONResponse(status_code=400, content={'message': str(error)})
-
-        try:
-            dependencies = single_audio_dependencies(target_store.root_dir, audio_path, target_store)
-        except (CsvValidationError, OSError, csv.Error) as error:
-            return JSONResponse(status_code=422, content={'message': f'無法檢查音檔引用：{error}'})
-        if dependencies['profile_characters']:
-            characters = '、'.join(dependencies['profile_characters'])
-            return JSONResponse(
-                status_code=409,
-                content={
-                    'code': 'profile_ref',
-                    'characters': dependencies['profile_characters'],
-                    'message': f'此檔為角色 {characters} 的參考音檔，請先更換參考音檔或刪除整個角色',
-                },
+            result = audio_trash_service().trash_single(
+                raw_path,
+                confirm_selected=confirm_selected,
             )
-        if dependencies['in_take_selection'] and not confirm_selected:
-            return JSONResponse(
-                status_code=409,
-                content={
-                    'code': 'take_selected',
-                    'requires_confirmation': True,
-                    'message': '此檔已列入 take_selection；再次確認後仍可移至回收站',
-                },
-            )
-
-        target_manager = active_job_manager()
-        target_trash = trash_store or (
-            trash_manager
-            if target_store.root_dir == ROOT_DIR
-            else TrashManager(target_store.root_dir)
-        )
-        try:
-            manifest = target_trash.move_file_to_daily_batch(audio_path)
-        except (TrashError, UnsafePathError, OSError) as error:
-            message = f'移至回收站失敗：{error}'
-            target_manager.write_webui_error(message)
+        except AudioTrashOperationError as error:
+            message = str(error)
+            active_job_manager().write_webui_error(message)
             return JSONResponse(status_code=500, content={'message': message})
+        if not result['moved']:
+            skipped = result['skipped'][0] if result['skipped'] else {
+                'reason': 'invalid_path',
+                'message': '音訊路徑無效',
+            }
+            if skipped['reason'] == 'profile_reference':
+                return JSONResponse(
+                    status_code=409,
+                    content={
+                        'code': 'profile_ref',
+                        'characters': skipped.get('characters', []),
+                        'message': skipped['message'],
+                    },
+                )
+            if skipped['reason'] == 'take_selected':
+                return JSONResponse(
+                    status_code=409,
+                    content={
+                        'code': 'take_selected',
+                        'requires_confirmation': True,
+                        'message': '此檔已列入 take_selection；再次確認後仍可移至回收站',
+                    },
+                )
+            return JSONResponse(status_code=400, content={'message': skipped['message']})
         return JSONResponse(
             {
-                'batch_id': manifest['batch_id'],
-                'path': normalized_project_path(target_store.root_dir, str(audio_path)),
-                'in_take_selection': dependencies['in_take_selection'],
+                'batch_id': result['batch_id'],
+                'path': result['moved'][0],
+                'in_take_selection': result['in_take_selection'],
+                'cache_invalidated': result['cache_invalidated'],
             }
         )
+
+    @router.post('/api/audio/trash/batch')
+    def api_audio_trash_batch(payload: dict[str, Any]) -> JSONResponse:
+        '''逐項驗證後，把所有合法音檔移入同一個可復原回收 batch。'''
+        try:
+            raw_paths = AudioTrashService.validate_batch_payload(payload)
+            result = audio_trash_service().trash_batch(raw_paths)
+        except AudioTrashRequestError as error:
+            return JSONResponse(status_code=error.status_code, content={'message': str(error)})
+        except AudioTrashOperationError as error:
+            message = str(error)
+            active_job_manager().write_webui_error(message)
+            return JSONResponse(status_code=500, content={'message': message})
+        return JSONResponse(result)
 
 
 def register_storage_routes(

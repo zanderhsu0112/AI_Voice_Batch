@@ -41,6 +41,15 @@
   }
   .audio-selection-bar[hidden] { display: none; }
   .audio-selection-bar b { white-space: nowrap; }
+  .audio-batch-skip-list {
+    display: grid; gap: 7px; max-height: min(52vh, 420px); overflow: auto;
+    min-width: min(620px, calc(100vw - 72px)); margin: 12px 0;
+  }
+  .audio-batch-skip-item {
+    display: grid; gap: 3px; padding: 9px 10px; border: 1px solid var(--line);
+    border-radius: 8px; background: var(--panel-2);
+  }
+  .audio-batch-skip-item .mono { overflow-wrap: anywhere; }
   @media (prefers-reduced-motion: reduce) {
     .audio-selection-bar { transition: none; }
   }

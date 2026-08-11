@@ -14,6 +14,7 @@ from webui.jobs import JobManager
 from webui.projects import ProjectStore, ProjectsError
 from webui.scan import AudioScanner
 from webui.security import AUDIO_SUFFIXES, UnsafePathError
+from webui.services.audio_trash import character_ids_for_audio_paths
 from webui.services.cache_invalidation import invalidate_character_caches
 from webui.services.workspace_scope import (
     character_ids_from_store,
@@ -513,13 +514,31 @@ class CharacterLifecycleService:
                     "target_project_id"
                 )
             report["membership_restored"] = membership_restored
-            invalidation = invalidate_character_caches(
-                self.scanner,
-                self.manager,
-                failure_log="回收站還原後清除掃描快取失敗",
-                character_ids=(str(report.get("character_id") or ""),),
+            restored_paths = [
+                str(item.get("path") or "")
+                for item in report.get("restored_files", [])
+                if isinstance(item, dict) and str(item.get("path") or "")
+            ]
+            restored_characters = (
+                (str(report.get("character_id") or ""),)
+                if report.get("character_id")
+                else character_ids_for_audio_paths(
+                    self.store.root_dir,
+                    restored_paths,
+                    self.store,
+                )
             )
-            report["cache_invalidated"] = invalidation.invalidated
+            if restored_characters:
+                invalidation = invalidate_character_caches(
+                    self.scanner,
+                    self.manager,
+                    failure_log="回收站還原後清除掃描快取失敗",
+                    character_ids=restored_characters,
+                )
+                report["cache_invalidated"] = invalidation.invalidated
+            else:
+                # 沒有音檔實際復原時，不可把局部操作升級為全域快取清除。
+                report["cache_invalidated"] = True
             return LifecycleResult(report)
         except (
             TrashError,

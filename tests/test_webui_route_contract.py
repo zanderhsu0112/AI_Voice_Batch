@@ -16,7 +16,8 @@ sys.path.insert(0, str(ROOT_DIR / 'src'))
 from webui.app import create_app
 
 
-OPENAPI_SHA256 = 'ba01aa73b61420df009027750fd0a1e0447622ceacc0a946d04c5b9aaa569126'
+# AudioSelect-P2：新增共用批次音訊回收端點後重新凍結。
+OPENAPI_SHA256 = '770d1b3130a0051aa044e4a17e3eaf968d7920bc7b634913e521797c404c2896'
 
 ROUTE_CONTRACT = (
     ('GET', '/', 'index'),
@@ -59,6 +60,7 @@ ROUTE_CONTRACT = (
     ('POST', '/api/trash/{batch_id}/purge', 'api_trash_purge'),
     ('POST', '/api/trash/clear', 'api_trash_clear'),
     ('POST', '/api/audio/trash', 'api_audio_trash'),
+    ('POST', '/api/audio/trash/batch', 'api_audio_trash_batch'),
     ('GET', '/api/logs/{name}', 'api_logs'),
     ('GET', '/api/settings', 'api_get_settings'),
     ('GET', '/api/engines', 'api_list_engines'),
@@ -131,5 +133,5 @@ def test_openapi_schema_is_byte_stable_under_sorted_json() -> None:
         separators=(',', ':'),
     )
 
-    assert len(schema['paths']) == 46
+    assert len(schema['paths']) == 47
     assert hashlib.sha256(serialized.encode('utf-8')).hexdigest() == OPENAPI_SHA256
