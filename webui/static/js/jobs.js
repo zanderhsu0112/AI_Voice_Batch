@@ -240,7 +240,11 @@ function acceptJobState(job) {
           setTimeout(() => $("#lines-gallery-zone")?.scrollIntoView({block: "start"}), 80);
         }},
       }[job.type] || null;
-      toast(`${JOB_LABELS[job.type] || job.type}已完成。`, "ok", 4000, nextStep);
+      const replacementJob = job.type === "production"
+        && ["replace_batch", "complete_replacement"].includes(job.generation_mode);
+      if (!replacementJob) {
+        toast(`${JOB_LABELS[job.type] || job.type}已完成。`, "ok", 4000, nextStep);
+      }
     }
     else if (job.state === "cancelled") toast("任務已取消。", "warn");
     else if (job.state === "failed") toast(`任務失敗：${job.error || "請查看日誌"}`, "err", 6500);
@@ -269,6 +273,9 @@ function acceptJobState(job) {
       loadProductionPlan();
       productionAuditionState.loaded = false;
       if (currentTab === "lines") loadProductionAudition(true);
+      if (typeof handleProductionBatchJobSettled === "function") {
+        handleProductionBatchJobSettled(job);
+      }
     }
     if (job.type === "test_one_line" && job.state === "done") refreshSmokePlayer(true);
   }

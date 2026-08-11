@@ -31,7 +31,7 @@ CSS_ASSETS = (
     'audio.css',
     'project-tree.css',
 )
-ORIGINAL_CSS_SHA256 = '582e1d56506c3d5fb96798fe1e134381e164eca3e9d68fbfd34d0f87be080d6d'
+ORIGINAL_CSS_SHA256 = '2d0c5a9a223db11d329628b3cfc3156edd6cdd5631bc3e067df147610d12423e'
 JS_ASSETS = (
     'core.js',
     'workspace-context.js',
@@ -45,7 +45,7 @@ JS_ASSETS = (
     'voice-workspace.js',
     'wizard.js',
 )
-JS_BUNDLE_SHA256 = '4ad6da8575286db3e9b8d41f7a0a1a78999cf5eb6990daa79cebec6c529c9acf'
+JS_BUNDLE_SHA256 = 'e80b87c39dcfa892096192d068cce8030d65df9d93a82d956a3baec5d5b16049'
 
 
 def test_static_mount_is_local_and_rejects_parent_traversal() -> None:
@@ -117,11 +117,11 @@ def test_webui_preserves_dom_ids_named_functions_and_fetch_calls() -> None:
         javascript,
     )
 
-    assert len(literal_ids) == 288
-    assert len(set(literal_ids)) == 284
+    assert len(literal_ids) == 295
+    assert len(set(literal_ids)) == 291
     assert duplicate_ids == {
         'wizard-progress-label',
         '${escapeAttr(project.project_id)}',
     }
-    assert len(named_functions) == 320
-    assert javascript.count('fetch(') == 65
+    assert len(named_functions) == 327
+    assert javascript.count('fetch(') == 71

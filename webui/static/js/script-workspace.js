@@ -164,6 +164,25 @@ function updateScriptDerived(editor) {
 const productionPlanState = {
   lines: new Map(), errorIds: new Set(), usedLineIds: new Set(), payload: null,
 };
+const productionBatchState = {
+  batches: [], replacementByLine: new Map(),
+};
+
+function acceptProductionBatches(payload) {
+  productionBatchState.batches = Array.isArray(payload?.batches) ? payload.batches : [];
+  productionBatchState.replacementByLine = new Map();
+  const visibleStatuses = new Set(["queued", "running", "replacing", "replacement_incomplete"]);
+  productionBatchState.batches.forEach(batch => {
+    const lineId = String(batch.line_id || "");
+    if (
+      batch.mode === "replace"
+      && visibleStatuses.has(batch.status)
+      && !productionBatchState.replacementByLine.has(lineId)
+    ) {
+      productionBatchState.replacementByLine.set(lineId, batch);
+    }
+  });
+}
 
 async function loadUsedLineIds() {
   // 從 production 紀錄收集歷史上生成過的 line_id：自動編號會避開這些號碼，
@@ -248,6 +267,20 @@ function renderScriptStatus(row) {
   const target = Number(plan.target_count ?? plan.take_count ?? 0);
   const active = Number(plan.active_count ?? plan.exists ?? 0);
   const missing = Number(plan.missing_count ?? plan.pending ?? 0);
+  const replacement = productionBatchState.replacementByLine.get(lineId);
+  if (replacement?.status === "replacement_incomplete") {
+    const requested = Number(replacement.requested_count || 0);
+    const successful = Number(replacement.successful_new_count || 0);
+    const remaining = Math.max(0, requested - successful);
+    return `<span class="replacement-incomplete"><b>⚠ 取代未完成</b>
+      <span>新版本 ${successful} / ${requested}・舊版本仍保留</span>
+      <button type="button" data-replacement-complete="${escapeAttr(replacement.batch_id)}">${remaining ? `補完 ${remaining} 個` : "重試安全回收"}</button>
+      <button type="button" data-replacement-cancel="${escapeAttr(replacement.batch_id)}">取消取代</button>
+      ${replacement.last_error ? `<span class="why">${escapeHtml(replacement.last_error)}</span>` : ""}</span>`;
+  }
+  if (replacement) {
+    return `<span class="profile-badge warn">取代批次進行中・舊版本仍保留</span>`;
+  }
   const regenerateButton = active > 0
     ? `<button type="button" class="line-regenerate-button" data-line-regenerate="${escapeAttr(lineId)}"
         title="保持正式音色與既有 takes，新增一批表演版本">再生成</button>`
@@ -300,7 +333,10 @@ async function toggleInlineTakes(button, lineId) {
   // G5：行內展開＝共用 take 卡的窄版變體；播放、下載、seek 與中繼資料行為均與畫廊一致。
   registerAudioItems(takes);
   cell.innerHTML = `<div class="inline-takes-toolbar"><span class="mono dim">${escapeHtml(lineId)}・${takes.length} takes</span>
-      <button type="button" class="line-regenerate-button" data-line-regenerate="${escapeAttr(lineId)}">再生成一批</button></div>
+      <span class="line-status-actions"><button type="button" class="line-regenerate-button" data-line-regenerate="${escapeAttr(lineId)}">再生成一批</button>
+      <details class="line-more-actions"><summary>更多 ▾</summary>
+        <button type="button" data-line-replace="${escapeAttr(lineId)}">取代現有 takes</button>
+      </details></span></div>
     <div class="production-takes">${takes.map(take => buildTakeCardHtml(take, {download: true})).join("")}</div>`;
   observeAuditionWaveforms();
 }
@@ -338,6 +374,34 @@ function openProductionRegenerateDialog(lineId) {
   dialog.showModal();
   $("#production-regenerate-count").focus();
   $("#production-regenerate-count").select();
+}
+
+function openProductionReplaceDialog(lineId) {
+  if (scriptEditor.dirty) {
+    toast("請先儲存台詞，再建立取代批次。", "warn");
+    return;
+  }
+  const row = scriptEditor.rows.find(item => String(item.line_id || "").trim() === lineId);
+  const plan = productionPlanState.lines.get(lineId);
+  const active = Number(plan?.active_count ?? plan?.exists ?? 0);
+  if (!row || !plan || active < 1) {
+    toast("此句目前沒有可取代的有效 take。", "warn");
+    return;
+  }
+  if (productionBatchState.replacementByLine.has(lineId)) {
+    toast("此句已有尚未關閉的取代批次。", "warn");
+    return;
+  }
+  const dialog = $("#production-replace-dialog");
+  dialog.dataset.lineId = lineId;
+  dialog.dataset.characterId = String(row.character_id || "").trim();
+  $("#production-replace-current").textContent = `目前有效：${active} 個 take`;
+  $("#production-replace-count").value = String(Math.max(1, Number(plan.target_count || row.take_count || 1)));
+  $("#production-replace-error").textContent = "";
+  $("#btn-production-replace-submit").disabled = false;
+  dialog.showModal();
+  $("#production-replace-count").focus();
+  $("#production-replace-count").select();
 }
 
 // 常駐預估（U2.4）：顯示在「生成」主按鈕旁，未定音角色可點擊直達選音。
@@ -436,13 +500,17 @@ async function loadProductionPlan() {
   $("#production-plan-summary").textContent = "正在重新預估…";
   $("#production-plan-detail").textContent = "載入預估中…";
   try {
-    const [response] = await Promise.all([
+    const [response, batchesResponse] = await Promise.all([
       fetch("/api/production/plan"),
+      fetch("/api/production/batches"),
       loadRecentErrorIds(),
       loadUsedLineIds(),
     ]);
     const payload = await response.json().catch(() => ({}));
+    const batchesPayload = await batchesResponse.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.message || payload.errors?.[0]?.message || `HTTP ${response.status}`);
+    if (!batchesResponse.ok) throw new Error(batchesPayload.message || `HTTP ${batchesResponse.status}`);
+    acceptProductionBatches(batchesPayload);
     productionPlanState.payload = payload;
     return renderProductionPlanScope(payload);
   } catch (error) {
@@ -560,6 +628,21 @@ const scriptEditor = new CsvEditor({
 });
 
 $("#script-editor").addEventListener("click", event => {
+  const completeButton = event.target.closest("[data-replacement-complete]");
+  if (completeButton) {
+    completeProductionReplacement(completeButton.dataset.replacementComplete);
+    return;
+  }
+  const cancelButton = event.target.closest("[data-replacement-cancel]");
+  if (cancelButton) {
+    cancelProductionReplacement(cancelButton.dataset.replacementCancel);
+    return;
+  }
+  const replaceButton = event.target.closest("[data-line-replace]");
+  if (replaceButton) {
+    openProductionReplaceDialog(replaceButton.dataset.lineReplace);
+    return;
+  }
   const regenerateButton = event.target.closest("[data-line-regenerate]");
   if (regenerateButton) {
     openProductionRegenerateDialog(regenerateButton.dataset.lineRegenerate);
@@ -573,6 +656,99 @@ $("#script-editor").addEventListener("click", event => {
   const takesButton = event.target.closest("[data-line-takes]");
   if (takesButton) toggleInlineTakes(takesButton, takesButton.dataset.lineTakes);
 });
+
+function showReplacementCompletedToast(batch) {
+  const oldCount = Array.isArray(batch.old_active_files) ? batch.old_active_files.length : 0;
+  const newCount = Number(batch.successful_new_count || batch.requested_count || 0);
+  toast(
+    `已用 ${newCount} 個新版本取代 ${oldCount} 個舊 takes。`,
+    "ok",
+    8000,
+    {label: "復原舊 takes", run: () => undoProductionReplacement(batch.batch_id)},
+  );
+}
+
+async function completeProductionReplacement(batchId) {
+  try {
+    const response = await fetch(`/api/production/batches/${encodeURIComponent(batchId)}/complete`, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({server: configuredComfyServer || detectedComfyServer}),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+    if (payload.job) {
+      acceptJobState(payload.job);
+      openJobDrawer();
+      toast("已開始補完取代批次；舊版本仍會保留到全部成功。", "ok");
+    } else if (payload.batch?.status === "replaced") {
+      showReplacementCompletedToast(payload.batch);
+    }
+    await loadProductionPlan();
+  } catch (error) {
+    toast(`無法補完取代：${error.message}`, "err", 6500);
+  }
+}
+
+async function cancelProductionReplacement(batchId) {
+  try {
+    const response = await fetch(`/api/production/batches/${encodeURIComponent(batchId)}/cancel`, {
+      method: "POST",
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+    toast("已取消取代；舊版本與已成功的新版本全部保留。", "ok", 6000);
+    await loadProductionPlan();
+    productionAuditionState.loaded = false;
+  } catch (error) {
+    toast(`無法取消取代：${error.message}`, "err", 6500);
+  }
+}
+
+async function undoProductionReplacement(batchId) {
+  try {
+    const response = await fetch(`/api/production/batches/${encodeURIComponent(batchId)}/undo`, {
+      method: "POST",
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+    if (!payload.complete) {
+      const conflicts = payload.restore?.file_conflicts?.length || 0;
+      throw new Error(`部分舊 take 無法復原${conflicts ? `（${conflicts} 個路徑衝突）` : ""}`);
+    }
+    toast("舊 takes 已安全復原；新版本也完整保留。", "ok", 6000);
+    productionAuditionState.loaded = false;
+    await loadProductionPlan();
+    if (currentTab === "lines") await loadProductionAudition(true);
+  } catch (error) {
+    toast(`復原舊 takes 失敗：${error.message}`, "err", 7000);
+  }
+}
+
+async function handleProductionBatchJobSettled(job) {
+  if (!job?.batch_id || !["replace_batch", "complete_replacement"].includes(job.generation_mode)) return;
+  try {
+    const response = await fetch(`/api/production/batches?line_id=${encodeURIComponent(job.line_id || "")}`);
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+    acceptProductionBatches(payload);
+    const batch = (payload.batches || []).find(item => item.batch_id === job.batch_id);
+    if (batch?.status === "replaced") showReplacementCompletedToast(batch);
+    else if (batch?.status === "replacement_incomplete") {
+      const remaining = Math.max(0, Number(batch.requested_count || 0) - Number(batch.successful_new_count || 0));
+      toast(
+        remaining
+          ? `取代未完成：還有 ${remaining} 個新版本待補；舊版本完全保留。`
+          : "新版本已完成，但舊版本尚未安全移入回收站；可按重試安全回收。",
+        "warn",
+        8000,
+      );
+    }
+    if (scriptEditor.columns.length) scriptEditor.refreshDerived();
+  } catch (error) {
+    toast(`讀取取代結果失敗：${error.message}`, "err", 6500);
+  }
+}
 
 $("#production-regenerate-count").addEventListener("input", updateProductionRegeneratePreview);
 $("#btn-production-regenerate-cancel").addEventListener("click", () => {
@@ -617,6 +793,45 @@ $("#production-regenerate-form").addEventListener("submit", async event => {
     );
   } catch (error) {
     $("#production-regenerate-error").textContent = error.message;
+    submit.disabled = false;
+  }
+});
+
+$("#btn-production-replace-cancel").addEventListener("click", () => {
+  $("#production-replace-dialog").close();
+});
+$("#production-replace-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const dialog = $("#production-replace-dialog");
+  const count = Number.parseInt($("#production-replace-count").value, 10);
+  if (!Number.isInteger(count) || count < 1 || count > 1000) {
+    $("#production-replace-error").textContent = "取代批次數量必須介於 1 與 1000。";
+    return;
+  }
+  const submit = $("#btn-production-replace-submit");
+  submit.disabled = true;
+  $("#production-replace-error").textContent = "";
+  try {
+    const response = await fetch("/api/production/batches", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        mode: "replace_batch",
+        line_id: dialog.dataset.lineId,
+        character_id: dialog.dataset.characterId,
+        requested_count: count,
+        server: configuredComfyServer || detectedComfyServer,
+      }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+    dialog.close();
+    acceptJobState(payload.job);
+    openJobDrawer();
+    toast("已開始取代批次；舊 takes 會保留到所有新版本完整成功。", "ok", 6500);
+    await loadProductionPlan();
+  } catch (error) {
+    $("#production-replace-error").textContent = error.message;
     submit.disabled = false;
   }
 });

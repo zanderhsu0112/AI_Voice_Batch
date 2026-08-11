@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT_DIR / 'src'))
 from webui.app import create_app
 
 
-OPENAPI_SHA256 = 'f6cc9f9c7aeaabecdc3582c9159c947d9125b02adb4fb7f5e5de0bcd4679de0f'
+OPENAPI_SHA256 = 'ba01aa73b61420df009027750fd0a1e0447622ceacc0a946d04c5b9aaa569126'
 
 ROUTE_CONTRACT = (
     ('GET', '/', 'index'),
@@ -37,6 +37,21 @@ ROUTE_CONTRACT = (
     ('GET', '/api/production/plan', 'api_production_plan'),
     ('GET', '/api/production/batches', 'api_production_batches'),
     ('POST', '/api/production/batches', 'api_start_production_batch'),
+    (
+        'POST',
+        '/api/production/batches/{batch_id}/complete',
+        'api_complete_production_replacement',
+    ),
+    (
+        'POST',
+        '/api/production/batches/{batch_id}/cancel',
+        'api_cancel_production_replacement',
+    ),
+    (
+        'POST',
+        '/api/production/batches/{batch_id}/undo',
+        'api_undo_production_replacement',
+    ),
     ('GET', '/api/character/{name}/impact', 'api_character_impact'),
     ('POST', '/api/character/{name}/delete', 'api_character_delete'),
     ('POST', '/api/trash/{batch_id}/restore', 'api_trash_restore'),
@@ -116,5 +131,5 @@ def test_openapi_schema_is_byte_stable_under_sorted_json() -> None:
         separators=(',', ':'),
     )
 
-    assert len(schema['paths']) == 43
+    assert len(schema['paths']) == 46
     assert hashlib.sha256(serialized.encode('utf-8')).hexdigest() == OPENAPI_SHA256

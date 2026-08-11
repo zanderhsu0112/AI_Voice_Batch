@@ -323,13 +323,62 @@ class ProductionBatchStore:
 
         return self._mutate(mutate)
 
+    def mark_replacement_incomplete(
+        self,
+        batch_id: str,
+        error: str,
+        *,
+        recovery_paths: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """在生成或舊檔回收未完整結束時保留 transaction，供補完或人工復原。"""
+        return self.update(
+            batch_id,
+            {
+                "status": "replacement_incomplete",
+                "last_error": str(error),
+                "trash_recovery_required": list(recovery_paths or []),
+            },
+            allowed_statuses={
+                "queued",
+                "running",
+                "replacing",
+                "replacement_incomplete",
+            },
+        )
+
+    def mark_replaced(self, batch_id: str, trash_batch_id: str) -> dict[str, Any]:
+        """只在 snapshot 已完整進入單一 trash batch 後關閉 replacement。"""
+        return self.update(
+            batch_id,
+            {
+                "status": "replaced",
+                "trash_batch_id": str(trash_batch_id),
+                "replaced_at": utc_now(),
+                "last_error": "",
+                "trash_recovery_required": [],
+            },
+            allowed_statuses={"replacing", "replacement_incomplete"},
+        )
+
+    def mark_replacement_undone(self, batch_id: str) -> dict[str, Any]:
+        """記錄舊 takes 已由既有 trash restore 復原；新 takes 仍保留。"""
+        return self.update(
+            batch_id,
+            {
+                "status": "replaced_undone",
+                "undone_at": utc_now(),
+                "last_error": "",
+            },
+            allowed_statuses={"replaced"},
+        )
+
     def recover_interrupted(self, batch_id: str, *, cancelled: bool, error: str = "") -> dict[str, Any]:
         """父行程在子行程中斷後收斂仍卡在 queued/running 的 state。"""
         def mutate(payload: dict[str, Any]) -> dict[str, Any]:
             """已由子行程正常完成的 closed state 保持不變。"""
             batch = self._find(payload, batch_id)
             status = str(batch.get("status") or "")
-            if status not in {"queued", "running"}:
+            if status not in {"queued", "running", "replacing"}:
                 return batch
             takes = batch.get("takes") if isinstance(batch.get("takes"), list) else []
             success_count = sum(entry.get("status") == "success" for entry in takes)

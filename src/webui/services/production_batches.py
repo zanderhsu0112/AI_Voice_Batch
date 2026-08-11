@@ -17,6 +17,8 @@ from production_takes import ProductionTakeIndex
 from webui.csv_store import CsvStore
 from webui.jobs import JobManager
 from webui.security import PathSecurity, UnsafePathError
+from webui.services.production_replacement import finalize_replacement
+from webui.trash import TrashManager, sha256_file
 
 
 class ProductionBatchRequestError(RuntimeError):
@@ -32,7 +34,7 @@ class StartedProductionBatch:
     """回傳已持久化 batch 與既有 JobManager snapshot。"""
 
     batch: dict[str, Any]
-    job: dict[str, Any]
+    job: dict[str, Any] | None
 
 
 class ProductionBatchService:
@@ -44,10 +46,12 @@ class ProductionBatchService:
         store: CsvStore,
         manager: JobManager,
         batch_store: ProductionBatchStore | None = None,
+        trash_manager: TrashManager | None = None,
     ) -> None:
         self.store = store
         self.manager = manager
         self.batch_store = batch_store or ProductionBatchStore(store.root_dir)
+        self.trash_manager = trash_manager or TrashManager(store.root_dir)
         self.path_guard = PathSecurity(store.root_dir)
 
     @staticmethod
@@ -108,14 +112,15 @@ class ProductionBatchService:
             ) from error
         return script_rows, line, profile
 
-    def _build_append_record(
+    def _build_record(
         self,
         *,
         line_id: str,
         character_id: str,
         requested_count: int,
+        mode: str,
     ) -> dict[str, Any]:
-        """建立 append batch reservation 與 fresh seed trace，但不搬移任何舊 take。"""
+        """建立 append／replace reservation；replace 同時凍結當下舊 take 精確快照。"""
         script_rows, line, profile = self._line_and_profile(line_id, character_id)
         take_index = ProductionTakeIndex(self.store.root_dir, script_rows)
         take_plan = take_index.line_plan(line)
@@ -144,9 +149,26 @@ class ProductionBatchService:
                     "error": "",
                 }
             )
+        old_active_files: list[dict[str, Any]] = []
+        if mode == "replace":
+            for active_take in take_plan.active_takes:
+                path = active_take.path
+                if path.is_symlink() or not path.is_file():
+                    raise ProductionBatchRequestError(
+                        "無法建立安全的舊 take snapshot",
+                        status_code=409,
+                    )
+                old_active_files.append(
+                    {
+                        "take_number": active_take.take_number,
+                        "path": path.relative_to(self.store.root_dir).as_posix(),
+                        "sha256": sha256_file(path),
+                        "size": path.stat().st_size,
+                    }
+                )
         return {
             "batch_id": batch_id,
-            "mode": "append",
+            "mode": mode,
             "status": "queued",
             "line_id": str(line.get("line_id") or "").strip(),
             "character_id": str(line.get("character_id") or "").strip(),
@@ -175,54 +197,205 @@ class ProductionBatchService:
                     "engine",
                 )
             },
-            "old_active_files": [],
+            "old_active_paths": [item["path"] for item in old_active_files],
+            "old_active_files": old_active_files,
             "trash_batch_id": "",
         }
+
+    async def _create_and_start(
+        self,
+        record: Mapping[str, Any],
+        payload: Mapping[str, Any],
+        *,
+        generation_mode: str,
+    ) -> StartedProductionBatch:
+        """原子建立 reservation 後交給既有單任務 JobManager；啟動失敗即關閉 reservation。"""
+        try:
+            batch = self.batch_store.create(record)
+        except ProductionBatchStateError as error:
+            raise ProductionBatchRequestError(str(error), status_code=409) from error
+        try:
+            job = await self.manager.start(
+                "production",
+                str(payload.get("server") or "").strip(),
+                str(batch.get("character_id") or ""),
+                {
+                    "character_ids": [str(batch.get("character_id") or "")],
+                    "batch_id": batch["batch_id"],
+                    "generation_mode": generation_mode,
+                    "line_id": str(batch.get("line_id") or ""),
+                    "requested_count": int(batch.get("requested_count") or 0),
+                },
+            )
+        except Exception as error:
+            # 啟動前失敗不刪 state；關閉 reservation 並保留可追溯原因。
+            self.batch_store.cancel(
+                str(batch["batch_id"]),
+                reason=f"生成任務未啟動：{error}",
+            )
+            raise
+        return StartedProductionBatch(
+            batch=self.batch_store.get(str(batch["batch_id"])),
+            job=job,
+        )
+
+    @staticmethod
+    def _batch_identity(payload: Mapping[str, Any]) -> tuple[str, str, int]:
+        """抽出建立新 batch 共用的 line、角色與臨時數量。"""
+        line_id = str(payload.get("line_id") or "").strip()
+        character_id = str(payload.get("character_id") or "").strip()
+        if not line_id or not character_id:
+            raise ProductionBatchRequestError("line_id 與 character_id 不可為空")
+        return line_id, character_id, ProductionBatchService._requested_count(
+            payload.get("requested_count")
+        )
 
     async def start_append(
         self,
         payload: Mapping[str, Any],
     ) -> StartedProductionBatch:
         """持久化 append reservation 後，以既有單任務 JobManager 啟動子行程。"""
-        line_id = str(payload.get("line_id") or "").strip()
-        character_id = str(payload.get("character_id") or "").strip()
-        if not line_id or not character_id:
-            raise ProductionBatchRequestError("line_id 與 character_id 不可為空")
-        requested_count = self._requested_count(payload.get("requested_count"))
+        line_id, character_id, requested_count = self._batch_identity(payload)
         mode = str(payload.get("mode") or "append_batch").strip()
         if mode not in {"append", "append_batch"}:
             raise ProductionBatchRequestError("目前此端點只接受 append_batch mode")
-        record = self._build_append_record(
+        record = self._build_record(
             line_id=line_id,
             character_id=character_id,
             requested_count=requested_count,
+            mode="append",
         )
-        try:
-            batch = self.batch_store.create(record)
-        except ProductionBatchStateError as error:
-            raise ProductionBatchRequestError(str(error), status_code=409) from error
+        return await self._create_and_start(
+            record,
+            payload,
+            generation_mode="append_batch",
+        )
 
+    async def start_replace(
+        self,
+        payload: Mapping[str, Any],
+    ) -> StartedProductionBatch:
+        """建立精確 old snapshot，再生成新高號 takes；此時完全不移動舊檔。"""
+        line_id, character_id, requested_count = self._batch_identity(payload)
+        mode = str(payload.get("mode") or "replace_batch").strip()
+        if mode not in {"replace", "replace_batch"}:
+            raise ProductionBatchRequestError("此操作只接受 replace_batch mode")
+        record = self._build_record(
+            line_id=line_id,
+            character_id=character_id,
+            requested_count=requested_count,
+            mode="replace",
+        )
+        return await self._create_and_start(
+            record,
+            payload,
+            generation_mode="replace_batch",
+        )
+
+    async def start(self, payload: Mapping[str, Any]) -> StartedProductionBatch:
+        """依明確 mode 分派 append／replace，不改普通 production endpoint。"""
+        mode = str(payload.get("mode") or "append_batch").strip()
+        if mode in {"append", "append_batch"}:
+            return await self.start_append(payload)
+        if mode in {"replace", "replace_batch"}:
+            return await self.start_replace(payload)
+        raise ProductionBatchRequestError("不支援的 production batch mode")
+
+    async def complete_replacement(
+        self,
+        batch_id: str,
+        payload: Mapping[str, Any],
+    ) -> StartedProductionBatch:
+        """以同一 batch、原 reserved take 與 seed 補齊失敗項目，再重試 trash transaction。"""
+        try:
+            batch = self.batch_store.get(batch_id)
+        except ProductionBatchStateError as error:
+            raise ProductionBatchRequestError(str(error), status_code=404) from error
+        if batch.get("mode") != "replace" or batch.get("status") != "replacement_incomplete":
+            raise ProductionBatchRequestError("此 replacement 目前不可補完", status_code=409)
+        if run_pipeline.active_engine_name() != str(batch.get("engine") or ""):
+            raise ProductionBatchRequestError("active engine 已變更，無法安全補完", status_code=409)
+        self._line_and_profile(
+            str(batch.get("line_id") or ""),
+            str(batch.get("character_id") or ""),
+        )
+        pending = [
+            item
+            for item in (batch.get("takes") or [])
+            if isinstance(item, Mapping) and item.get("status") != "success"
+        ]
+        if not pending:
+            try:
+                self.batch_store.update(
+                    batch_id,
+                    {"status": "replacing", "last_error": ""},
+                    allowed_statuses={"replacement_incomplete"},
+                )
+                finished = finalize_replacement(
+                    self.store.root_dir,
+                    batch_id,
+                    trash_manager=self.trash_manager,
+                    batch_store=self.batch_store,
+                )
+            except Exception as error:
+                raise ProductionBatchRequestError(str(error), status_code=409) from error
+            return StartedProductionBatch(batch=finished, job=None)
         try:
             job = await self.manager.start(
                 "production",
                 str(payload.get("server") or "").strip(),
-                character_id,
+                str(batch.get("character_id") or ""),
                 {
-                    "character_ids": [character_id],
-                    "batch_id": batch["batch_id"],
-                    "generation_mode": "append_batch",
-                    "line_id": line_id,
-                    "requested_count": requested_count,
+                    "character_ids": [str(batch.get("character_id") or "")],
+                    "batch_id": batch_id,
+                    "generation_mode": "complete_replacement",
+                    "line_id": str(batch.get("line_id") or ""),
+                    "requested_count": len(pending),
                 },
             )
-        except Exception as error:
-            # 啟動前失敗不刪 state；關閉 reservation 並保留可追溯原因。
-            self.batch_store.cancel(
-                batch["batch_id"],
-                reason=f"生成任務未啟動：{error}",
-            )
-            raise
-        return StartedProductionBatch(batch=self.batch_store.get(batch["batch_id"]), job=job)
+        except ProductionBatchStateError as error:
+            raise ProductionBatchRequestError(str(error), status_code=409) from error
+        return StartedProductionBatch(batch=self.batch_store.get(batch_id), job=job)
+
+    def cancel_replacement(self, batch_id: str) -> dict[str, Any]:
+        """關閉 pending transaction；舊 snapshot 與已成功新 takes 全數留在 active。"""
+        try:
+            batch = self.batch_store.get(batch_id)
+        except ProductionBatchStateError as error:
+            raise ProductionBatchRequestError(str(error), status_code=404) from error
+        if batch.get("mode") != "replace":
+            raise ProductionBatchRequestError("指定 batch 不是 replacement", status_code=409)
+        current = self.manager.current()
+        if current.get("batch_id") == batch_id and current.get("state") in {"running", "cancelling"}:
+            raise ProductionBatchRequestError("請先取消目前生成任務，再取消取代", status_code=409)
+        try:
+            return self.batch_store.cancel(batch_id, reason="使用者取消取代")
+        except ProductionBatchStateError as error:
+            raise ProductionBatchRequestError(str(error), status_code=409) from error
+
+    def undo_replacement(self, batch_id: str) -> dict[str, Any]:
+        """沿用 trash restore 復原舊 takes；新 takes 不動，也不重新啟動 replacement。"""
+        try:
+            batch = self.batch_store.get(batch_id)
+        except ProductionBatchStateError as error:
+            raise ProductionBatchRequestError(str(error), status_code=404) from error
+        if batch.get("mode") != "replace" or batch.get("status") != "replaced":
+            raise ProductionBatchRequestError("此 replacement 目前不可復原舊 takes", status_code=409)
+        trash_batch_id = str(batch.get("trash_batch_id") or "")
+        old_paths = [
+            str(item.get("path") or "")
+            for item in (batch.get("old_active_files") or [])
+            if isinstance(item, Mapping)
+        ]
+        report = self.trash_manager.restore_batch(
+            trash_batch_id,
+            self.store,
+            source_paths=old_paths,
+        )
+        states = self.trash_manager.file_states(old_paths)
+        complete = bool(old_paths) and all(state == "available" for state in states.values())
+        final_batch = self.batch_store.mark_replacement_undone(batch_id) if complete else batch
+        return {"batch": final_batch, "restore": report, "complete": complete}
 
     def list(self, *, line_id: str = "") -> list[dict[str, Any]]:
         """供 reload 後查詢 batch trace；一般 UI 只取需要的摘要欄位。"""

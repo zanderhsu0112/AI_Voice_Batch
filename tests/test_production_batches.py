@@ -16,12 +16,21 @@ sys.path.insert(0, str(ROOT_DIR / "src"))
 
 import batch_generate_from_profile as production
 import run_pipeline
+import webui.trash as trash_module
 from pipeline_common import build_production_filename, build_production_seed
 from production_batches import ProductionBatchStateError, ProductionBatchStore
 from webui.app import create_app
 from webui.csv_store import CsvStore
 from webui.jobs import JobManager
-from webui.services.production_batches import ProductionBatchService
+from webui.services.production_batches import (
+    ProductionBatchRequestError,
+    ProductionBatchService,
+)
+from webui.services.production_replacement import (
+    ProductionReplacementError,
+    finalize_replacement,
+)
+from webui.trash import TrashManager
 
 
 def _line(line_id: str = "L001") -> dict[str, str]:
@@ -94,6 +103,10 @@ class _FakeManager:
     def write_webui_error(self, message: str) -> None:
         """保存 API 非預期錯誤供斷言。"""
         self.errors.append(message)
+
+    def current(self) -> dict[str, object]:
+        """提供 replacement cancel 所需的既有 job snapshot 契約。"""
+        return {"id": "", "state": "idle", "batch_id": ""}
 
 
 def test_append_batch_reserves_fresh_takes_without_mutating_inputs(
@@ -313,3 +326,351 @@ def test_production_batch_api_returns_persisted_batch(
     listed = client.get("/api/production/batches", params={"line_id": "L001"})
     assert listed.status_code == 200
     assert [item["batch_id"] for item in listed.json()["batches"]] == [batch["batch_id"]]
+
+
+async def _start_replace_fixture(
+    root: Path,
+    manager: _FakeManager,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    requested_count: int = 3,
+) -> tuple[CsvStore, ProductionBatchStore, dict[str, object], list[Path]]:
+    """建立含 Take 2/5/6/7/8 的 replacement snapshot，但不啟動真子程序。"""
+    store = _prepare_csv(root)
+    line = _line()
+    old_paths = [_active_take(root, line, number) for number in (2, 5, 6, 7, 8)]
+    monkeypatch.setattr(run_pipeline, "active_engine_name", lambda: "qwen3_comfy")
+    started = await ProductionBatchService(store=store, manager=manager).start_replace(
+        {
+            "mode": "replace_batch",
+            "line_id": "L001",
+            "character_id": "AKI",
+            "requested_count": requested_count,
+        }
+    )
+    return store, ProductionBatchStore(root), started.batch, old_paths
+
+
+def _record_replacement_results(
+    root: Path,
+    batch_store: ProductionBatchStore,
+    batch: dict[str, object],
+    *,
+    successful_numbers: set[int],
+) -> dict[str, object]:
+    """依 reservation 建立隔離新 WAV，並把其餘項目記為生成失敗。"""
+    batch_id = str(batch["batch_id"])
+    batch_store.mark_running(batch_id)
+    for item in batch["takes"]:
+        number = int(item["take_number"])
+        path = root / str(item["output_path"])
+        if number in successful_numbers:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(f"new-{number}".encode("ascii"))
+            batch_store.record_take_success(
+                batch_id,
+                number,
+                str(item["output_path"]),
+                int(item["seed"]),
+            )
+        else:
+            batch_store.record_take_failure(batch_id, number, "模擬生成失敗")
+    return batch_store.finish_generation(batch_id)
+
+
+def test_complete_replace_moves_exact_snapshot_to_one_trash_batch(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """完整成功後 active 只剩 Take 9～11，舊 2/5/6/7/8 同批進回收站。"""
+    manager = _FakeManager()
+    store, batch_store, batch, old_paths = asyncio.run(
+        _start_replace_fixture(tmp_path, manager, monkeypatch)
+    )
+    assert batch["reserved_take_numbers"] == [9, 10, 11]
+    assert [item["take_number"] for item in batch["old_active_files"]] == [2, 5, 6, 7, 8]
+    finished = _record_replacement_results(
+        tmp_path,
+        batch_store,
+        batch,
+        successful_numbers={9, 10, 11},
+    )
+    assert finished["status"] == "replacing"
+
+    final = finalize_replacement(
+        tmp_path,
+        str(batch["batch_id"]),
+        trash_manager=TrashManager(tmp_path),
+        batch_store=batch_store,
+    )
+
+    assert final["status"] == "replaced"
+    assert all(not path.exists() for path in old_paths)
+    new_paths = [tmp_path / str(item["output_path"]) for item in batch["takes"]]
+    assert all(path.is_file() for path in new_paths)
+    trash = TrashManager(tmp_path).list_batches()["batches"]
+    replacement_batches = [item for item in trash if item["batch_id"] == final["trash_batch_id"]]
+    assert len(replacement_batches) == 1
+    assert replacement_batches[0]["file_count"] == 5
+    assert {item["source_path"] for item in replacement_batches[0]["files"]} == {
+        path.relative_to(tmp_path).as_posix() for path in old_paths
+    }
+    assert store.path("script").is_file()
+
+
+def test_partial_replace_preserves_old_and_successful_new_takes(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """9、10 成功而 11 失敗時，舊 snapshot 完全不動並可於 restart 後辨識。"""
+    manager = _FakeManager()
+    _store, batch_store, batch, old_paths = asyncio.run(
+        _start_replace_fixture(tmp_path, manager, monkeypatch)
+    )
+    final = _record_replacement_results(
+        tmp_path,
+        batch_store,
+        batch,
+        successful_numbers={9, 10},
+    )
+
+    assert final["status"] == "replacement_incomplete"
+    assert final["successful_new_count"] == 2
+    assert final["failed_take_numbers"] == [11]
+    assert all(path.is_file() for path in old_paths)
+    assert (tmp_path / str(batch["takes"][0]["output_path"])).is_file()
+    assert (tmp_path / str(batch["takes"][1]["output_path"])).is_file()
+    assert not (tmp_path / str(batch["takes"][2]["output_path"])).exists()
+    assert ProductionBatchStore(tmp_path).get(str(batch["batch_id"]))["status"] == "replacement_incomplete"
+    assert TrashManager(tmp_path).list_batches()["batch_count"] == 0
+
+
+def test_complete_replacement_reuses_same_failed_reservation_and_seed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """補完只重試 Take 11，batch identity 與建立時 seed 不變。"""
+    manager = _FakeManager()
+    store, batch_store, batch, _old_paths = asyncio.run(
+        _start_replace_fixture(tmp_path, manager, monkeypatch)
+    )
+    _record_replacement_results(
+        tmp_path,
+        batch_store,
+        batch,
+        successful_numbers={9, 10},
+    )
+    original_seed = int(batch["takes"][2]["seed"])
+
+    started = asyncio.run(
+        ProductionBatchService(
+            store=store,
+            manager=manager,
+            batch_store=batch_store,
+        ).complete_replacement(str(batch["batch_id"]), {})
+    )
+
+    assert started.batch["batch_id"] == batch["batch_id"]
+    assert manager.options["batch_id"] == batch["batch_id"]
+    assert manager.options["generation_mode"] == "complete_replacement"
+    assert manager.options["requested_count"] == 1
+    assert started.batch["takes"][2]["take_number"] == 11
+    assert started.batch["takes"][2]["seed"] == original_seed
+
+
+def test_cancel_replacement_keeps_old_and_successful_new_takes(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """取消 incomplete replacement 只關閉 state，不改 take_count、舊檔或成功新檔。"""
+    manager = _FakeManager()
+    store, batch_store, batch, old_paths = asyncio.run(
+        _start_replace_fixture(tmp_path, manager, monkeypatch)
+    )
+    _record_replacement_results(
+        tmp_path,
+        batch_store,
+        batch,
+        successful_numbers={9, 10},
+    )
+    script_before = store.path("script").read_bytes()
+    service = ProductionBatchService(
+        store=store,
+        manager=manager,
+        batch_store=batch_store,
+    )
+
+    cancelled = service.cancel_replacement(str(batch["batch_id"]))
+
+    assert cancelled["status"] == "cancelled"
+    assert all(path.is_file() for path in old_paths)
+    assert all((tmp_path / str(item["output_path"])).is_file() for item in batch["takes"][:2])
+    assert store.path("script").read_bytes() == script_before
+
+
+def test_replacement_trash_failure_rolls_back_all_old_files(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """第二個舊檔移動失敗時，第一個必須搬回；state 不可標成 replaced。"""
+    manager = _FakeManager()
+    _store, batch_store, batch, old_paths = asyncio.run(
+        _start_replace_fixture(tmp_path, manager, monkeypatch)
+    )
+    _record_replacement_results(
+        tmp_path,
+        batch_store,
+        batch,
+        successful_numbers={9, 10, 11},
+    )
+    real_move = trash_module.shutil.move
+    failed_once = False
+
+    def flaky_move(source: str, destination: str) -> str:
+        """只在第二個舊 take 第一次前進移動時拋錯，允許 rollback 正常執行。"""
+        nonlocal failed_once
+        source_path = Path(source)
+        if source_path == old_paths[1] and not failed_once:
+            failed_once = True
+            raise OSError("模擬 trash move 失敗")
+        return real_move(source, destination)
+
+    monkeypatch.setattr(trash_module.shutil, "move", flaky_move)
+    with pytest.raises(ProductionReplacementError):
+        finalize_replacement(
+            tmp_path,
+            str(batch["batch_id"]),
+            trash_manager=TrashManager(tmp_path),
+            batch_store=batch_store,
+        )
+
+    assert all(path.is_file() for path in old_paths)
+    assert batch_store.get(str(batch["batch_id"]))["status"] == "replacement_incomplete"
+    assert batch_store.get(str(batch["batch_id"]))["trash_batch_id"] == ""
+
+
+def test_changed_old_snapshot_blocks_replacement_before_any_move(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """舊檔內容在 transaction 期間變更時，全部 snapshot 留在 active 並阻斷完成。"""
+    manager = _FakeManager()
+    _store, batch_store, batch, old_paths = asyncio.run(
+        _start_replace_fixture(tmp_path, manager, monkeypatch)
+    )
+    _record_replacement_results(
+        tmp_path,
+        batch_store,
+        batch,
+        successful_numbers={9, 10, 11},
+    )
+    changed_snapshot = [dict(item) for item in batch["old_active_files"]]
+    changed_snapshot[2]["sha256"] = "0" * 64
+    batch_store.update(
+        str(batch["batch_id"]),
+        {"old_active_files": changed_snapshot},
+        allowed_statuses={"replacing"},
+    )
+
+    with pytest.raises(ProductionReplacementError):
+        finalize_replacement(
+            tmp_path,
+            str(batch["batch_id"]),
+            batch_store=batch_store,
+        )
+
+    assert all(path.is_file() for path in old_paths)
+    assert batch_store.get(str(batch["batch_id"]))["status"] == "replacement_incomplete"
+
+
+def test_replacement_undo_restores_old_and_keeps_new_takes(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Undo 沿用 trash restore：舊 takes 回原位，新 Takes 9～11 全部保留。"""
+    manager = _FakeManager()
+    store, batch_store, batch, old_paths = asyncio.run(
+        _start_replace_fixture(tmp_path, manager, monkeypatch)
+    )
+    _record_replacement_results(
+        tmp_path,
+        batch_store,
+        batch,
+        successful_numbers={9, 10, 11},
+    )
+    finalize_replacement(
+        tmp_path,
+        str(batch["batch_id"]),
+        batch_store=batch_store,
+    )
+    service = ProductionBatchService(
+        store=store,
+        manager=manager,
+        batch_store=batch_store,
+        trash_manager=TrashManager(tmp_path),
+    )
+
+    undone = service.undo_replacement(str(batch["batch_id"]))
+
+    assert undone["complete"] is True
+    assert undone["batch"]["status"] == "replaced_undone"
+    assert all(path.is_file() for path in old_paths)
+    assert all((tmp_path / str(item["output_path"])).is_file() for item in batch["takes"])
+
+
+def test_open_replacement_blocks_second_batch_on_same_line(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """同一 line 的 replace active 時，第二個 replace 或 append 都被 state store 阻擋。"""
+    manager = _FakeManager()
+    store, _batch_store, _batch, _old_paths = asyncio.run(
+        _start_replace_fixture(tmp_path, manager, monkeypatch)
+    )
+    service = ProductionBatchService(store=store, manager=manager)
+    payload = {
+        "line_id": "L001",
+        "character_id": "AKI",
+        "requested_count": 1,
+    }
+
+    with pytest.raises(ProductionBatchRequestError):
+        asyncio.run(service.start_replace({**payload, "mode": "replace_batch"}))
+    with pytest.raises(ProductionBatchRequestError):
+        asyncio.run(service.start_append({**payload, "mode": "append_batch"}))
+
+
+def test_replace_api_dispatch_and_cancel_keep_snapshot_active(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """REST mode=replace_batch 建立 snapshot；取消 route 只關 state，不搬任何舊 WAV。"""
+    store = _prepare_csv(tmp_path)
+    old_paths = [_active_take(tmp_path, _line(), number) for number in (2, 5)]
+    manager = _FakeManager()
+    monkeypatch.setattr(run_pipeline, "active_engine_name", lambda: "qwen3_comfy")
+    client = TestClient(
+        create_app(
+            store=store,
+            manager=manager,
+            trash_store=TrashManager(tmp_path),
+        )
+    )
+
+    started = client.post(
+        "/api/production/batches",
+        json={
+            "mode": "replace_batch",
+            "line_id": "L001",
+            "character_id": "AKI",
+            "requested_count": 2,
+        },
+    )
+    assert started.status_code == 202
+    batch = started.json()["batch"]
+    cancelled = client.post(f"/api/production/batches/{batch['batch_id']}/cancel")
+
+    assert cancelled.status_code == 200
+    assert cancelled.json()["batch"]["status"] == "cancelled"
+    assert all(path.is_file() for path in old_paths)
+    assert TrashManager(tmp_path).list_batches()["batch_count"] == 0

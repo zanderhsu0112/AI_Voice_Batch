@@ -114,6 +114,7 @@ def register_production_routes(
         service = ProductionBatchService(
             store=target_store,
             manager=dependencies.active_job_manager(),
+            trash_manager=dependencies.active_trash_manager(),
         )
         try:
             batches = service.list(line_id=line_id)
@@ -131,9 +132,13 @@ def register_production_routes(
         '''建立單句 append batch；普通 production job API 的補缺語意保持不變。'''
         target_store = store or csv_store
         manager = dependencies.active_job_manager()
-        service = ProductionBatchService(store=target_store, manager=manager)
+        service = ProductionBatchService(
+            store=target_store,
+            manager=manager,
+            trash_manager=dependencies.active_trash_manager(),
+        )
         try:
-            started = await service.start_append(payload or {})
+            started = await service.start(payload or {})
         except ProductionBatchRequestError as error:
             return JSONResponse(
                 status_code=error.status_code,
@@ -155,3 +160,64 @@ def register_production_routes(
             status_code=202,
             content={'batch': started.batch, 'job': started.job},
         )
+
+    @router.post('/api/production/batches/{batch_id}/complete')
+    async def api_complete_production_replacement(
+        batch_id: str,
+        payload: dict[str, Any] | None = None,
+    ) -> JSONResponse:
+        '''補完同一 replacement 的失敗 reservation；全數成功後才回收舊 snapshot。'''
+        target_store = store or csv_store
+        manager = dependencies.active_job_manager()
+        service = ProductionBatchService(
+            store=target_store,
+            manager=manager,
+            trash_manager=dependencies.active_trash_manager(),
+        )
+        try:
+            started = await service.complete_replacement(batch_id, payload or {})
+        except ProductionBatchRequestError as error:
+            return JSONResponse(status_code=error.status_code, content={'message': str(error)})
+        except (JobConflictError, JobPayloadError) as error:
+            return JSONResponse(status_code=409, content={'message': str(error)})
+        except Exception as error:
+            manager.write_webui_error(f'補完 production replacement 失敗：{error}')
+            return JSONResponse(status_code=500, content={'message': str(error)})
+        return JSONResponse(
+            status_code=202 if started.job is not None else 200,
+            content={'batch': started.batch, 'job': started.job},
+        )
+
+    @router.post('/api/production/batches/{batch_id}/cancel')
+    def api_cancel_production_replacement(batch_id: str) -> JSONResponse:
+        '''取消 pending replacement；不搬移舊檔，也保留所有成功新 takes。'''
+        target_store = store or csv_store
+        service = ProductionBatchService(
+            store=target_store,
+            manager=dependencies.active_job_manager(),
+            trash_manager=dependencies.active_trash_manager(),
+        )
+        try:
+            batch = service.cancel_replacement(batch_id)
+        except ProductionBatchRequestError as error:
+            return JSONResponse(status_code=error.status_code, content={'message': str(error)})
+        return JSONResponse({'batch': batch})
+
+    @router.post('/api/production/batches/{batch_id}/undo')
+    def api_undo_production_replacement(batch_id: str) -> JSONResponse:
+        '''沿用既有 trash restore 復原舊 takes；新版本保持 active。'''
+        target_store = store or csv_store
+        manager = dependencies.active_job_manager()
+        service = ProductionBatchService(
+            store=target_store,
+            manager=manager,
+            trash_manager=dependencies.active_trash_manager(),
+        )
+        try:
+            result = service.undo_replacement(batch_id)
+        except ProductionBatchRequestError as error:
+            return JSONResponse(status_code=error.status_code, content={'message': str(error)})
+        except Exception as error:
+            manager.write_webui_error(f'復原 production replacement 舊 takes 失敗：{error}')
+            return JSONResponse(status_code=500, content={'message': str(error)})
+        return JSONResponse(result)

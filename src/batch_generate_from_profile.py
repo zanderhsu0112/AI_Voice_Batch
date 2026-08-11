@@ -32,6 +32,7 @@ from progress_events import (
 )
 from production_batches import ProductionBatchStateError, ProductionBatchStore
 from production_takes import ProductionTakeIndex
+from webui.services.production_replacement import finalize_replacement
 
 
 # 專案根目錄與第二階段 Reference Voice 正式生成相關路徑。
@@ -377,7 +378,15 @@ def generate_interactive_batch(
             batch_store.record_take_failure(batch_id, take_number, str(error))
             report_take_progress(progress, line, output_path, error=error)
 
-    batch_store.finish_generation(batch_id)
+    finished = batch_store.finish_generation(batch_id)
+    if finished.get("status") == "replacing":
+        # 只有 requested_count 全數成功才會到這裡；舊 snapshot 由共用 trash
+        # transaction 一次移動，任何失敗都保留 incomplete 狀態。
+        finalize_replacement(
+            ROOT_DIR,
+            batch_id,
+            batch_store=batch_store,
+        )
     finish_run(progress, emitter=emit_progress)
 
 

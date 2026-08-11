@@ -325,6 +325,24 @@
   </form>
 </dialog>
 
+<dialog id="production-replace-dialog" aria-label="取代現有 takes">
+  <form id="production-replace-form">
+    <h2>取代現有 takes</h2>
+    <p id="production-replace-current">目前有效：— 個 take</p>
+    <div class="final-fields">
+      <label>新的取代批次
+        <input id="production-replace-count" type="number" min="1" max="1000" step="1" required>
+      </label>
+    </div>
+    <p class="replacement-safety-note">舊音檔不會被覆蓋。只有新批次完整成功後，目前的舊 takes 才會一起移入回收站。</p>
+    <div id="production-replace-error" class="why" role="alert"></div>
+    <div class="dialog-actions">
+      <button type="button" id="btn-production-replace-cancel">取消</button>
+      <button type="submit" class="primary" id="btn-production-replace-submit">開始取代</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="project-name-dialog" aria-label="專案名稱">
   <h2 id="project-name-title">新增專案</h2>
   <div class="final-fields">

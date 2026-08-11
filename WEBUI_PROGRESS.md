@@ -257,7 +257,8 @@
 | Regen-P0 | ✅ 基線與調查完成 | Codex | 2026-08-11 | 基線 `2093ff0`；正式 tests 320 passed／1 個既有 dirty `run_webui.bat` 契約失敗／2 skipped。確認 manifest 可作永久 take 帳本、trash 保留原始路徑、JobManager 為全站單任務，並採獨立原子 batch state。未生成、移動或刪除音訊。 |
 | Regen-P1 | ✅ Take index 完成 | Codex | 2026-08-11 | `take_count` 改為目前有效數量目標，普通生成只補 active deficit；active／manifest／trash／open reservation 合併高水位，永久 take 不補洞、不重用。Case A–F 與相鄰 gate 17 passed；commit `c449e42`。 |
 | Regen-P2 | ✅ Append batch 完成／實機待驗 | Codex | 2026-08-11 | 新增原子 `production_batches.json`、fresh seed trace、`--batch-id`、GET/POST batch API、既有 JobManager 整合及「再生成一批」dialog。CSV、profile、ref 與舊 takes 不動；partial append 成功 WAV 保留。後端／allocator／jobs／route gate 34 passed，Python 與 JS syntax 通過；未實際呼叫 ComfyUI。 |
-| Regen-P3～P7 | ⬜ 未完成 | Codex | 2026-08-11 | 後續依序完成安全 replace、全站 Ctrl selection、batch trash、生命週期與最終回歸。 |
+| Regen-P3 | ✅ 安全取代完成／實機待驗 | Codex | 2026-08-11 | 精確 old snapshot、同 batch 補完、取消保留新舊 takes、完整成功後單一 trash transaction、失敗 rollback 與 Undo 均完成；reload/restart 狀態與 UI 已接通。相鄰 gate 54 passed，Python／JS syntax 通過；未實際呼叫 ComfyUI 或操作正式音訊。 |
+| AudioSelect-P1～P2／Regen-P4～P7 | ⬜ 未完成 | Codex | 2026-08-11 | 後續依序完成全站 Ctrl selection、batch trash、生命週期與最終回歸。 |
 
 ## 交接事件
 | 日期 | 從 → 到 | 基線 commit |

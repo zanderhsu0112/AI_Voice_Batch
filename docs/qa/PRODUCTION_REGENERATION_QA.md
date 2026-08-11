@@ -50,8 +50,23 @@
 - Phase 1 allocator／plan、jobs 與 route/OpenAPI 契約合計：`34 passed`。
 - Python `py_compile` 與變更 JavaScript `node --check` 通過；未連線 ComfyUI、未實際生成或移動任何正式音訊。
 
+## Phase 3：安全 Replacement Transaction
+
+實作：
+
+- `replace_batch` 在送出當下保存每個舊 active take 的相對路徑、take number、大小與 SHA-256；新 take 一律配置歷史高水位之後的編號。
+- 新批次未達 requested count 時保持 `replacement_incomplete`，舊 snapshot 完全不動；補完沿用原 batch id、reserved take 與 seed，取消則保留舊檔及所有成功新檔。
+- 完整成功後重新驗證新檔與舊 snapshot，才透過既有 `TrashManager.move_to_trash()` 把全部舊檔移入單一 batch；中途失敗沿用 rollback 並阻止 `replaced` 狀態。
+- 完成後 Undo 沿用既有 trash restore，只恢復舊 takes，新 takes 保留，狀態記為 `replaced_undone`。
+- 台詞 take 區「更多」提供取代入口；reload/restart 可顯示「取代未完成」、補完、取消與完成 Toast 的「復原舊 takes」。
+
+自動 Gate：
+
+- 完整成功、部分成功、同 reservation 補完、取消、舊 snapshot 漂移、trash 第二檔失敗 rollback、Undo、同 line 衝突與 REST dispatch：`8 passed`。
+- Batch／allocator／plan／jobs／trash／單檔 trash／route 契約相鄰 gate：`54 passed`。
+- 三支變更 JavaScript `node --check` 與 Python `py_compile` 通過；測試只使用隔離 tmp fixture，未移動任何正式音訊。
+
 ## 尚待後續 Phase
 
-- Replace snapshot／持久狀態／補完／取消／trash transaction／Undo。
 - Ctrl 多選與 batch trash。
 - 角色 rename/delete/restore 整合、完整回歸與人工 E2E。
