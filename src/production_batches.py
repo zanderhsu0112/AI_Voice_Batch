@@ -244,7 +244,7 @@ class ProductionBatchStore:
         )["batches"]
 
         def mutate(payload: dict[str, Any]) -> dict[str, Any]:
-            """只插入不存在的 ID，對完全相同紀錄做幂等處理。"""
+            """只插入不存在的 ID，對完全相同紀錄做冪等處理。"""
             existing = {
                 str(batch.get("batch_id") or ""): batch
                 for batch in payload["batches"]

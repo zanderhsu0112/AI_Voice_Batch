@@ -675,3 +675,35 @@ S3 抽查 20 處：
 - 100 角色自動效能案例確認：收合為 0 個角色子列，展開為 100；後端摘要使用 casefold 索引，完成時間低於測試門檻。
 - 專案資料層、全域 state、樹 UI、移動／復原、改名 rollback、刪除／還原、全站範圍、窄版／鍵盤、音訊紅線與 CLI 回歸均已有自動測試。
 - 最終資料格式、API payload、復原程序、測試矩陣與 A～H 人工驗收表，以 [`docs/PROJECT_TREE_DESIGN_QA.md`](docs/PROJECT_TREE_DESIGN_QA.md) 為準。2026-07-28 執行環境沒有可用瀏覽器工作階段，人工項目保留為「未測」，不得以自動測試代填。
+
+---
+
+## 16. 台詞再生成、安全取代與全站音訊多選（2026-08-11）
+
+### 16.1 Take 語意與計畫
+
+- `script.csv.take_count` 是這句台詞希望目前保有的 active take 數目標。普通 Production 只補 `missing_count = max(0, target_count - active_count)`，不再假設必須存在 Take 1～N。
+- `takeNN` 是曾成功落地的歷史版本序號，成功使用後永不重用。下一號合併 active production、append-only production manifest、trash 原始路徑與 open generation reservation 的最大值加一。
+- Production plan additive 回傳 `target_count`、`active_count`、`missing_count`、`active_take_numbers`、`historical_max_take`、`next_take_number` 與 `planned_take_numbers`。CLI production 與 WebUI 使用同一 `production_takes.py` 索引。
+- 刪除 take 只整理音訊，不改 `take_count`；專案改名或角色移動不影響 line ID、take 號、production path 或歷史高水位。
+
+### 16.2 互動 Generation Batch
+
+- `POST /api/production/batches` 以 `append_batch` 或 `replace_batch` 建立單句互動批次；`GET /api/production/batches?line_id=...` 供 reload／restart 重建畫面狀態。補完、取消與 Undo 使用同 batch identity 的專用端點。
+- `data/production_batches.json` 保存 schema version、batch ID、line／profile snapshot、requested count、take reservation、seed、成功／失敗結果與 replacement recovery state。每次寫入先備份、fsync 後原子替換，最多保留 30 份。
+- 「再生成一批」保留舊 takes，臨時數量不寫回 script；profile、reference、text、emotion、engine 必須與送出時 snapshot 一致。只有互動批次把 batch ID 加入 seed salt，普通 CLI deterministic seed 不變。
+- 「取代現有 takes」在送出時記錄全部 old active path／size／SHA-256。新批未達目標時舊檔不動；只在完整成功且重驗 snapshot 後，才透過既有 TrashManager 將所有舊檔移入同一 batch。
+- 部分成功會保留舊檔與已成功新檔，可重試未成功 reservation 或取消取代。Undo 只還原舊 snapshot，新 takes 保留。
+
+### 16.3 Ctrl 多選與 Batch Trash
+
+- `webui/static/js/audio-selection.js` 集中管理短期 selection、Ctrl 點擊、protected state、ARIA、浮動操作列、`Esc`／`Delete` 與 scope reset。Voice candidate、Production 行內／畫廊、Clone Preview 與新增角色精靈都只提供共用 DOM contract。
+- 正式 profile 正在引用的 reference 顯示鎖定且不可選。普通 click／play／seek／metadata 不變；切 workspace、專案、角色、主要 view、filter 或 dialog 會清除離開可見集合的 selection。
+- `POST /api/audio/trash/batch` 一次接收最多 500 個相對路徑，後端逐檔重驗 root、canonical path、一般檔、副檔名、symlink、存在性、profile ref、take selection 與 open replacement。合法項目共用一個 trash batch，無效項以 `skipped[].reason` 部分成功回報。
+- 單檔回收、Ctrl 批次回收與 replacement old snapshot 共用 `AudioTrashService`／`TrashManager` 安全邊界。Undo 不覆寫；只失效受影響的 candidate／production／clone preview 範圍。
+
+### 16.4 角色生命週期與診斷
+
+- 角色 rename transaction 現在同步 `production_batches.json` 與所有 trash manifest 的角色／profile／復原來源路徑。trash 實體 WAV 位置不動；任一清單改寫失敗會回復本輪清單與整個 rename transaction。
+- 角色有 open batch 時 impact 與 delete 都回報阻擋。完整刪除會將 closed batch 快照放入同一角色 trash metadata，並在還原且角色核心列已恢復後冪等接回；衝突 ID 不覆寫。
+- `/api/check` 的 `production_batches` 欄位回報 state 可讀性、batch／open 數與 orphan 引用。完整技術與 QA 見 [`docs/qa/PRODUCTION_REGENERATION_QA.md`](docs/qa/PRODUCTION_REGENERATION_QA.md)、[`docs/qa/AUDIO_MULTISELECT_QA.md`](docs/qa/AUDIO_MULTISELECT_QA.md) 與 [ADR-0001](docs/adr/0001-production-take-and-replacement-semantics.md)。

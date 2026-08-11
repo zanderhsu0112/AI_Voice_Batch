@@ -472,6 +472,8 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     """批次讀取 script.csv 與 voice_profiles.csv，並透過 active 引擎（預設 qwen3_comfy）產生正式台詞。"""
     args = parse_args()
+    # 舊測試／內部呼叫可能注入尚無 batch_id 的 Namespace，維持 additive CLI 相容。
+    batch_id = str(getattr(args, "batch_id", "") or "").strip()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     LOG_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -480,9 +482,9 @@ def main() -> None:
         engine.ensure_ready("production")
         script = load_script()
         profiles = load_profiles()
-        if args.batch_id:
+        if batch_id:
             batch_store = ProductionBatchStore(ROOT_DIR)
-            batch = batch_store.get(args.batch_id)
+            batch = batch_store.get(batch_id)
             generate_interactive_batch(
                 engine,
                 batch_store,
@@ -508,10 +510,10 @@ def main() -> None:
     except Exception as error:
         print("初始化失敗，已寫入 logs/errors.csv")
         write_error({}, {}, "", "", error)
-        if args.batch_id:
+        if batch_id:
             try:
                 ProductionBatchStore(ROOT_DIR).recover_interrupted(
-                    args.batch_id,
+                    batch_id,
                     cancelled=False,
                     error=str(error),
                 )
