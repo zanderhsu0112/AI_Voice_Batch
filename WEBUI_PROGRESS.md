@@ -258,7 +258,8 @@
 | Regen-P1 | ✅ Take index 完成 | Codex | 2026-08-11 | `take_count` 改為目前有效數量目標，普通生成只補 active deficit；active／manifest／trash／open reservation 合併高水位，永久 take 不補洞、不重用。Case A–F 與相鄰 gate 17 passed；commit `c449e42`。 |
 | Regen-P2 | ✅ Append batch 完成／實機待驗 | Codex | 2026-08-11 | 新增原子 `production_batches.json`、fresh seed trace、`--batch-id`、GET/POST batch API、既有 JobManager 整合及「再生成一批」dialog。CSV、profile、ref 與舊 takes 不動；partial append 成功 WAV 保留。後端／allocator／jobs／route gate 34 passed，Python 與 JS syntax 通過；未實際呼叫 ComfyUI。 |
 | Regen-P3 | ✅ 安全取代完成／實機待驗 | Codex | 2026-08-11 | 精確 old snapshot、同 batch 補完、取消保留新舊 takes、完整成功後單一 trash transaction、失敗 rollback 與 Undo 均完成；reload/restart 狀態與 UI 已接通。相鄰 gate 54 passed，Python／JS syntax 通過；未實際呼叫 ComfyUI 或操作正式音訊。 |
-| AudioSelect-P1～P2／Regen-P4～P7 | ⬜ 未完成 | Codex | 2026-08-11 | 後續依序完成全站 Ctrl selection、batch trash、生命週期與最終回歸。 |
+| AudioSelect-P1 | ✅ Ctrl 多選完成／人工待驗 | Codex | 2026-08-11 | 候選、成品行內、成品畫廊、工作區與精靈克隆試聽共用短期 selection model；Ctrl＋左鍵只切換選取並在 capture 階段阻斷播放／seek／定音，正式 profile reference 顯示鎖定且不可選。浮動列、ARIA、同畫面重繪保留與跨分頁／專案／角色／檢視／dialog／任務結束清理均完成；模型／表面／生命週期契約 5 passed，JavaScript syntax 通過。 |
+| AudioSelect-P2／Regen-P4～P7 | ⬜ 未完成 | Codex | 2026-08-11 | 後續完成共用 batch trash、角色生命週期、文件與最終回歸。 |
 
 ## 交接事件
 | 日期 | 從 → 到 | 基線 commit |

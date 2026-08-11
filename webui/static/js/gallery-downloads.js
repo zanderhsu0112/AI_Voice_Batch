@@ -14,6 +14,15 @@ function buildTakeCardHtml(take, options = {}) {
   const pinNames = Object.entries(pins).filter(([, path]) => path === take.path).map(([name]) => name);
   const focused = options.focusPath === take.path;
   const label = options.label || `take ${String(take.take_number).padStart(2, "0")}`;
+  const selectionKind = options.audioKind || (take.line_id ? "production" : "candidate");
+  const selectionScope = options.selectionScope || `audio:${selectionKind}`;
+  const selectionAttributes = audioSelectionAttributes({
+    path: take.path,
+    kind: selectionKind,
+    characterId: options.characterId || take.character_id || "",
+    lineId: options.lineId || take.line_id || "",
+    scopeId: selectionScope,
+  });
   if (take.removed_state) {
     return `<article class="candidate-card take-card removed-audio-card" aria-label="${escapeAttr(label)} ${escapeAttr(take.removed_label)}">
       <span class="name mono">${escapeHtml(label)}</span>
@@ -22,9 +31,10 @@ function buildTakeCardHtml(take, options = {}) {
     </article>`;
   }
   return `<article class="candidate-card take-card${focused ? " focused" : ""}${take.path === auditionState.playingPath ? " playing" : ""}${auditionHeard.has(take.path) ? " heard" : ""}${options.extraClass ? ` ${options.extraClass}` : ""}"
-      data-take-path="${escapeAttr(take.path)}" tabindex="${focused ? 0 : -1}" aria-label="${escapeAttr(label)}">
+      data-take-path="${escapeAttr(take.path)}" ${selectionAttributes} tabindex="${focused ? 0 : -1}" aria-label="${escapeAttr(label)}">
     <button type="button" class="play-button" data-play-path="${escapeAttr(take.path)}" aria-label="播放 ${escapeAttr(label)}">▶</button>
     <span class="name mono">${escapeHtml(label)}</span>
+    ${audioSelectionProtectionBadge(take.path)}
     ${pinNames.map(name => `<span class="pin-badge">${name}</span>`).join("")}
     ${take.duplicate ? `<span class="duplicate-badge">重複 ×${take.duplicate_count}</span>` : ""}
     <div class="waveform-shell" data-seek-path="${escapeAttr(take.path)}" title="點擊或拖曳以調整播放位置" role="slider" tabindex="-1" aria-label="播放進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -114,6 +124,7 @@ function renderProductionAudition() {
   rows.forEach(row => registerAudioItems(row.takes.filter(take => !take.removed_state)));
   if (!rows.length) {
     host.innerHTML = '<div class="empty"><b>沒有符合條件的成品</b>請清除角色、關鍵字、重複或未聽過篩選。<br><button type="button" data-empty-gallery-clear>清除畫廊篩選</button></div>';
+    audioSelectionSyncVisible("lines:gallery");
     return;
   }
   if (!galleryState.order.includes(galleryState.focusPath)) galleryState.focusPath = galleryState.order[0] || "";
@@ -150,13 +161,22 @@ function renderProductionAudition() {
         <span class="dim mono" title="${escapeAttr(characterNameTitle(row.character_id))}">${escapeHtml(characterDisplayName(row.character_id))}</span>
       </div>
       <div class="production-takes">${row.takes.map(take =>
-        buildTakeCardHtml(take, {pins: galleryState.pins, focusPath: galleryState.focusPath, download: true})
+        buildTakeCardHtml(take, {
+          pins: galleryState.pins,
+          focusPath: galleryState.focusPath,
+          download: true,
+          audioKind: "production",
+          characterId: row.character_id,
+          lineId: row.line.line_id,
+          selectionScope: "lines:gallery",
+        })
       ).join("")}</div>
     </article>`;
   }).join("") + windowBar;
   observeAuditionWaveforms();
   updateAuditionPlayheads();
   updateContinuousStatus();
+  audioSelectionSyncVisible("lines:gallery");
 }
 
 function focusGalleryPath(path, scroll = true) {
@@ -608,6 +628,9 @@ document.addEventListener("click", event => {
 /* ===== 台詞工作區：表格／畫廊檢視切換（U2.4）===== */
 function setLinesView(view) {
   const gallery = view === "gallery";
+  if (gallery !== $("#lines-table-zone").hidden && typeof clearAudioSelection === "function") {
+    clearAudioSelection();
+  }
   $("#lines-table-zone").hidden = gallery;
   $("#lines-gallery-zone").hidden = !gallery;
   $("#btn-view-table").classList.toggle("active", !gallery);

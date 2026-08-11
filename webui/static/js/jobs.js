@@ -222,6 +222,7 @@ function acceptJobState(job) {
   // 換版按鈕也受單一任務鎖定；只在 active 邊界重繪，避免進度事件打斷文字輸入。
   if (wasActive !== isActive && typeof renderDesignZone === "function") renderDesignZone();
   if (previousId === job.id && wasActive && !isActive) {
+    if (typeof clearAudioSelection === "function") clearAudioSelection();
     if (job.type === "voice_design" && $("#wizard-dialog").open && wizardState.step === 2) {
       // 精靈的內嵌候選區：生成結束（成功與否）都刷新，失敗時顯示空狀態可重試。
       wizardShowCandidates();

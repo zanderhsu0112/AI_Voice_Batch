@@ -28,6 +28,7 @@ function switchTab(tab, force = false) {
     return true;
   }
   tab = TAB_TITLES[mapped] ? mapped : "overview";
+  if (tab !== currentTab && typeof clearAudioSelection === "function") clearAudioSelection();
   const dirtyEditor = editorsOfTab(currentTab).find(editor => editor.dirty);
   if (!force && tab !== currentTab && dirtyEditor) {
     toast(`已保留${dirtyEditor.displayName}的未儲存變更；回到原工作區可繼續編輯。`, "warn");

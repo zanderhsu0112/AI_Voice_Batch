@@ -606,6 +606,7 @@ function renderAudition() {
   if (!candidates.length) {
     $("#audition-candidates").innerHTML =
       '<div class="dim">目前沒有已標記的候選；取消「只看已標記」即可看到全部。</div>';
+    audioSelectionSyncVisible(`voices:candidates:${group.character_id}:${sample?.sample_number || 0}`);
     renderAuditionFinal(group.character_id);
     renderAuditionPins();
     return;
@@ -613,10 +614,17 @@ function renderAudition() {
   $("#audition-candidates").innerHTML = windowBar + candidates.slice(candidateWindow.start, candidateWindow.end).map(candidate => {
     const index = allCandidates.indexOf(candidate);
     const pinNames = Object.entries(auditionState.pins).filter(([, path]) => path === candidate.path).map(([name]) => name);
+    const selectionAttributes = audioSelectionAttributes({
+      path: candidate.path,
+      kind: "candidate",
+      characterId: group.character_id,
+      scopeId: `voices:candidates:${group.character_id}:${sample?.sample_number || 0}`,
+    });
     return `<article class="candidate-card${index === auditionState.candidateIndex ? " focused" : ""}${candidate.path === selectedPath ? " selected" : ""}${candidate.path === auditionState.playingPath ? " playing" : ""}${auditionHeard.has(candidate.path) ? " heard" : ""}"
-        data-candidate-index="${index}" data-candidate-path="${escapeAttr(candidate.path)}" tabindex="0" aria-label="候選 ${candidate.candidate_number}">
+        data-candidate-index="${index}" data-candidate-path="${escapeAttr(candidate.path)}" ${selectionAttributes} tabindex="0" aria-label="候選 ${candidate.candidate_number}">
       <button type="button" class="play-button" data-play-path="${escapeAttr(candidate.path)}" aria-label="播放候選">▶</button>
       <span class="name mono">candidate${String(candidate.candidate_number).padStart(2, "0")}</span>
+      ${audioSelectionProtectionBadge(candidate.path)}
       ${pinNames.map(name => `<span class="pin-badge">${name}</span>`).join("")}
       ${candidate.duplicate ? `<span class="duplicate-badge">重複 ×${candidate.duplicate_count}</span>` : ""}
       <div class="waveform-shell" data-seek-path="${escapeAttr(candidate.path)}" title="點擊或拖曳以調整播放位置" role="slider" tabindex="0" aria-label="播放進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -649,6 +657,7 @@ function renderAudition() {
   renderAuditionPins();
   observeAuditionWaveforms();
   updateAuditionPlayheads();
+  audioSelectionSyncVisible(`voices:candidates:${group.character_id}:${sample?.sample_number || 0}`);
 }
 
 function formatAuditionTime(seconds) {

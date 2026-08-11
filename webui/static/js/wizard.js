@@ -18,6 +18,7 @@ const wizardState = {
 };
 
 function openWizard(targetProjectId = null) {
+  if (typeof clearAudioSelection === "function") clearAudioSelection();
   Object.assign(wizardState, {
     step: 0, name: "", prompt: "", count: uiDefaults.audition_count,
     sentences: [""], chosen: null, generating: false, written: false,
@@ -203,11 +204,15 @@ function wizardRenderCandidates() {
   host.innerHTML = entries.length ? entries.map(entry => buildTakeCardHtml(entry.candidate, {
     label: entry.label,
     extraClass: wizardState.chosen?.path === entry.path ? "selected" : "",
+    audioKind: "candidate",
+    characterId: wizardState.name,
+    selectionScope: `wizard:candidates:${wizardState.name}`,
     trailingHtml: `<button type="button" class="pick" data-wizard-pick="${escapeAttr(entry.path)}">
         ${wizardState.chosen?.path === entry.path ? "✓ 已選這個" : "選這個"}
       </button>`,
   })).join("") : '<div class="dim">還掃不到這個角色的候選；可按「重新整理」或稍後再試。</div>';
   observeAuditionWaveforms();
+  audioSelectionSyncVisible(`wizard:candidates:${wizardState.name}`);
 }
 
 function wizardRenderClonePreview() {
@@ -236,8 +241,12 @@ function wizardRenderClonePreview() {
     label: "克隆試聽",
     focusPath: path,
     extraClass: "clone-preview-card",
+    audioKind: "clone_preview",
+    characterId: wizardState.name,
+    selectionScope: `wizard:clone:${wizardState.name}`,
   });
   observeAuditionWaveforms();
+  audioSelectionSyncVisible(`wizard:clone:${wizardState.name}`);
 }
 
 async function wizardUploadCloneReference() {

@@ -207,7 +207,10 @@ function applyWorkspaceContextToSurfaces() {
 }
 
 function selectWorkspaceProject(projectId, options = {}) {
-  workspaceContext.selectedProjectId = String(projectId || WORKSPACE_ALL_PROJECT);
+  const nextProjectId = String(projectId || WORKSPACE_ALL_PROJECT);
+  if ((workspaceContext.selectedProjectId !== nextProjectId || workspaceContext.selectedCharacterId)
+      && typeof clearAudioSelection === "function") clearAudioSelection();
+  workspaceContext.selectedProjectId = nextProjectId;
   const remembered = workspaceContext.lastCharacterByProject[workspaceContext.selectedProjectId] || "";
   workspaceContext.selectedCharacterId = options.restoreCharacter === true
     && workspaceProjectForCharacter(remembered) === workspaceContext.selectedProjectId
@@ -227,6 +230,8 @@ function selectWorkspaceCharacter(characterId, options = {}) {
     selectWorkspaceProject(workspaceContext.selectedProjectId, options);
     return;
   }
+  if (workspaceContext.selectedCharacterId !== character
+      && typeof clearAudioSelection === "function") clearAudioSelection();
   workspaceContext.selectedCharacterId = character;
   workspaceContext.selectedProjectId = workspaceProjectForCharacter(character)
     || WORKSPACE_UNASSIGNED_PROJECT;

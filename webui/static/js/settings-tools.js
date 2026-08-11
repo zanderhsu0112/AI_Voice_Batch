@@ -892,8 +892,12 @@ function renderCompletedClonePreview(job) {
     label: "克隆試聽",
     focusPath: path,
     extraClass: "clone-preview-card",
+    audioKind: "clone_preview",
+    characterId: completedDraft?.character_id || "",
+    selectionScope: "overview:clone-preview",
   });
   observeAuditionWaveforms();
+  audioSelectionSyncVisible("overview:clone-preview");
   $("#btn-from-audio-create").disabled = !clonePreviewState.completedProfile;
   $("#btn-from-audio-preview").textContent = "再生成一版";
   $("#from-audio-state").textContent = matchesCurrentInputs

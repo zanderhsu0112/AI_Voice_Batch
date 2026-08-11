@@ -306,6 +306,12 @@
 
 <div id="toasts"></div>
 
+<div id="audio-selection-bar" class="audio-selection-bar" role="toolbar" aria-label="音訊批次操作" hidden>
+  <b id="audio-selection-count">已選 0 個音檔</b>
+  <button type="button" id="btn-audio-selection-clear">取消選取</button>
+  <button type="button" class="danger" id="btn-audio-selection-trash">移入回收站 0 個</button>
+</div>
+
 <dialog id="production-regenerate-dialog" aria-label="再生成一批">
   <form id="production-regenerate-form">
     <h2>再生成一批</h2>
@@ -682,7 +688,8 @@
     <kbd>Enter / Space</kbd><span>焦點在 ⋯ 按鈕時開啟角色動作選單；方向鍵選擇、Esc 關閉</span>
     <kbd>Shift + F10</kbd><span>焦點在角色卡時開啟 ⋯ 動作選單</span>
     <kbd>A / B</kbd><span>試聽選音：釘選或播放兩張比較卡</span>
-    <kbd>Del</kbd><span>總覽角色卡：開啟刪除角色流程；試聽卡：把目前音檔移至回收站</span>
+    <kbd>Ctrl＋左鍵</kbd><span>音訊卡：加入或移出目前畫面的批次回收選取（不播放、不 seek）</span>
+    <kbd>Del</kbd><span>已有音訊多選時批次移入回收站；否則沿用角色或單張音訊的既有操作</span>
     <kbd>精靈 B 路</kbd><span>總覽「新增角色」→「B 上傳音檔克隆」</span>
   </div>
   <p class="dim">在輸入框、文字區或下拉選單內輸入時，單鍵快捷鍵不會攔截文字。</p>
@@ -690,6 +697,7 @@
 </dialog>
 
 <script src="/static/js/core.js"></script>
+<script src="/static/js/audio-selection.js"></script>
 <script src="/static/js/workspace-context.js"></script>
 <script src="/static/js/jobs.js"></script>
 <script src="/static/js/settings-tools.js"></script>

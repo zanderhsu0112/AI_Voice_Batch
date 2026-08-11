@@ -313,9 +313,11 @@ async function toggleInlineTakes(button, lineId) {
   if (!anchorRow) return;
   const next = anchorRow.nextElementSibling;
   if (next?.classList.contains("inline-takes-row")) {
+    clearAudioSelection();
     next.remove();
     return;
   }
+  if (document.querySelector("#script-editor .inline-takes-row")) clearAudioSelection();
   anchorRow.closest("tbody")?.querySelectorAll(".inline-takes-row, .inline-error-row").forEach(el => el.remove());
   const detailRow = document.createElement("tr");
   detailRow.className = "inline-takes-row";
@@ -337,8 +339,15 @@ async function toggleInlineTakes(button, lineId) {
       <details class="line-more-actions"><summary>更多 ▾</summary>
         <button type="button" data-line-replace="${escapeAttr(lineId)}">取代現有 takes</button>
       </details></span></div>
-    <div class="production-takes">${takes.map(take => buildTakeCardHtml(take, {download: true})).join("")}</div>`;
+    <div class="production-takes">${takes.map(take => buildTakeCardHtml(take, {
+      download: true,
+      audioKind: "production",
+      characterId: take.character_id || "",
+      lineId,
+      selectionScope: `lines:inline:${lineId}`,
+    })).join("")}</div>`;
   observeAuditionWaveforms();
+  audioSelectionSyncVisible(`lines:inline:${lineId}`);
 }
 
 function updateProductionRegeneratePreview() {

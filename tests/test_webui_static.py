@@ -538,7 +538,9 @@ def test_inline_takes_reuse_gallery_download_render_and_delegation() -> None:
         1,
     )[1].split('// 常駐預估', 1)[0]
 
-    assert 'takes.map(take => buildTakeCardHtml(take, {download: true}))' in inline_source
+    assert 'takes.map(take => buildTakeCardHtml(take, {' in inline_source
+    assert 'download: true,' in inline_source
+    assert 'selectionScope: `lines:inline:${lineId}`' in inline_source
     assert html.count(
         'const downloadButton = event.target.closest("[data-audio-download-path]");'
     ) == 1
@@ -568,6 +570,8 @@ global.escapeHtml = value => String(value);
 global.formatAuditionTime = value => String(value);
 global.auditionState = {playingPath: ""};
 global.auditionHeard = new Set();
+global.audioSelectionAttributes = item => `data-audio-selectable="true" data-audio-selection-path="${item.path}"`;
+global.audioSelectionProtectionBadge = () => "";
 
 const takes = [1, 2, 3].map(number => ({
   line_id: "L001",
