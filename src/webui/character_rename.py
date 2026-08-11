@@ -11,9 +11,11 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from pipeline_common import safe_filename_part
+from production_batches import ProductionBatchStore
 
 from webui.csv_store import CsvStore
 from webui.projects import ProjectStore
+from webui.trash import TrashManager, TrashManifestRewrite
 
 
 CORE_TABLES = ('voice_design', 'voice_selection', 'voice_profiles', 'script')
@@ -96,10 +98,14 @@ class CharacterRenamer:
         root_dir: Path,
         store: CsvStore,
         projects: ProjectStore | None = None,
+        batch_store: ProductionBatchStore | None = None,
+        trash: TrashManager | None = None,
     ) -> None:
         self.root_dir = Path(root_dir).resolve()
         self.store = store
         self.projects = projects
+        self.batch_store = batch_store or ProductionBatchStore(self.root_dir)
+        self.trash = trash or TrashManager(self.root_dir)
 
     @staticmethod
     def _validate_name(name: str) -> str:
@@ -317,6 +323,105 @@ class CharacterRenamer:
             return str(value or '')
         return str(move.target) if candidate.is_absolute() else move.target_relative
 
+    def _replace_lifecycle_path(
+        self,
+        value: str,
+        old_name: str,
+        new_name: str,
+        moves_by_source: dict[str, AudioMove],
+    ) -> str:
+        '''改寫 active 與已回收的候選／成品路徑；回收站實體位置保持不動。'''
+        raw = str(value or '').strip()
+        if not raw:
+            return str(value or '')
+        candidate = Path(raw)
+        resolved = (
+            candidate if candidate.is_absolute() else self.root_dir / candidate
+        ).resolve(strict=False)
+        exact = moves_by_source.get(os.path.normcase(str(resolved)))
+        if exact is not None:
+            return str(exact.target) if candidate.is_absolute() else exact.target_relative
+        try:
+            relative = resolved.relative_to(self.root_dir)
+        except ValueError:
+            return str(value or '')
+        parts = list(relative.parts)
+        old_safe = safe_filename_part(old_name)
+        new_safe = safe_filename_part(new_name)
+        if (
+            len(parts) < 4
+            or parts[0].casefold() != 'out'
+            or parts[1].casefold() not in {'voice_design_candidates', 'production'}
+            or parts[2].casefold() != old_safe.casefold()
+        ):
+            return str(value or '')
+        parts[2] = new_safe
+        parts[-1] = _renamed_audio_filename(parts[-1], old_safe, new_safe)
+        target_relative = Path(*parts)
+        target = self.root_dir / target_relative
+        return str(target) if candidate.is_absolute() else target_relative.as_posix()
+
+    def _transform_lifecycle_document(
+        self,
+        value: Any,
+        old_name: str,
+        new_name: str,
+        moves: list[AudioMove],
+        *,
+        field: str = '',
+    ) -> Any:
+        '''遞迴同步 batch state／trash manifest 的角色、profile 與來源路徑欄位。'''
+        moves_by_source = {
+            os.path.normcase(str(move.source.resolve())): move for move in moves
+        }
+
+        def transform(item: Any, key: str = '') -> Any:
+            '''保留未知 additive 欄位，只改明確具角色語意的值。'''
+            if isinstance(item, dict):
+                return {
+                    child_key: transform(child_value, str(child_key))
+                    for child_key, child_value in item.items()
+                }
+            if isinstance(item, list):
+                return [transform(child, key) for child in item]
+            if not isinstance(item, str):
+                return item
+            if key in {'character_id', 'character', 'character_ids'} and item == old_name:
+                return new_name
+            if key == 'profile_id':
+                return _replace_profile_id(item, old_name, new_name)
+            if key == 'safe_name' and item == safe_filename_part(old_name):
+                return safe_filename_part(new_name)
+            if key != 'trash_relative_path' and (
+                'path' in key or key == 'trash_recovery_required'
+            ):
+                return self._replace_lifecycle_path(
+                    item,
+                    old_name,
+                    new_name,
+                    moves_by_source,
+                )
+            return item
+
+        return transform(value, field)
+
+    @staticmethod
+    def _changed_batch_count(
+        before: dict[str, Any],
+        after: dict[str, Any],
+    ) -> int:
+        '''計算 production batch record 的實際變更筆數。'''
+        previous = {
+            str(item.get('batch_id') or ''): item
+            for item in before.get('batches', [])
+            if isinstance(item, dict)
+        }
+        return sum(
+            previous.get(str(item.get('batch_id') or '')) != item
+            for item in after.get('batches', [])
+            if isinstance(item, dict)
+        )
+
     def _transform_core(
         self,
         core: dict[str, list[dict[str, str]]],
@@ -494,6 +599,7 @@ class CharacterRenamer:
                 'moved_audio': 0,
                 'path_map': {},
                 'legacy_repair': False,
+                'rewritten_trash_manifests': 0,
                 'warnings': [],
             }
 
@@ -530,9 +636,30 @@ class CharacterRenamer:
                 new_character,
                 moves,
             )
+            batch_snapshot = self.batch_store.read()
+            transformed_batches = self._transform_lifecycle_document(
+                batch_snapshot,
+                old_character,
+                new_character,
+                moves,
+            )
+            batch_count = self._changed_batch_count(
+                batch_snapshot,
+                transformed_batches,
+            )
+            trash_rewrites: list[TrashManifestRewrite] = self.trash.plan_manifest_rewrites(
+                lambda payload: self._transform_lifecycle_document(
+                    payload,
+                    old_character,
+                    new_character,
+                    moves,
+                )
+            )
             changed_rows = {
                 **core_counts,
                 **auxiliary_counts,
+                'data/production_batches.json': batch_count,
+                'out/trash/*/trash_manifest.json': len(trash_rewrites),
             }
             if projects_snapshot is not None:
                 changed_rows['data/projects.json'] = int(
@@ -550,6 +677,7 @@ class CharacterRenamer:
                 'moved_audio': len(moves),
                 'path_map': path_map,
                 'legacy_repair': legacy_repair,
+                'rewritten_trash_manifests': len(trash_rewrites),
                 'warnings': [],
             }
             if dry_run:
@@ -560,6 +688,7 @@ class CharacterRenamer:
             written_auxiliary: list[CsvDocument] = []
             projects_changed = False
             projects_attempted = False
+            batches_written = False
             try:
                 for move in moves:
                     move.target.parent.mkdir(parents=True, exist_ok=True)
@@ -591,8 +720,18 @@ class CharacterRenamer:
                         new_character,
                     )
                     changed_rows['data/projects.json'] = int(projects_changed)
+                if batch_count:
+                    self.batch_store.replace_document(transformed_batches)
+                    batches_written = True
+                # trash manifest 最後套用；內部保證跨 manifest 失敗時回復本輪已寫項目。
+                self.trash.apply_manifest_rewrites(trash_rewrites)
             except Exception as error:
                 rollback_errors: list[str] = []
+                if batches_written:
+                    try:
+                        self.batch_store.replace_document(batch_snapshot)
+                    except Exception as rollback_error:
+                        rollback_errors.append(f'production_batches.json: {rollback_error}')
                 if projects_attempted and projects_snapshot is not None:
                     try:
                         self.projects.restore_snapshot(projects_snapshot)

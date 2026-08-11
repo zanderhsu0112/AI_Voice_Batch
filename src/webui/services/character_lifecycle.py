@@ -7,6 +7,11 @@ from typing import Any
 
 from app_config import get_app_config
 from pipeline_common import safe_filename_part
+from production_batches import (
+    OPEN_BATCH_STATES,
+    ProductionBatchStateError,
+    ProductionBatchStore,
+)
 
 from webui.character_rename import CharacterRenameError, CharacterRenamer
 from webui.csv_store import CsvStore, CsvValidationError
@@ -149,6 +154,7 @@ class CharacterLifecycleService:
         projects: ProjectStore,
         trash: TrashManager,
         comfy_input_dir: Path | None = None,
+        batch_store: ProductionBatchStore | None = None,
     ) -> None:
         self.store = store
         self.scanner = scanner
@@ -156,6 +162,7 @@ class CharacterLifecycleService:
         self.projects = projects
         self.trash = trash
         self.comfy_input_dir = comfy_input_dir
+        self.batch_store = batch_store or ProductionBatchStore(store.root_dir)
 
     def _projects_error(self, error: ProjectsError) -> LifecycleResult:
         """維持專案資料錯誤既有的狀態碼、內容與 errors.csv 紀律。"""
@@ -217,6 +224,8 @@ class CharacterLifecycleService:
                 self.store.root_dir,
                 self.store,
                 self.projects,
+                self.batch_store,
+                self.trash,
             ).rename(
                 character_id,
                 display_name,
@@ -258,6 +267,38 @@ class CharacterLifecycleService:
         result["cache_invalidated"] = cache_invalidated
         return LifecycleResult(result)
 
+    @staticmethod
+    def _batch_impact(batches: list[dict[str, Any]]) -> dict[str, Any]:
+        """縮成刪除預覽需要的安全摘要，不把完整 snapshot 暴露給前端。"""
+        open_batches = [
+            batch
+            for batch in batches
+            if str(batch.get("status") or "") in OPEN_BATCH_STATES
+        ]
+        return {
+            "total_count": len(batches),
+            "open_count": len(open_batches),
+            "closed_count": len(batches) - len(open_batches),
+            "blocking": bool(open_batches),
+            "old_snapshot_count": sum(
+                len(batch.get("old_active_files") or batch.get("old_active_paths") or [])
+                for batch in batches
+            ),
+            "successful_new_count": sum(
+                len(batch.get("successful_new_paths") or [])
+                for batch in batches
+            ),
+            "items": [
+                {
+                    "batch_id": str(batch.get("batch_id") or ""),
+                    "mode": str(batch.get("mode") or ""),
+                    "status": str(batch.get("status") or ""),
+                    "line_id": str(batch.get("line_id") or ""),
+                }
+                for batch in batches
+            ],
+        }
+
     def impact(self, name: str) -> LifecycleResult:
         """回傳角色刪除前影響預覽，並拒絕活動中的角色。"""
         if self.manager.involves_character(name):
@@ -270,12 +311,18 @@ class CharacterLifecycleService:
             configured_input = Path(
                 str(get_app_config().get("comfy.input_dir"))
             ).expanduser()
-        return LifecycleResult(
-            self.scanner.character_impact(
-                name,
-                comfy_input_dir=configured_input,
-            )
+        try:
+            character_batches = self.batch_store.list(character_id=name)
+        except (ProductionBatchStateError, OSError, UnicodeError) as error:
+            message = f"無法確認角色的 production batch 狀態：{error}"
+            self.manager.write_webui_error(message)
+            return LifecycleResult({"message": message}, 500)
+        impact = self.scanner.character_impact(
+            name,
+            comfy_input_dir=configured_input,
         )
+        impact["production_batches"] = self._batch_impact(character_batches)
+        return LifecycleResult(impact)
 
     @staticmethod
     def _delete_scopes(
@@ -312,6 +359,22 @@ class CharacterLifecycleService:
                 {"message": "此角色有進行中或排隊的生成任務，請先等待或取消任務"},
                 409,
             )
+        try:
+            character_batches = self.batch_store.list(character_id=name)
+        except (ProductionBatchStateError, OSError, UnicodeError) as error:
+            message = f"無法確認角色的 production batch 狀態：{error}"
+            self.manager.write_webui_error(message)
+            return LifecycleResult({"message": message}, 500)
+        batch_impact = self._batch_impact(character_batches)
+        if batch_impact["blocking"]:
+            return LifecycleResult(
+                {
+                    "code": "open_production_batch",
+                    "message": "此角色仍有未關閉的台詞生成／取代批次；請先完成或取消批次，再刪除角色",
+                    "production_batches": batch_impact,
+                },
+                409,
+            )
         scopes_or_error = self._delete_scopes(payload)
         if isinstance(scopes_or_error, LifecycleResult):
             return scopes_or_error
@@ -346,6 +409,8 @@ class CharacterLifecycleService:
             impact,
         )
         snapshots: list[dict[str, Any]] = []
+        detached_batches: list[dict[str, Any]] = []
+        batches_detached = False
         membership_removed = False
         membership_attempted = False
         try:
@@ -404,6 +469,9 @@ class CharacterLifecycleService:
                 membership_attempted = True
                 self.projects.remove_character(name)
                 membership_removed = original_project_id is not None
+                if character_batches:
+                    detached_batches = self.batch_store.detach_character(name)
+                    batches_detached = True
 
             manifest = self.trash.move_to_trash(
                 files,
@@ -414,10 +482,21 @@ class CharacterLifecycleService:
                     "character_id": name,
                     "scopes": scopes,
                     "project_id": original_project_id,
+                    "production_batches": detached_batches,
                 },
             )
         except Exception as error:
             rollback_errors: list[str] = []
+            if batches_detached:
+                try:
+                    restored_batches = self.batch_store.restore_records(detached_batches)
+                    if restored_batches["conflicts"]:
+                        rollback_errors.append(
+                            "production_batches.json: 批次 ID 衝突 "
+                            + ", ".join(restored_batches["conflicts"])
+                        )
+                except Exception as rollback_error:
+                    rollback_errors.append(f"production_batches.json: {rollback_error}")
             if membership_attempted:
                 try:
                     self.projects.restore_snapshot(projects_snapshot)
@@ -458,6 +537,7 @@ class CharacterLifecycleService:
                 "removed_csv_rows": len(snapshots),
                 "project_id": original_project_id,
                 "membership_removed": membership_removed,
+                "detached_production_batches": len(detached_batches),
                 "cache_invalidated": invalidation.invalidated,
             }
         )
@@ -490,20 +570,29 @@ class CharacterLifecycleService:
         if isinstance(source_paths_or_error, LifecycleResult):
             return source_paths_or_error
         try:
+            metadata = self.trash.batch_metadata(batch_id)
+            archived_batches = metadata.get("production_batches") or []
+            if not isinstance(archived_batches, list) or not all(
+                isinstance(batch, dict) for batch in archived_batches
+            ):
+                raise TrashError("角色回收站的 production batch 快照結構無效")
             report = self.trash.restore_batch(
                 batch_id,
                 self.store,
                 source_paths=source_paths_or_error,
             )
             membership_restored = False
-            if (
-                report.get("action_type") == "character"
-                and report.get("character_id")
+            character_exists = bool(
+                report.get("character_id")
                 and any(
                     character_id.casefold()
                     == str(report["character_id"]).casefold()
                     for character_id in character_ids_from_store(self.store)
                 )
+            )
+            if (
+                report.get("action_type") == "character"
+                and character_exists
             ):
                 membership = self.projects.restore_character_membership(
                     str(report["character_id"]),
@@ -514,6 +603,32 @@ class CharacterLifecycleService:
                     "target_project_id"
                 )
             report["membership_restored"] = membership_restored
+            if (
+                source_paths_or_error is None
+                and report.get("action_type") == "character"
+                and archived_batches
+            ):
+                if character_exists:
+                    try:
+                        report["production_batches"] = self.batch_store.restore_records(
+                            archived_batches
+                        )
+                    except (ProductionBatchStateError, OSError, UnicodeError) as error:
+                        message = f"角色已還原，但 production batch 快照尚未接回：{error}"
+                        self.manager.write_webui_error(message)
+                        report["production_batches"] = {
+                            "restored": [],
+                            "already_present": [],
+                            "conflicts": [],
+                            "error": message,
+                        }
+                else:
+                    report["production_batches"] = {
+                        "restored": [],
+                        "already_present": [],
+                        "conflicts": [],
+                        "deferred": True,
+                    }
             restored_paths = [
                 str(item.get("path") or "")
                 for item in report.get("restored_files", [])

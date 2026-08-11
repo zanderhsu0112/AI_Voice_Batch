@@ -46,8 +46,8 @@ JS_ASSETS = (
     'voice-workspace.js',
     'wizard.js',
 )
-# AudioSelect-P2：加入批次結果、雙 Toast 動作與受影響表面局部刷新。
-JS_BUNDLE_SHA256 = 'c430b218504b45fa7eedd2ca5221d859afed8bf13a9a968f47107020f969201a'
+# Regen-P4：加入未關閉批次的角色刪除阻擋與復原狀態提示。
+JS_BUNDLE_SHA256 = 'e64f2a84f7194c449aaa34c19ff6d620cd3e35780a147bd1ac506234d474dcb4'
 
 
 def test_static_mount_is_local_and_rejects_parent_traversal() -> None:

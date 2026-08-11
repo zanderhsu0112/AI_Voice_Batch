@@ -184,6 +184,54 @@ def test_batch_store_is_atomic_backed_up_and_rejects_same_line_conflict(tmp_path
     assert not list((tmp_path / "data").glob(".production_batches.json.*.tmp"))
 
 
+def test_batch_lifecycle_detach_restore_and_doctor_never_overwrite_conflicts(
+    tmp_path: Path,
+) -> None:
+    """已關閉批次可隨角色回收，開放批次阻擋且復原不覆寫同 ID 異內容。"""
+    store = ProductionBatchStore(tmp_path)
+    closed = store.create(
+        {
+            "batch_id": "PB_CLOSED",
+            "line_id": "L001",
+            "character_id": "AKI",
+            "mode": "append",
+            "status": "append_completed",
+        }
+    )
+    store.create(
+        {
+            "batch_id": "PB_OPEN",
+            "line_id": "L002",
+            "character_id": "B",
+            "mode": "replace",
+            "status": "replacement_incomplete",
+        }
+    )
+
+    assert store.doctor({"AKI", "B"})["status"] == "pass"
+    with pytest.raises(ProductionBatchStateError):
+        store.detach_character("B")
+
+    detached = store.detach_character("AKI")
+    assert detached == [closed]
+    assert store.list(character_id="AKI") == []
+    restored = store.restore_records(detached)
+    assert restored["restored"] == ["PB_CLOSED"]
+    assert store.restore_records(detached)["already_present"] == ["PB_CLOSED"]
+
+    conflicting = [{**detached[0], "status": "cancelled"}]
+    conflict_report = store.restore_records(conflicting)
+    assert conflict_report["conflicts"] == ["PB_CLOSED"]
+    assert store.get("PB_CLOSED")["status"] == "append_completed"
+    orphan_report = store.doctor({"B"})
+    assert orphan_report["status"] == "warn"
+    assert any(
+        issue["code"] == "batch_character_orphan"
+        and issue["batch_id"] == "PB_CLOSED"
+        for issue in orphan_report["issues"]
+    )
+
+
 def test_normal_seed_is_byte_compatible_and_batch_salt_changes_seed() -> None:
     """未傳 salt 的 CLI seed 維持既有演算法；互動批次則得到新表演 seed。"""
     line = _line()

@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT_DIR / 'src'))
 
 from webui.csv_store import CsvStore
 from webui.security import PathSecurity, UnsafePathError
-from webui.trash import TrashManager, sha256_file
+from webui.trash import TrashError, TrashManager, sha256_file
 
 
 def _prepare_roots(tmp_path: Path) -> None:
@@ -92,6 +92,67 @@ def test_daily_batches_are_separated_by_bucket(tmp_path: Path) -> None:
     assert manual_manifest['batch_id'] != temporary_manifest['batch_id']
     assert manual_manifest['metadata']['aggregation_bucket'] == 'files'
     assert temporary_manifest['metadata']['aggregation_bucket'] == 'temporary_audio'
+
+
+def test_manifest_rewrite_failure_restores_all_previously_written_manifests(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    '''跨回收站清單改寫的第二筆失敗時，第一筆必須回到原始位元。'''
+    _prepare_roots(tmp_path)
+    first_source = tmp_path / 'out' / 'first.wav'
+    second_source = tmp_path / 'out' / 'second.wav'
+    first_source.write_bytes(b'first-audio')
+    second_source.write_bytes(b'second-audio')
+    manager = TrashManager(tmp_path)
+    first = manager.move_to_trash(
+        [first_source],
+        action_type='files',
+        safe_name='first',
+        metadata={'character_id': 'A'},
+    )
+    second = manager.move_to_trash(
+        [second_source],
+        action_type='files',
+        safe_name='second',
+        metadata={'character_id': 'A'},
+    )
+    paths = [
+        manager.trash_root / batch['batch_id'] / 'trash_manifest.json'
+        for batch in (first, second)
+    ]
+    original = {path: path.read_bytes() for path in paths}
+    rewrites = manager.plan_manifest_rewrites(
+        lambda payload: {
+            **payload,
+            'metadata': {
+                **dict(payload.get('metadata') or {}),
+                'character_id': 'B',
+            },
+        }
+    )
+    real_write = manager._write_manifest
+    calls = 0
+
+    def fail_second_write(batch_dir: Path, payload: dict[str, object]) -> None:
+        '''只讓第二個正式 manifest 的原子寫入失敗。'''
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise OSError('模擬第二筆 manifest 寫入失敗')
+        real_write(batch_dir, payload)
+
+    monkeypatch.setattr(manager, '_write_manifest', fail_second_write)
+
+    with pytest.raises(TrashError):
+        manager.apply_manifest_rewrites(rewrites)
+
+    assert calls == 2
+    assert {path: path.read_bytes() for path in paths} == original
+    assert all(
+        (manager.trash_root / batch['files'][0]['trash_relative_path']).is_file()
+        for batch in (first, second)
+    )
 
 
 def test_trash_path_pairs_reject_outside_and_non_ref_data(tmp_path: Path) -> None:

@@ -87,6 +87,13 @@ class ProductionBatchStore:
                 ) from error
             return self._validate(payload)
 
+    def replace_document(self, payload: Mapping[str, Any]) -> dict[str, Any]:
+        """供角色生命週期交易替換完整文件；同樣走備份、驗證與原子寫入。"""
+        with _STATE_LOCK:
+            normalized = self._validate(payload)
+            self._write(normalized)
+            return deepcopy(normalized)
+
     def _backup(self) -> None:
         """每次改寫前保存一份可追溯備份，並只輪替本 state 的舊備份。"""
         if not self.path.is_file():
@@ -177,17 +184,164 @@ class ProductionBatchStore:
         self,
         *,
         line_id: str = "",
+        character_id: str = "",
         statuses: set[str] | None = None,
     ) -> list[dict[str, Any]]:
-        """依 line/status 篩選，最新建立者排在前面。"""
+        """依 line／角色／status 篩選，最新建立者排在前面。"""
         target_line = str(line_id or "").strip()
+        target_character = str(character_id or "").strip().casefold()
         records = [
             deepcopy(batch)
             for batch in self.read()["batches"]
             if (not target_line or batch.get("line_id") == target_line)
+            and (
+                not target_character
+                or str(batch.get("character_id") or "").strip().casefold()
+                == target_character
+            )
             and (statuses is None or str(batch.get("status") or "") in statuses)
         ]
         return sorted(records, key=lambda item: str(item.get("created_at") or ""), reverse=True)
+
+    def detach_character(self, character_id: str) -> list[dict[str, Any]]:
+        """完整角色刪除時抽離已關閉批次；開放交易一律拒絕。"""
+        target = str(character_id or "").strip().casefold()
+        if not target:
+            raise ProductionBatchStateError("角色 ID 不可為空")
+
+        def mutate(payload: dict[str, Any]) -> list[dict[str, Any]]:
+            """在同一次原子改寫內重新確認狀態並抽離紀錄。"""
+            matched = [
+                batch
+                for batch in payload["batches"]
+                if str(batch.get("character_id") or "").strip().casefold() == target
+            ]
+            open_batches = [
+                batch
+                for batch in matched
+                if str(batch.get("status") or "") in OPEN_BATCH_STATES
+            ]
+            if open_batches:
+                raise ProductionBatchStateError(
+                    "角色仍有未關閉的 production batch，不可刪除"
+                )
+            payload["batches"] = [
+                batch for batch in payload["batches"] if batch not in matched
+            ]
+            return matched
+
+        return self._mutate(mutate)
+
+    def restore_records(
+        self,
+        records: list[Mapping[str, Any]],
+    ) -> dict[str, Any]:
+        """從角色回收站快照接回批次；同 ID 異內容永不覆寫。"""
+        if not records:
+            return {"restored": [], "already_present": [], "conflicts": []}
+        normalized = self._validate(
+            {"version": BATCH_STATE_VERSION, "batches": records}
+        )["batches"]
+
+        def mutate(payload: dict[str, Any]) -> dict[str, Any]:
+            """只插入不存在的 ID，對完全相同紀錄做幂等處理。"""
+            existing = {
+                str(batch.get("batch_id") or ""): batch
+                for batch in payload["batches"]
+            }
+            report: dict[str, list[str]] = {
+                "restored": [],
+                "already_present": [],
+                "conflicts": [],
+            }
+            for record in normalized:
+                batch_id = str(record.get("batch_id") or "")
+                current = existing.get(batch_id)
+                if current is None:
+                    restored = deepcopy(record)
+                    payload["batches"].append(restored)
+                    existing[batch_id] = restored
+                    report["restored"].append(batch_id)
+                elif current == record:
+                    report["already_present"].append(batch_id)
+                else:
+                    report["conflicts"].append(batch_id)
+            return report
+
+        return self._mutate(mutate)
+
+    def doctor(
+        self,
+        valid_character_ids: list[str] | tuple[str, ...] | set[str] | None = None,
+    ) -> dict[str, Any]:
+        """檢查持久化批次可讀性與角色引用，不自動修改正式狀態。"""
+        try:
+            batches = self.read()["batches"]
+        except (ProductionBatchStateError, OSError, UnicodeError) as error:
+            return {
+                "status": "fail",
+                "batch_count": 0,
+                "open_count": 0,
+                "issues": [
+                    {
+                        "severity": "fail",
+                        "code": "production_batches_invalid",
+                        "message": str(error),
+                    }
+                ],
+            }
+
+        valid = (
+            {
+                str(character_id or "").strip().casefold()
+                for character_id in valid_character_ids
+                if str(character_id or "").strip()
+            }
+            if valid_character_ids is not None
+            else None
+        )
+        issues: list[dict[str, str]] = []
+        open_count = 0
+        for batch in batches:
+            batch_id = str(batch.get("batch_id") or "")
+            character_id = str(batch.get("character_id") or "").strip()
+            status = str(batch.get("status") or "")
+            if status in OPEN_BATCH_STATES:
+                open_count += 1
+            if not character_id:
+                issues.append(
+                    {
+                        "severity": "fail",
+                        "code": "batch_character_missing",
+                        "batch_id": batch_id,
+                        "message": f"production batch {batch_id} 缺少 character_id",
+                    }
+                )
+                continue
+            if valid is not None and character_id.casefold() not in valid:
+                severity = "fail" if status in OPEN_BATCH_STATES else "warn"
+                issues.append(
+                    {
+                        "severity": severity,
+                        "code": "batch_character_orphan",
+                        "batch_id": batch_id,
+                        "message": (
+                            f"production batch {batch_id} 指向不存在的角色"
+                            f"：{character_id}"
+                        ),
+                    }
+                )
+        status = (
+            "fail"
+            if any(issue["severity"] == "fail" for issue in issues)
+            else "warn" if issues else "pass"
+        )
+        return {
+            "status": status,
+            "batch_count": len(batches),
+            "open_count": open_count,
+            "issues": issues,
+        }
 
     def update(
         self,

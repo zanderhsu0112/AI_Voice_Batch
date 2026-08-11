@@ -725,11 +725,21 @@ const characterDeleteState = {character: "", impact: null};
 function renderCharacterDeleteImpact() {
   const impact = characterDeleteState.impact;
   if (!impact) return;
-  $("#character-delete-summary").textContent = `「${characterDisplayName(characterDeleteState.character)}」的下列內容將依勾選範圍移至回收站。`;
+  const batchImpact = impact.production_batches || {};
+  const batchTotalCount = Number(batchImpact.total_count || 0);
+  const openBatchCount = Number(batchImpact.open_count || 0);
+  const batchBlocking = Boolean(batchImpact.blocking || openBatchCount > 0);
+  $("#character-delete-summary").textContent = batchBlocking
+    ? `「${characterDisplayName(characterDeleteState.character)}」尚有未關閉的台詞生成批次，現在不能刪除。`
+    : `「${characterDisplayName(characterDeleteState.character)}」的下列內容將依勾選範圍移至回收站。`;
   const protectedCount = Number(impact.production?.protected_count || 0);
   $("#character-delete-production-label").classList.toggle("impact-protected", protectedCount > 0);
+  $("#character-delete-dialog").querySelector(".impact-scopes").disabled = batchBlocking;
+  $("#btn-character-delete-confirm").disabled = batchBlocking;
   $("#character-delete-impact").innerHTML = `
     <div class="impact-grid">
+      ${batchBlocking ? `<div class="impact-item impact-protected"><b>未關閉生成批次</b><span class="mono">${openBatchCount} 個</span><div>請先到台詞工作區完成或取消這些批次，避免留下指向已刪除角色的取代交易。</div></div>` : ""}
+      ${batchTotalCount ? `<div class="impact-item"><b>台詞生成批次</b><span class="mono">共 ${batchTotalCount} 個・舊 snapshot ${Number(batchImpact.old_snapshot_count || 0)} 個・新 take ${Number(batchImpact.successful_new_count || 0)} 個</span><div class="dim">完整刪除時，已關閉紀錄會隨同一回收站 batch 保存，復原角色時接回。</div></div>` : ""}
       <div class="impact-item"><b>候選音檔</b><span class="mono">${Number(impact.candidates?.count || 0)} 個</span></div>
       <div class="impact-item"><b>成品 take</b><span class="mono">${Number(impact.production?.count || 0)} 個</span>${protectedCount ? `<div class="impact-protected">其中 ${protectedCount} 個已定案或匯出</div>` : ""}</div>
       <div class="impact-item"><b>參考音檔</b><span class="mono">${escapeHtml(impact.ref_audio?.path || "無")}</span><div class="dim">來源：${impact.ref_audio?.source === "upload" ? "上傳克隆" : "候選設計"}</div></div>
@@ -747,6 +757,8 @@ async function openCharacterDelete(character) {
   $("#character-delete-summary").textContent = `正在計算「${characterDisplayName(character)}」的影響範圍…`;
   $("#character-delete-impact").innerHTML = `<p class="dim">載入中…</p>`;
   dialog.querySelectorAll("[data-delete-scope]").forEach(input => { input.checked = true; });
+  dialog.querySelector(".impact-scopes").disabled = true;
+  $("#btn-character-delete-confirm").disabled = true;
   if (!dialog.open) dialog.showModal();
   try {
     const response = await fetch(`/api/character/${encodeURIComponent(character)}/impact`);
@@ -754,7 +766,8 @@ async function openCharacterDelete(character) {
     if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
     characterDeleteState.impact = payload;
     renderCharacterDeleteImpact();
-    $("#btn-character-delete-confirm").focus();
+    const confirmButton = $("#btn-character-delete-confirm");
+    (confirmButton.disabled ? $("#btn-character-delete-cancel") : confirmButton).focus();
   } catch (error) {
     dialog.close();
     toast(`無法預覽刪除影響：${error.message}`, "err", 6500);
@@ -1012,7 +1025,8 @@ async function restoreCharacterBatch(batchId) {
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
     await refreshAfterCharacterMutation({drafts, restoredCharacter: payload.character_id || ""});
-    const conflicts = (payload.file_conflicts?.length || 0) + (payload.csv_skipped?.length || 0) + (payload.missing_files?.length || 0);
+    const batchStateIssues = (payload.production_batches?.conflicts?.length || 0) + (payload.production_batches?.error ? 1 : 0);
+    const conflicts = (payload.file_conflicts?.length || 0) + (payload.csv_skipped?.length || 0) + (payload.missing_files?.length || 0) + batchStateIssues;
     toast(conflicts ? `已還原可復原項目；${conflicts} 項因原位衝突仍留在回收站。` : "已從回收站完整還原。", conflicts ? "warn" : "ok", 6500);
   } catch (error) {
     toast(`還原失敗：${error.message}`, "err", 6500);
@@ -1021,6 +1035,10 @@ async function restoreCharacterBatch(batchId) {
 
 async function confirmCharacterDelete() {
   if (!characterDeleteState.impact) return;
+  if (characterDeleteState.impact.production_batches?.blocking) {
+    toast("請先完成或取消這個角色的未關閉生成批次。", "warn", 6500);
+    return;
+  }
   const button = $("#btn-character-delete-confirm");
   const scopes = Object.fromEntries(
     Array.from($("#character-delete-dialog").querySelectorAll("[data-delete-scope]"))

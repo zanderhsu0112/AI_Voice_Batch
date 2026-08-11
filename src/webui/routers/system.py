@@ -6,6 +6,7 @@ from fastapi import APIRouter, Query
 from fastapi.responses import FileResponse, JSONResponse
 
 import run_pipeline
+from production_batches import ProductionBatchStore
 from webui.csv_store import csv_store
 from webui.dependencies import INDEX_HTML, WebUIDependencies
 from webui.services.logs import recent_errors
@@ -30,9 +31,13 @@ def register_system_routes(
         """結構化健康檢查報告＋流程進度＋最近錯誤摘要。"""
         report = run_pipeline.collect_check_report(server or None)
         target_store = store or csv_store
+        character_ids = character_ids_from_store(target_store)
         report["flow"] = character_flow_status(target_store.root_dir, target_store)
         report["recent_errors"] = recent_errors()
         report['projects'] = active_project_store().doctor(
-            character_ids_from_store(target_store)
+            character_ids
         )
+        report['production_batches'] = ProductionBatchStore(
+            target_store.root_dir
+        ).doctor(character_ids)
         return JSONResponse(report)

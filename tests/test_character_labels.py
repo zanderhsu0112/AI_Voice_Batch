@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import json
 import sys
 from pathlib import Path
 
@@ -22,6 +23,8 @@ from webui.projects import ProjectStore
 from webui.scan import AudioScanner
 from webui.security import PathSecurity
 from webui.trash import TrashManager
+from production_batches import ProductionBatchStore
+from production_takes import ProductionTakeIndex
 
 
 def _sha256(path: Path) -> str:
@@ -199,6 +202,186 @@ def test_character_rename_syncs_core_audio_paths_profiles_and_logs(tmp_path: Pat
     assert production_log['profile_id'] == '艾莉絲_PROFILE_001'
     assert production_log['output_path'] == str(moved_production)
     assert production_log['ref_audio_path'] == moved_candidate.relative_to(tmp_path).as_posix()
+
+
+def test_character_rename_updates_batch_state_and_trash_restore_across_restart(
+    tmp_path: Path,
+) -> None:
+    '''改名要同步未完成批次與既有 trash 來源，重啟後仍從新角色路徑復原。'''
+    client, store = _client(tmp_path)
+    active = tmp_path / 'out' / 'production' / 'A' / 'S01_A_unknown_take11.wav'
+    trashed = tmp_path / 'out' / 'production' / 'A' / 'S01_A_unknown_take12.wav'
+    active.parent.mkdir(parents=True)
+    active.write_bytes(b'active-take-11')
+    trashed.write_bytes(b'trashed-take-12')
+    trash = TrashManager(tmp_path)
+    trash_manifest = trash.move_to_trash(
+        [trashed],
+        action_type='files',
+        safe_name='A',
+        metadata={
+            'character_id': 'A',
+            'profile_id': 'A_PROFILE_001',
+        },
+    )
+    original_trash_path = trash_manifest['files'][0]['trash_relative_path']
+    batch_store = ProductionBatchStore(tmp_path)
+    batch_store.create(
+        {
+            'batch_id': 'PB_RENAME_RESTART',
+            'line_id': 'S01',
+            'character_id': 'A',
+            'profile_id': 'A_PROFILE_001',
+            'safe_name': 'A',
+            'mode': 'replace',
+            'status': 'replacement_incomplete',
+            'requested_count': 1,
+            'reserved_take_numbers': [13],
+            'line_snapshot': {
+                'line_id': 'S01',
+                'character_id': 'A',
+                'profile_id': 'A_PROFILE_001',
+            },
+            'old_active_paths': [active.relative_to(tmp_path).as_posix()],
+            'old_active_files': [
+                {
+                    'relative_path': active.relative_to(tmp_path).as_posix(),
+                    'absolute_path': str(active),
+                }
+            ],
+            'successful_new_paths': [active.relative_to(tmp_path).as_posix()],
+            'trash_recovery_required': [trashed.relative_to(tmp_path).as_posix()],
+            'takes': [
+                {
+                    'take_number': 13,
+                    'status': 'failed',
+                    'output_path': '',
+                }
+            ],
+        }
+    )
+
+    renamed = client.put(
+        '/api/character/A/display-name',
+        json={'display_name': '艾莉絲'},
+    )
+
+    assert renamed.status_code == 200
+    assert renamed.json()['changed_rows']['data/production_batches.json'] == 1
+    assert renamed.json()['rewritten_trash_manifests'] == 1
+    moved_active = (
+        tmp_path / 'out' / 'production' / '艾莉絲' / 'S01_艾莉絲_unknown_take11.wav'
+    )
+    fresh_batch = ProductionBatchStore(tmp_path).get('PB_RENAME_RESTART')
+    assert moved_active.read_bytes() == b'active-take-11'
+    assert fresh_batch['character_id'] == '艾莉絲'
+    assert fresh_batch['profile_id'] == '艾莉絲_PROFILE_001'
+    assert fresh_batch['line_snapshot']['character_id'] == '艾莉絲'
+    assert fresh_batch['old_active_paths'] == [
+        'out/production/艾莉絲/S01_艾莉絲_unknown_take11.wav'
+    ]
+    assert fresh_batch['old_active_files'][0]['absolute_path'] == str(moved_active)
+    assert fresh_batch['successful_new_paths'] == [
+        'out/production/艾莉絲/S01_艾莉絲_unknown_take11.wav'
+    ]
+    assert fresh_batch['trash_recovery_required'] == [
+        'out/production/艾莉絲/S01_艾莉絲_unknown_take12.wav'
+    ]
+
+    trash_path = (
+        trash.trash_root / trash_manifest['batch_id'] / 'trash_manifest.json'
+    )
+    rewritten_trash = json.loads(trash_path.read_text(encoding='utf-8'))
+    assert rewritten_trash['metadata']['character_id'] == '艾莉絲'
+    assert rewritten_trash['metadata']['profile_id'] == '艾莉絲_PROFILE_001'
+    assert rewritten_trash['safe_name'] == '艾莉絲'
+    assert rewritten_trash['files'][0]['source_relative_path'] == (
+        'out/production/艾莉絲/S01_艾莉絲_unknown_take12.wav'
+    )
+    assert rewritten_trash['files'][0]['trash_relative_path'] == original_trash_path
+    assert (trash.trash_root / original_trash_path).read_bytes() == b'trashed-take-12'
+
+    restored = client.post(f"/api/trash/{trash_manifest['batch_id']}/restore")
+
+    restored_take = (
+        tmp_path / 'out' / 'production' / '艾莉絲' / 'S01_艾莉絲_unknown_take12.wav'
+    )
+    assert restored.status_code == 200
+    assert restored_take.read_bytes() == b'trashed-take-12'
+    assert not trashed.exists()
+    line_plan = ProductionTakeIndex(tmp_path, store.read('script')).line_plan(
+        store.read('script')[0]
+    )
+    assert line_plan.active_take_numbers == (11, 12)
+    assert line_plan.historical_max_take == 13
+    assert line_plan.next_take_number == 14
+
+
+def test_character_rename_rolls_back_batch_state_when_trash_manifest_write_fails(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    '''trash manifest 最後寫入失敗時，批次、核心列與 active 音訊需一起回復。'''
+    _client_instance, store = _client(tmp_path)
+    active = tmp_path / 'out' / 'production' / 'A' / 'S01_A__take07.wav'
+    archived = tmp_path / 'out' / 'production' / 'A' / 'S01_A__take08.wav'
+    active.parent.mkdir(parents=True)
+    active.write_bytes(b'active-before-rollback')
+    archived.write_bytes(b'trash-before-rollback')
+    trash = TrashManager(tmp_path)
+    trash_manifest = trash.move_to_trash(
+        [archived],
+        action_type='files',
+        safe_name='A',
+        metadata={'character_id': 'A'},
+    )
+    batch_store = ProductionBatchStore(tmp_path)
+    batch_store.create(
+        {
+            'batch_id': 'PB_RENAME_ROLLBACK',
+            'line_id': 'S01',
+            'character_id': 'A',
+            'mode': 'replace',
+            'status': 'replacement_incomplete',
+            'old_active_paths': [active.relative_to(tmp_path).as_posix()],
+            'reserved_take_numbers': [9],
+        }
+    )
+    original_core = {
+        table: store.read(table)
+        for table in ('voice_design', 'voice_selection', 'voice_profiles', 'script')
+    }
+    original_batches = batch_store.read()
+    trash_path = (
+        trash.trash_root / trash_manifest['batch_id'] / 'trash_manifest.json'
+    )
+    original_trash = trash_path.read_bytes()
+
+    def fail_manifest_apply(_rewrites: object) -> int:
+        '''模擬跨 manifest 交易在最後一步失敗。'''
+        raise OSError('模擬 trash manifest 寫入失敗')
+
+    monkeypatch.setattr(trash, 'apply_manifest_rewrites', fail_manifest_apply)
+
+    with pytest.raises(CharacterRenameError) as error:
+        CharacterRenamer(
+            tmp_path,
+            store,
+            batch_store=batch_store,
+            trash=trash,
+        ).rename('A', '艾莉絲')
+
+    assert error.value.code == 'rename_failed'
+    assert active.read_bytes() == b'active-before-rollback'
+    assert not (
+        tmp_path / 'out' / 'production' / '艾莉絲' / 'S01_艾莉絲__take07.wav'
+    ).exists()
+    assert batch_store.read() == original_batches
+    assert trash_path.read_bytes() == original_trash
+    assert {
+        table: store.read(table)
+        for table in original_core
+    } == original_core
 
 
 def test_character_rename_dry_run_does_not_change_files_or_rows(tmp_path: Path) -> None:

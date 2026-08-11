@@ -147,3 +147,4 @@ def test_check_keeps_six_sections_and_cli_web_share_report(
     with TestClient(create_app()) as client:
         web_report = client.get('/api/check').json()
     assert web_report['sections'] == report['sections']
+    assert web_report['production_batches']['status'] in {'pass', 'warn', 'fail'}

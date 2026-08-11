@@ -25,6 +25,7 @@ from webui.scan import AudioScanner
 from webui.security import PathSecurity
 from webui.trash import TrashManager
 from webui_source import read_webui_source
+from production_batches import ProductionBatchStore
 
 
 def _wav(path: Path, marker: bytes = b'\x00\x00') -> None:
@@ -217,6 +218,107 @@ def test_delete_all_and_restore_preserve_manifests_and_everything(tmp_path: Path
     )
 
 
+def test_open_batch_blocks_delete_then_closed_state_round_trips_with_character(
+    tmp_path: Path,
+) -> None:
+    '''未關閉取代必須阻擋；取消後完整刪除會封存 batch 並在角色復原時接回。'''
+    client, store, trash, paths = _prepare(tmp_path)
+    batch_store = ProductionBatchStore(tmp_path)
+    created = batch_store.create(
+        {
+            'batch_id': 'PB_DELETE_LIFECYCLE',
+            'line_id': 'S01',
+            'character_id': 'A',
+            'mode': 'replace',
+            'status': 'replacement_incomplete',
+            'old_active_paths': [
+                paths['production_a1'].relative_to(tmp_path).as_posix(),
+                paths['production_a2'].relative_to(tmp_path).as_posix(),
+            ],
+            'successful_new_paths': [
+                paths['production_a1'].relative_to(tmp_path).as_posix(),
+            ],
+            'reserved_take_numbers': [2],
+        }
+    )
+
+    impact = client.get('/api/character/A/impact')
+    blocked = client.post('/api/character/A/delete', json={})
+
+    assert impact.status_code == 200
+    assert impact.json()['production_batches'] == {
+        'total_count': 1,
+        'open_count': 1,
+        'closed_count': 0,
+        'blocking': True,
+        'old_snapshot_count': 2,
+        'successful_new_count': 1,
+        'items': [
+            {
+                'batch_id': 'PB_DELETE_LIFECYCLE',
+                'mode': 'replace',
+                'status': 'replacement_incomplete',
+                'line_id': 'S01',
+            }
+        ],
+    }
+    assert blocked.status_code == 409
+    assert blocked.json()['code'] == 'open_production_batch'
+    assert all(path.exists() for path in paths.values())
+    assert any(row['character_id'] == 'A' for row in store.read('script'))
+    assert not trash.trash_root.exists()
+
+    batch_store.cancel(str(created['batch_id']))
+    deleted = client.post('/api/character/A/delete', json={})
+
+    assert deleted.status_code == 200
+    assert deleted.json()['detached_production_batches'] == 1
+    assert ProductionBatchStore(tmp_path).list(character_id='A') == []
+    manifest_path = (
+        trash.trash_root / deleted.json()['batch_id'] / 'trash_manifest.json'
+    )
+    manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+    archived = manifest['metadata']['production_batches']
+    assert len(archived) == 1
+    assert archived[0]['batch_id'] == 'PB_DELETE_LIFECYCLE'
+    assert archived[0]['status'] == 'cancelled'
+
+    restored = client.post(f"/api/trash/{deleted.json()['batch_id']}/restore")
+
+    assert restored.status_code == 200
+    assert restored.json()['production_batches']['restored'] == [
+        'PB_DELETE_LIFECYCLE'
+    ]
+    restarted = ProductionBatchStore(tmp_path).get('PB_DELETE_LIFECYCLE')
+    assert restarted['character_id'] == 'A'
+    assert restarted['status'] == 'cancelled'
+    assert all(path.exists() for path in paths.values())
+    assert any(row['character_id'] == 'A' for row in store.read('script'))
+
+
+def test_corrupt_batch_state_blocks_character_impact_and_delete_with_error_log(
+    tmp_path: Path,
+) -> None:
+    '''batch JSON 損壞時不得猜測角色可刪，並須把阻擋原因寫入 errors.csv。'''
+    client, store, _trash, paths = _prepare(tmp_path)
+    batch_path = tmp_path / 'data' / 'production_batches.json'
+    batch_path.write_text('{broken', encoding='utf-8')
+    (tmp_path / 'logs' / 'errors.csv').write_text(
+        'created_at,stage,error,traceback\n',
+        encoding='utf-8-sig',
+    )
+
+    impact = client.get('/api/character/A/impact')
+    deleted = client.post('/api/character/A/delete', json={})
+
+    assert impact.status_code == 500
+    assert deleted.status_code == 500
+    assert all(path.exists() for path in paths.values())
+    assert any(row['character_id'] == 'A' for row in store.read('script'))
+    error_log = (tmp_path / 'logs' / 'errors.csv').read_text(encoding='utf-8-sig')
+    assert '無法確認角色的 production batch 狀態' in error_log
+
+
 def test_restore_conflicts_never_overwrite_and_keep_items_in_trash(tmp_path: Path) -> None:
     '''原位同名與 CSV 列鍵衝突需略過，其他項目仍正常還原。'''
     client, store, trash, paths = _prepare(tmp_path)
@@ -375,5 +477,8 @@ def test_character_card_delete_ui_has_impact_scopes_and_undo() -> None:
         '/api/trash/${encodeURIComponent(batchId)}/restore',
         'label: "復原"',
         '已定案或匯出',
+        '未關閉生成批次',
+        'production_batches?.blocking',
+        '完成或取消這些批次',
     ):
         assert marker in html

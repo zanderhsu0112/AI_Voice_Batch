@@ -7,9 +7,11 @@ import json
 import os
 import shutil
 import uuid
+from copy import deepcopy
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Mapping, Sequence
+from typing import TYPE_CHECKING, Any, Callable, Mapping, Sequence
 
 from pipeline_common import safe_filename_part
 from webui.security import PathSecurity, UnsafePathError
@@ -29,6 +31,16 @@ class TrashError(RuntimeError):
 
 class TrashIntegrityError(TrashError):
     '''代表移動前後檔案雜湊不一致。'''
+
+
+@dataclass(frozen=True)
+class TrashManifestRewrite:
+    '''保存角色生命週期改寫前的回收站 manifest 位元與新內容。'''
+
+    batch_id: str
+    path: Path
+    original_bytes: bytes
+    payload: dict[str, Any]
 
 
 def sha256_file(path: Path) -> str:
@@ -136,6 +148,79 @@ class TrashManager:
         finally:
             if temporary.exists():
                 temporary.unlink()
+
+    @staticmethod
+    def _restore_manifest_bytes(path: Path, content: bytes) -> None:
+        '''以原始位元原子回復非音訊 manifest，供跨 manifest 交易 rollback。'''
+        temporary = path.parent / f'.{path.name}.{uuid.uuid4().hex}.rollback'
+        try:
+            with temporary.open('xb') as file:
+                file.write(content)
+                file.flush()
+                os.fsync(file.fileno())
+            os.replace(temporary, path)
+        finally:
+            if temporary.exists():
+                temporary.unlink()
+
+    def plan_manifest_rewrites(
+        self,
+        transform: Callable[[dict[str, Any]], dict[str, Any]],
+    ) -> list[TrashManifestRewrite]:
+        '''唯讀規劃回收站 manifest 改寫；不存在的回收站不會因此建立。'''
+        if not self.trash_root.is_dir():
+            return []
+        rewrites: list[TrashManifestRewrite] = []
+        for directory in sorted(self.trash_root.iterdir()):
+            if not directory.is_dir():
+                continue
+            manifest_path = self._manifest_path(directory)
+            original = manifest_path.read_bytes()
+            payload = self._read_manifest(directory)
+            transformed = transform(deepcopy(payload))
+            if (
+                not isinstance(transformed, dict)
+                or transformed.get('batch_id') != directory.name
+                or not isinstance(transformed.get('files'), list)
+            ):
+                raise TrashError(f'角色生命週期產生無效回收站 manifest：{directory.name}')
+            if transformed != payload:
+                rewrites.append(
+                    TrashManifestRewrite(
+                        batch_id=directory.name,
+                        path=manifest_path,
+                        original_bytes=original,
+                        payload=transformed,
+                    )
+                )
+        return rewrites
+
+    def apply_manifest_rewrites(
+        self,
+        rewrites: Sequence[TrashManifestRewrite],
+    ) -> int:
+        '''套用預先規劃的 manifest；任何失敗都把本輪已寫項目回復。'''
+        written: list[TrashManifestRewrite] = []
+        try:
+            for rewrite in rewrites:
+                if rewrite.path.read_bytes() != rewrite.original_bytes:
+                    raise TrashError(
+                        f'回收站 manifest 在角色改名期間已變更：{rewrite.batch_id}'
+                    )
+                self._write_manifest(rewrite.path.parent, rewrite.payload)
+                written.append(rewrite)
+        except Exception as error:
+            rollback_errors: list[str] = []
+            for rewrite in reversed(written):
+                try:
+                    self._restore_manifest_bytes(rewrite.path, rewrite.original_bytes)
+                except Exception as rollback_error:
+                    rollback_errors.append(f'{rewrite.batch_id}: {rollback_error}')
+            message = f'更新回收站角色路徑失敗：{error}'
+            if rollback_errors:
+                message += f'；manifest 回復異常：{"；".join(rollback_errors)}'
+            raise TrashError(message) from error
+        return len(written)
 
     def move_to_trash(
         self,
@@ -458,6 +543,15 @@ class TrashManager:
                         str(entry.get('source_relative_path') or '').replace('\\', '/').casefold()
                     )
         return paths
+
+    def batch_metadata(self, batch_id: str) -> dict[str, Any]:
+        '''讀取隔離副本的回收站 metadata，供角色復原交易使用。'''
+        batch_dir = self._batch_directory(batch_id)
+        payload = self._read_manifest(batch_dir)
+        metadata = payload.get('metadata') or {}
+        if not isinstance(metadata, Mapping):
+            raise TrashError(f'回收站 manifest metadata 結構無效：{batch_id}')
+        return deepcopy(dict(metadata))
 
     @staticmethod
     def _snapshot_key(snapshot: Mapping[str, Any]) -> tuple[str, int, str, str]:

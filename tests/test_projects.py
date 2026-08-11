@@ -21,6 +21,7 @@ from webui.projects import (
     ProjectStore,
     ProjectsError,
 )
+from production_batches import ProductionBatchStore
 
 
 def _sha(path: Path) -> str:
@@ -311,6 +312,18 @@ def test_projects_api_crud_move_summary_and_safety(tmp_path: Path) -> None:
     manifest = tmp_path / 'logs' / 'production_manifest.csv'
     manifest.parent.mkdir(parents=True)
     manifest.write_text('character_id,status\nA,generated\n', encoding='utf-8-sig')
+    batch_store = ProductionBatchStore(tmp_path)
+    batch_store.create(
+        {
+            'batch_id': 'PB_PROJECT_SAFETY',
+            'line_id': 'S01',
+            'character_id': 'A',
+            'mode': 'append',
+            'status': 'append_completed',
+            'reserved_take_numbers': [7],
+            'successful_new_paths': ['out/production/A/sample.wav'],
+        }
+    )
     protected = [
         store.path('voice_design'),
         store.path('voice_selection'),
@@ -318,6 +331,7 @@ def test_projects_api_crud_move_summary_and_safety(tmp_path: Path) -> None:
         store.path('script'),
         audio,
         manifest,
+        batch_store.path,
     ]
     before = {path: _sha(path) for path in protected}
     client = TestClient(create_app(store=store, projects_store=projects))
