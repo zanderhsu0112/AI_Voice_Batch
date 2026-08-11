@@ -30,6 +30,7 @@ from progress_events import (
     relative_output_path,
     report_item_progress,
 )
+from production_takes import ProductionTakeIndex
 
 
 # 專案根目錄與第二階段 Reference Voice 正式生成相關路徑。
@@ -272,8 +273,21 @@ def generate_line(
     line: dict[str, Any],
     progress: dict[str, Any] | None = None,
 ) -> None:
-    """依 script.csv 的一列台詞，使用角色 profile 產生多個 take。"""
+    """依 active deficit 規劃出的永久編號，為單句補足有效 take。"""
     character_id = str(line["character_id"]).strip()
+    raw_take_numbers = line.get("_planned_take_numbers")
+    if raw_take_numbers is None:
+        # 單元測試或外部直接呼叫時仍走同一 helper；正式 main 會先建立全表索引，
+        # 避免每句重掃 production 與歷史帳本。
+        inferred_root = OUT_DIR.resolve().parents[1]
+        take_numbers = ProductionTakeIndex(inferred_root, [line]).line_plan(
+            line
+        ).planned_take_numbers
+    else:
+        take_numbers = tuple(int(number) for number in raw_take_numbers)
+    if not take_numbers:
+        return
+
     profile: dict[str, Any] = {}
     try:
         profile = find_profile(profiles, character_id)
@@ -282,7 +296,7 @@ def generate_line(
         print(f"失敗：{line.get('line_id', '')} 找不到 voice profile，已寫入 logs/errors.csv")
         write_error(line, profile, "", output_path, error)
         if progress is not None:
-            for take_number in range(1, int(line["take_count"]) + 1):
+            for take_number in take_numbers:
                 report_take_progress(
                     progress,
                     line,
@@ -291,7 +305,7 @@ def generate_line(
                 )
         return
 
-    for take_number in range(1, int(line["take_count"]) + 1):
+    for take_number in take_numbers:
         output_path = build_output_path(line, take_number)
         try:
             status = generate_take(engine, line, profile, take_number)
@@ -346,6 +360,11 @@ def main() -> None:
                 line for line in script
                 if str(line.get("character_id") or "").strip() in selected_characters
             ]
+        take_index = ProductionTakeIndex(ROOT_DIR, script)
+        for line in script:
+            line["_planned_take_numbers"] = list(
+                take_index.line_plan(line).planned_take_numbers
+            )
     except Exception as error:
         print("初始化失敗，已寫入 logs/errors.csv")
         write_error({}, {}, "", "", error)
@@ -353,7 +372,7 @@ def main() -> None:
 
     progress = create_progress(
         args.progress_json,
-        sum(int(line["take_count"]) for line in script),
+        sum(len(line.get("_planned_take_numbers", ())) for line in script),
     )
     start_run(progress, emitter=emit_progress)
     run_items(

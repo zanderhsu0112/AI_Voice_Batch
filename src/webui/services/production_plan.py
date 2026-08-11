@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any
 
 import run_pipeline
-from pipeline_common import build_production_filename, safe_filename_part
+from production_takes import ProductionTakeIndex
 
 
 def build_production_plan(
@@ -12,8 +12,9 @@ def build_production_plan(
     script_rows: list[dict[str, str]],
     profile_rows: list[dict[str, str]],
 ) -> dict[str, Any]:
-    '''使用正式生成相同檔名規則，預估總 take、既存略過與缺 profile。'''
+    '''以 active 數量與永久遞增編號，預估補缺 take 與缺 profile。'''
     root = Path(root_dir).resolve()
+    take_index = ProductionTakeIndex(root, script_rows)
     profile_characters = {
         str(row.get('character_id') or '').strip()
         for row in profile_rows
@@ -25,33 +26,46 @@ def build_production_plan(
     missing_profile_takes = 0
     items: list[dict[str, Any]] = []
     lines: list[dict[str, Any]] = []
+    active_total = 0
+    global_historical_max = 0
     for row in script_rows:
         character_id = str(row.get('character_id') or '').strip()
-        take_count = int(str(row.get('take_count') or '0'))
+        take_plan = take_index.line_plan(row)
+        take_count = take_plan.target_count
         missing_profile = character_id not in profile_characters
-        if missing_profile and character_id not in missing_profiles:
+        if (
+            missing_profile
+            and take_plan.missing_count > 0
+            and character_id not in missing_profiles
+        ):
             missing_profiles.append(character_id)
-        line_exists = 0
-        for take_number in range(1, take_count + 1):
-            output_path = (
-                root
-                / 'out'
-                / 'production'
-                / safe_filename_part(character_id)
-                / build_production_filename(row, take_number)
+        total += take_count
+        active_total += take_plan.active_count
+        # 相容欄位仍表示「本輪目標中可略過的數量」；額外 takes 不使其超過 total。
+        skipped_exists += min(take_plan.active_count, take_count)
+        missing_profile_takes += take_plan.missing_count if missing_profile else 0
+        global_historical_max = max(global_historical_max, take_plan.historical_max_take)
+
+        for active_take in take_plan.active_takes:
+            items.append(
+                {
+                    'line_id': str(row.get('line_id') or ''),
+                    'character_id': character_id,
+                    'take_number': active_take.take_number,
+                    'output_path': active_take.path.relative_to(root).as_posix(),
+                    'exists': True,
+                    'missing_profile': missing_profile,
+                }
             )
-            exists = output_path.is_file()
-            total += 1
-            skipped_exists += int(exists)
-            line_exists += int(exists)
-            missing_profile_takes += int(missing_profile)
+        for take_number in take_plan.planned_take_numbers:
+            output_path = take_index.output_path(row, take_number)
             items.append(
                 {
                     'line_id': str(row.get('line_id') or ''),
                     'character_id': character_id,
                     'take_number': take_number,
                     'output_path': output_path.relative_to(root).as_posix(),
-                    'exists': exists,
+                    'exists': False,
                     'missing_profile': missing_profile,
                 }
             )
@@ -61,9 +75,16 @@ def build_production_plan(
                 'line_id': str(row.get('line_id') or ''),
                 'character_id': character_id,
                 'take_count': take_count,
-                'exists': line_exists,
-                'pending': take_count - line_exists,
+                'exists': take_plan.active_count,
+                'pending': take_plan.missing_count,
                 'missing_profile': missing_profile,
+                'target_count': take_count,
+                'active_count': take_plan.active_count,
+                'missing_count': take_plan.missing_count,
+                'active_take_numbers': list(take_plan.active_take_numbers),
+                'historical_max_take': take_plan.historical_max_take,
+                'next_take_number': take_plan.next_take_number,
+                'planned_take_numbers': list(take_plan.planned_take_numbers),
             }
         )
     # E4：profile 的 engine 與 active 引擎不符時提示（可續跑——部分引擎間 ref 音檔可通用，由使用者判斷）。
@@ -81,7 +102,11 @@ def build_production_plan(
     return {
         'total': total,
         'skipped_exists': skipped_exists,
-        'pending': total - skipped_exists,
+        'pending': sum(item['missing_count'] for item in lines),
+        'target_count': total,
+        'active_count': active_total,
+        'missing_count': sum(item['missing_count'] for item in lines),
+        'historical_max_take': global_historical_max,
         'missing_profile_count': len(missing_profiles),
         'missing_profile_takes': missing_profile_takes,
         'missing_profiles': missing_profiles,

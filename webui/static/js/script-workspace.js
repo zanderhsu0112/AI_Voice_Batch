@@ -245,16 +245,20 @@ function renderScriptStatus(row) {
   }
   const plan = lineId ? productionPlanState.lines.get(lineId) : null;
   if (!plan) return '<span class="dim mono">尚未預估</span>';
-  if (plan.missing_profile) return '<span class="profile-badge warn">角色未定音</span>';
-  if (plan.take_count > 0 && plan.exists >= plan.take_count) {
+  const target = Number(plan.target_count ?? plan.take_count ?? 0);
+  const active = Number(plan.active_count ?? plan.exists ?? 0);
+  const missing = Number(plan.missing_count ?? plan.pending ?? 0);
+  if (plan.missing_profile && missing > 0) return '<span class="profile-badge warn">角色未定音</span>';
+  if (target > 0 && active >= target) {
+    const extra = Math.max(0, active - target);
     return `<button type="button" class="line-takes-button" data-line-takes="${escapeAttr(lineId)}"
-      title="全部 take 已生成；點擊行內試聽">✓ ${plan.exists} takes</button>`;
+      title="目前 ${active} 個有效 take、目標 ${target}${extra ? `，多 ${extra} 個表演版本` : ""}；點擊行內試聽">✓ ${active}${extra ? ` / ${target}` : " takes"}</button>`;
   }
   if (productionPlanState.errorIds.has(lineId)) {
     return `<button type="button" class="line-error-button" data-line-error="${escapeAttr(lineId)}"
-      title="已生成 ${plan.exists}/${plan.take_count}，曾有失敗紀錄；點擊查看最近一筆錯誤">⚠ ${plan.exists}/${plan.take_count}</button>`;
+      title="目前 ${active}/${target}，曾有失敗紀錄；點擊查看最近一筆錯誤">⚠ ${active}/${target}</button>`;
   }
-  return `<span class="profile-badge">待生成 ${plan.pending}</span>`;
+  return `<span class="profile-badge">${active} / ${target}・尚缺 ${missing}</span>`;
 }
 
 /* ===== 行內 takes 展開（U2.4）===== */
@@ -310,7 +314,7 @@ function renderPlanInline(payload) {
     : "";
   // UX2.1：缺音色不必展開預估卡就看得到，並直接寫出「會有幾個 take 生不出來」的代價。
   const missingTakes = Number(payload.missing_profile_takes) || 0;
-  host.innerHTML = `${payload.pending} 個 take 待生成、${payload.skipped_exists} 個已存在將略過` + (
+  host.innerHTML = `${payload.pending} 個 take 待生成、目前 ${payload.active_count ?? payload.skipped_exists} 個有效 take` + (
     missing.length
       ? `、<button type="button" class="line-error-button warn" data-plan-missing="${escapeAttr(missing[0])}"
           title="尚未定音：${escapeAttr(missing.join("、"))}；點擊直達該角色的選音">⚠ ${missing.length} 角色未定音${
@@ -331,16 +335,29 @@ function scopedProductionPlanPayload(payload) {
   const items = (payload.items || []).filter(item => allowed.has(item.character_id));
   const lines = (payload.lines || []).filter(line => allowed.has(line.character_id));
   const missingProfiles = Array.from(new Set(
-    lines.filter(line => line.missing_profile).map(line => line.character_id)
+    lines
+      .filter(line => line.missing_profile && Number(line.missing_count ?? line.pending ?? 0) > 0)
+      .map(line => line.character_id)
   ));
-  const skippedExists = items.filter(item => item.exists).length;
+  const targetCount = lines.reduce((total, line) => total + Number(line.target_count ?? line.take_count ?? 0), 0);
+  const activeCount = lines.reduce((total, line) => total + Number(line.active_count ?? line.exists ?? 0), 0);
+  const missingCount = lines.reduce((total, line) => total + Number(line.missing_count ?? line.pending ?? 0), 0);
+  const skippedExists = lines.reduce((total, line) => total + Math.min(
+    Number(line.active_count ?? line.exists ?? 0),
+    Number(line.target_count ?? line.take_count ?? 0),
+  ), 0);
   return {
     ...payload,
-    total: items.length,
+    total: targetCount,
+    target_count: targetCount,
+    active_count: activeCount,
+    missing_count: missingCount,
     skipped_exists: skippedExists,
-    pending: items.length - skippedExists,
+    pending: missingCount,
     missing_profile_count: missingProfiles.length,
-    missing_profile_takes: items.filter(item => item.missing_profile).length,
+    missing_profile_takes: lines
+      .filter(line => line.missing_profile)
+      .reduce((total, line) => total + Number(line.missing_count ?? line.pending ?? 0), 0),
     missing_profiles: missingProfiles,
     items,
     lines,
@@ -354,7 +371,7 @@ function renderProductionPlanScope(rawPayload) {
   $("#plan-total").textContent = payload.total;
   $("#plan-skipped").textContent = payload.skipped_exists;
   $("#plan-missing").textContent = payload.missing_profile_count;
-  $("#production-plan-summary").textContent = `${workspaceScopeLabel({activeCharacter: true})}：共 ${payload.total} take・略過 ${payload.skipped_exists}・缺音色 ${payload.missing_profile_count}`;
+  $("#production-plan-summary").textContent = `${workspaceScopeLabel({activeCharacter: true})}：目標 ${payload.total} take・目前 ${payload.active_count}・待生成 ${payload.pending}・缺音色 ${payload.missing_profile_count}`;
   const missing = payload.missing_profiles || [];
   const planDetails = $("#production-plan-details");
   planDetails.classList.toggle("has-missing", missing.length > 0);
@@ -366,7 +383,7 @@ function renderProductionPlanScope(rawPayload) {
   productionPlanState.lines = new Map(
     (payload.lines || []).map(line => [String(line.line_id || ""), line])
   );
-  const retryable = payload.pending > 0 && payload.skipped_exists > 0;
+  const retryable = payload.pending > 0 && payload.active_count > 0;
   $("#btn-retry-failed").hidden = !retryable;
   renderPlanInline(payload);
   if (scriptEditor.columns.length) scriptEditor.refreshDerived();

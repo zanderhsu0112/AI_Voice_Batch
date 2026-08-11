@@ -5,10 +5,10 @@ from typing import Any
 
 import run_pipeline
 from pipeline_common import (
-    build_production_filename,
     build_voice_design_filename,
     safe_filename_part,
 )
+from production_takes import ProductionTakeIndex
 
 from webui.csv_store import CsvStore
 from webui.dependencies import ROOT_DIR
@@ -78,22 +78,21 @@ def _production_flow_progress(
     script_rows: list[dict[str, str]],
     output_root: Path | None = None,
 ) -> dict[str, dict[str, int]]:
-    '''依階段②實際檔名規則，統計各角色目前台詞要求與已存在的正式 take。'''
+    '''依 active-count 語意，統計各角色目標數與目前有效正式 take。'''
+    production_root = Path(output_root or run_pipeline.PRODUCTION_OUT).resolve()
+    # production root 固定為 <project>/out/production；共用 index 會一次掃描，不逐列重掃資料夾。
+    root_dir = production_root.parents[1]
+    take_index = ProductionTakeIndex(root_dir, script_rows)
     progress: dict[str, dict[str, int]] = {}
     for row in script_rows:
         character_id = str(row.get('character_id') or '').strip()
         if not character_id:
             continue
-        target = _flow_count(row.get('take_count'))
+        take_plan = take_index.line_plan(row)
+        target = take_plan.target_count
         item = progress.setdefault(character_id, {'target': 0, 'completed': 0})
         item['target'] += target
-        character_dir = (
-            output_root or run_pipeline.PRODUCTION_OUT
-        ) / safe_filename_part(character_id)
-        item['completed'] += sum(
-            int((character_dir / build_production_filename(row, number)).is_file())
-            for number in range(1, target + 1)
-        )
+        item['completed'] += take_plan.active_count
     return progress
 
 def character_flow_status(

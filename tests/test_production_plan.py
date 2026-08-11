@@ -67,17 +67,48 @@ def test_production_plan_counts_existing_and_missing_profile(tmp_path: Path) -> 
     assert payload['missing_profile_takes'] == 1
     assert payload['missing_profiles'] == ['B']
     assert sum(item['exists'] for item in payload['items']) == 1
-    # v1.1：lines[] 逐列彙總供台詞列狀態欄使用。
+    assert payload['target_count'] == 3
+    assert payload['active_count'] == 1
+    assert payload['missing_count'] == 2
+    # 新欄位採 additive 擴充；舊 exists／pending／take_count 仍保留相同意義。
     assert payload['lines'] == [
         {
             'line_id': 'L1', 'character_id': 'A', 'take_count': 2,
             'exists': 1, 'pending': 1, 'missing_profile': False,
+            'target_count': 2, 'active_count': 1, 'missing_count': 1,
+            'active_take_numbers': [1], 'historical_max_take': 1,
+            'next_take_number': 2, 'planned_take_numbers': [2],
         },
         {
             'line_id': 'L2', 'character_id': 'B', 'take_count': 1,
             'exists': 0, 'pending': 1, 'missing_profile': True,
+            'target_count': 1, 'active_count': 0, 'missing_count': 1,
+            'active_take_numbers': [], 'historical_max_take': 0,
+            'next_take_number': 1, 'planned_take_numbers': [1],
         },
     ]
+
+
+def test_plan_uses_active_count_and_never_backfills_historical_gap(tmp_path: Path) -> None:
+    '''刪除低號 take 後，plan 只補 active deficit 並預覽下一個永久編號。'''
+    store = CsvStore(tmp_path)
+    line = _line('L1', 'A', '3')
+    store.write('script', [line])
+    store.write('voice_profiles', [_profile('A')])
+    output_dir = tmp_path / 'out' / 'production' / 'A'
+    output_dir.mkdir(parents=True)
+    for number in (5, 6):
+        (output_dir / build_production_filename(line, number)).write_bytes(b'active')
+
+    payload = TestClient(create_app(store=store)).get('/api/production/plan').json()
+
+    assert payload['total'] == 3
+    assert payload['skipped_exists'] == 2
+    assert payload['pending'] == 1
+    assert payload['lines'][0]['active_take_numbers'] == [5, 6]
+    assert payload['lines'][0]['historical_max_take'] == 6
+    assert payload['lines'][0]['next_take_number'] == 7
+    assert payload['lines'][0]['planned_take_numbers'] == [7]
 
 
 def test_plan_skip_count_matches_batch_manifest(tmp_path: Path, monkeypatch) -> None:
@@ -103,4 +134,3 @@ def test_plan_skip_count_matches_batch_manifest(tmp_path: Path, monkeypatch) -> 
         skipped = sum(row['status'] == 'skipped_exists' for row in csv.DictReader(file))
     assert status == 'skipped_exists'
     assert plan['skipped_exists'] == skipped == 1
-

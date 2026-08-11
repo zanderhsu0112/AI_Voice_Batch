@@ -1,0 +1,42 @@
+# Production 台詞再生成 QA
+
+## Phase 0 基線（2026-08-11）
+
+- 基線 commit：`2093ff08c3f22e2bfe0714b6b7d24a229bd70587`。
+- 工作樹原先已有長篇台詞 L2、實際 CSV／manifest／reference WAV 等未提交修改；本任務不重設、不刪除、不納入音訊 commit。
+- `python -m pytest tests -q --basetemp .tmp/regen-p0-baseline`：`320 passed, 1 failed, 2 skipped`。
+- 唯一既有 failure：`tests/test_run_webui_bat.py` 仍要求 `import fastapi, uvicorn`，但未提交的 launcher 已改為檢查 `fastapi, uvicorn, websockets`；與 `WEBUI_PROGRESS.md` 既有紀錄一致。
+- 指定 production plan、單檔 trash、rename/delete rollback、project tree、scan cache、audio safety：`63 passed, 1 skipped`。
+- 六個 CLI 子命令 `--help` 全部 exit 0；實際 `run_pipeline.py check` exit 0、ComfyUI queue 0。
+- WebUI 以暫用本機埠啟動，首頁回應 HTTP 200；測試完成後已關閉。
+
+## Phase 0 架構決策
+
+- `production_manifest.csv` 保持 append-only，作為永久成功 take 帳本；現場 7,505 筆生成／略過列，352 個可由目前 script 辨識的 active take 全部有 manifest 證據。
+- 高水位同時合併 active production、manifest、trash 原始路徑與仍開放的 generation reservation。
+- Trash 永久清空後 manifest 仍保留成功 take，因此不新增第二份永久 monotonic counter。
+- 現有 manifest writer 會沿用舊表頭並忽略額外欄位；batch id／seed／replace transaction 改由獨立 batch state 保存，不改寫歷史 manifest 表頭。
+- Scanner 已支援任意、不連續且大於 `take_count` 的 `takeNN`；只需讓 plan 與 generator 改用共用 take index。
+
+## Phase 1：active-count 與永久遞增 take
+
+實作：
+
+- 新增 `src/production_takes.py`，一次掃描 active production，並建立 process/session manifest index。
+- `take_count` 改為有效 take 數量目標；`missing_count = max(0, target_count - active_count)`。
+- 下一號使用所有可信來源最大值加一，不回填低號缺口。
+- Production plan additive 回傳 `target_count`、`active_count`、`missing_count`、`active_take_numbers`、`historical_max_take`、`next_take_number` 與 `planned_take_numbers`。
+- CLI production 與 project summary 使用同一個 index；WebUI 狀態可顯示額外版本與尚缺數量。
+
+自動 Gate：
+
+- Case A–F、open reservation、malformed filename、duplicate evidence、CLI Take 5/6 → Take 7：`9 passed`。
+- Production plan、flow status、project scope 相鄰回歸合計：`17 passed`。
+- 現場 58 句／464 target／464 active：cold plan `0.4317s`、同 process warm plan `0.3285s`；manifest 不會逐 take 重讀。
+
+## 尚待後續 Phase
+
+- Interactive append batch 與 fresh seed trace。
+- Replace snapshot／持久狀態／補完／取消／trash transaction／Undo。
+- Ctrl 多選與 batch trash。
+- 角色 rename/delete/restore 整合、完整回歸與人工 E2E。
