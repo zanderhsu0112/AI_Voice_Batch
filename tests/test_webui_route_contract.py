@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT_DIR / 'src'))
 from webui.app import create_app
 
 
-OPENAPI_SHA256 = '83e724ac6c9bd3cb819aac7a8c6cccb6f32e8cc531b5f6ad6aeec6382fb9dd1a'
+OPENAPI_SHA256 = 'f6cc9f9c7aeaabecdc3582c9159c947d9125b02adb4fb7f5e5de0bcd4679de0f'
 
 ROUTE_CONTRACT = (
     ('GET', '/', 'index'),
@@ -35,6 +35,8 @@ ROUTE_CONTRACT = (
     ('POST', '/api/selection/ensure', 'api_selection_ensure'),
     ('POST', '/api/selection/apply', 'api_selection_apply'),
     ('GET', '/api/production/plan', 'api_production_plan'),
+    ('GET', '/api/production/batches', 'api_production_batches'),
+    ('POST', '/api/production/batches', 'api_start_production_batch'),
     ('GET', '/api/character/{name}/impact', 'api_character_impact'),
     ('POST', '/api/character/{name}/delete', 'api_character_delete'),
     ('POST', '/api/trash/{batch_id}/restore', 'api_trash_restore'),
@@ -114,5 +116,5 @@ def test_openapi_schema_is_byte_stable_under_sorted_json() -> None:
         separators=(',', ':'),
     )
 
-    assert len(schema['paths']) == 42
+    assert len(schema['paths']) == 43
     assert hashlib.sha256(serialized.encode('utf-8')).hexdigest() == OPENAPI_SHA256

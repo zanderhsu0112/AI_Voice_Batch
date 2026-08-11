@@ -179,6 +179,16 @@
     color: var(--ok); border-color: rgba(70,179,126,.5);
   }
   .line-takes-button:hover { border-color: var(--ok); }
+  .line-status-actions, .inline-takes-toolbar {
+    display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+  .line-regenerate-button { padding: 3px 7px; font-size: 11px; }
+  .inline-takes-toolbar { display: flex; justify-content: space-between; width: 100%; }
+  .regenerate-preview {
+    margin: 12px 0; padding: 10px 12px; border-left: 3px solid var(--accent);
+    background: rgba(240,166,60,.05); font: 12px var(--font-mono);
+  }
+  #production-regenerate-dialog { width: min(500px, 92vw); }
   .inline-takes-row td { padding: 10px 12px !important; background: rgba(70,179,126,.04); border-left: 3px solid var(--ok); }
   .inline-takes-row .production-takes { margin-top: 6px; }
 

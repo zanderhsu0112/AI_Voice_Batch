@@ -53,16 +53,19 @@ def build_production_seed(
     line: dict[str, Any],
     profile: dict[str, Any],
     take_number: int,
+    batch_salt: str = '',
 ) -> int:
-    '''依台詞、profile 與 take 編號產生與舊版完全相同的穩定 seed。'''
-    seed_key = '|'.join(
-        [
-            str(line.get('line_id', '')).strip(),
-            str(line.get('character_id', '')).strip(),
-            str(profile.get('profile_id', '')).strip(),
-            str(take_number),
-        ]
-    )
+    '''建立 Production seed；普通 CLI 無 salt 時與舊版逐位元相同。'''
+    parts = [
+        str(line.get('line_id', '')).strip(),
+        str(line.get('character_id', '')).strip(),
+        str(profile.get('profile_id', '')).strip(),
+        str(take_number),
+    ]
+    if str(batch_salt or '').strip():
+        # 只有 WebUI 明確互動批次加入 salt，確保同句同音色得到新的表演變化。
+        parts.append(str(batch_salt).strip())
+    seed_key = '|'.join(parts)
     return int(hashlib.sha256(seed_key.encode('utf-8')).hexdigest()[:15], 16)
 
 

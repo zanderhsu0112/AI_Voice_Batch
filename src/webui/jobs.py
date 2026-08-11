@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.request import Request, urlopen
 
+from production_batches import ProductionBatchStateError, ProductionBatchStore
 from webui.trash import TrashManager
 
 
@@ -83,6 +84,10 @@ class JobManager:
             'type': '',
             'character_id': '',
             'character_ids': [],
+            'batch_id': '',
+            'generation_mode': '',
+            'line_id': '',
+            'requested_count': 0,
             'state': 'idle',
             'server': '',
             'started_at': '',
@@ -124,6 +129,10 @@ class JobManager:
                 character = str(character_id or '').strip()
                 if character:
                     command.extend(['--character-id', character])
+        if job_type == 'production':
+            batch_id = str(options.get('batch_id') or '').strip()
+            if batch_id:
+                command.extend(['--batch-id', batch_id])
         if job_type == 'clone_preview':
             character = str(options.get('character_id') or '').strip()
             text = str(options.get('text') or '').strip()
@@ -239,6 +248,10 @@ class JobManager:
                 'type': job_type,
                 'character_id': str(character_id or '').strip(),
                 'character_ids': scoped_characters,
+                'batch_id': str(job_options.get('batch_id') or '').strip(),
+                'generation_mode': str(job_options.get('generation_mode') or '').strip(),
+                'line_id': str(job_options.get('line_id') or '').strip(),
+                'requested_count': int(job_options.get('requested_count') or 0),
                 'state': 'running',
                 'server': server,
                 'started_at': datetime.now().isoformat(timespec='seconds'),
@@ -415,6 +428,19 @@ class JobManager:
                 self._write_webui_error(str(error))
         finally:
             await asyncio.to_thread(self._cleanup_temporary_outputs)
+            batch_id = str(self._job.get('batch_id') or '').strip()
+            if batch_id:
+                try:
+                    # 子程序正常路徑會自行關閉 batch；若被取消、崩潰或尚未啟動，
+                    # 父程序在 finally 將 queued/running 收斂成可恢復的終止狀態。
+                    await asyncio.to_thread(
+                        ProductionBatchStore(self.root_dir).recover_interrupted,
+                        batch_id,
+                        cancelled=self._cancel_requested,
+                        error=str(self._job.get('error') or ''),
+                    )
+                except ProductionBatchStateError as error:
+                    self._write_webui_error(f'收斂 generation batch 失敗：{error}')
             self._job['ended_at'] = datetime.now().isoformat(timespec='seconds')
             self._process = None
             self._publish({'type': 'state', 'job': self.current()})

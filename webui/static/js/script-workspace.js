@@ -248,17 +248,21 @@ function renderScriptStatus(row) {
   const target = Number(plan.target_count ?? plan.take_count ?? 0);
   const active = Number(plan.active_count ?? plan.exists ?? 0);
   const missing = Number(plan.missing_count ?? plan.pending ?? 0);
+  const regenerateButton = active > 0
+    ? `<button type="button" class="line-regenerate-button" data-line-regenerate="${escapeAttr(lineId)}"
+        title="保持正式音色與既有 takes，新增一批表演版本">再生成</button>`
+    : "";
   if (plan.missing_profile && missing > 0) return '<span class="profile-badge warn">角色未定音</span>';
   if (target > 0 && active >= target) {
     const extra = Math.max(0, active - target);
-    return `<button type="button" class="line-takes-button" data-line-takes="${escapeAttr(lineId)}"
-      title="目前 ${active} 個有效 take、目標 ${target}${extra ? `，多 ${extra} 個表演版本` : ""}；點擊行內試聽">✓ ${active}${extra ? ` / ${target}` : " takes"}</button>`;
+    return `<span class="line-status-actions"><button type="button" class="line-takes-button" data-line-takes="${escapeAttr(lineId)}"
+      title="目前 ${active} 個有效 take、目標 ${target}${extra ? `，多 ${extra} 個表演版本` : ""}；點擊行內試聽">✓ ${active}${extra ? ` / ${target}` : " takes"}</button>${regenerateButton}</span>`;
   }
   if (productionPlanState.errorIds.has(lineId)) {
-    return `<button type="button" class="line-error-button" data-line-error="${escapeAttr(lineId)}"
-      title="目前 ${active}/${target}，曾有失敗紀錄；點擊查看最近一筆錯誤">⚠ ${active}/${target}</button>`;
+    return `<span class="line-status-actions"><button type="button" class="line-error-button" data-line-error="${escapeAttr(lineId)}"
+      title="目前 ${active}/${target}，曾有失敗紀錄；點擊查看最近一筆錯誤">⚠ ${active}/${target}</button>${regenerateButton}</span>`;
   }
-  return `<span class="profile-badge">${active} / ${target}・尚缺 ${missing}</span>`;
+  return `<span class="line-status-actions"><span class="profile-badge">${active} / ${target}・尚缺 ${missing}</span>${regenerateButton}</span>`;
 }
 
 /* ===== 行內 takes 展開（U2.4）===== */
@@ -295,9 +299,45 @@ async function toggleInlineTakes(button, lineId) {
   }
   // G5：行內展開＝共用 take 卡的窄版變體；播放、下載、seek 與中繼資料行為均與畫廊一致。
   registerAudioItems(takes);
-  cell.innerHTML = `<div class="mono dim">${escapeHtml(lineId)}・${takes.length} takes</div>
+  cell.innerHTML = `<div class="inline-takes-toolbar"><span class="mono dim">${escapeHtml(lineId)}・${takes.length} takes</span>
+      <button type="button" class="line-regenerate-button" data-line-regenerate="${escapeAttr(lineId)}">再生成一批</button></div>
     <div class="production-takes">${takes.map(take => buildTakeCardHtml(take, {download: true})).join("")}</div>`;
   observeAuditionWaveforms();
+}
+
+function updateProductionRegeneratePreview() {
+  const dialog = $("#production-regenerate-dialog");
+  const start = Number(dialog.dataset.nextTake || 0);
+  const count = Number.parseInt($("#production-regenerate-count").value, 10);
+  $("#production-regenerate-preview").textContent = Number.isInteger(count) && count > 0 && start > 0
+    ? `將新增：Take ${start}${count > 1 ? ` ～ Take ${start + count - 1}` : ""}`
+    : "請輸入 1 以上的生成數量。";
+}
+
+function openProductionRegenerateDialog(lineId) {
+  if (scriptEditor.dirty) {
+    toast("請先儲存台詞，再建立再生成批次。", "warn");
+    return;
+  }
+  const row = scriptEditor.rows.find(item => String(item.line_id || "").trim() === lineId);
+  const plan = productionPlanState.lines.get(lineId);
+  const active = Number(plan?.active_count ?? plan?.exists ?? 0);
+  if (!row || !plan || active < 1) {
+    toast("此句目前沒有可保留的有效 take，請先使用普通生成補足。", "warn");
+    return;
+  }
+  const dialog = $("#production-regenerate-dialog");
+  dialog.dataset.lineId = lineId;
+  dialog.dataset.characterId = String(row.character_id || "").trim();
+  dialog.dataset.nextTake = String(Number(plan.next_take_number || 1));
+  $("#production-regenerate-current").textContent = `此句目前有 ${active} 個有效 take`;
+  $("#production-regenerate-count").value = String(Math.max(1, Number(plan.target_count || row.take_count || 1)));
+  $("#production-regenerate-error").textContent = "";
+  $("#btn-production-regenerate-submit").disabled = false;
+  updateProductionRegeneratePreview();
+  dialog.showModal();
+  $("#production-regenerate-count").focus();
+  $("#production-regenerate-count").select();
 }
 
 // 常駐預估（U2.4）：顯示在「生成」主按鈕旁，未定音角色可點擊直達選音。
@@ -520,6 +560,11 @@ const scriptEditor = new CsvEditor({
 });
 
 $("#script-editor").addEventListener("click", event => {
+  const regenerateButton = event.target.closest("[data-line-regenerate]");
+  if (regenerateButton) {
+    openProductionRegenerateDialog(regenerateButton.dataset.lineRegenerate);
+    return;
+  }
   const errorButton = event.target.closest("[data-line-error]");
   if (errorButton) {
     toggleInlineError(errorButton, {line_id: errorButton.dataset.lineError});
@@ -527,6 +572,53 @@ $("#script-editor").addEventListener("click", event => {
   }
   const takesButton = event.target.closest("[data-line-takes]");
   if (takesButton) toggleInlineTakes(takesButton, takesButton.dataset.lineTakes);
+});
+
+$("#production-regenerate-count").addEventListener("input", updateProductionRegeneratePreview);
+$("#btn-production-regenerate-cancel").addEventListener("click", () => {
+  $("#production-regenerate-dialog").close();
+});
+$("#production-regenerate-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const dialog = $("#production-regenerate-dialog");
+  const count = Number.parseInt($("#production-regenerate-count").value, 10);
+  if (!Number.isInteger(count) || count < 1 || count > 1000) {
+    $("#production-regenerate-error").textContent = "再生成數量必須介於 1 與 1000。";
+    return;
+  }
+  const submit = $("#btn-production-regenerate-submit");
+  submit.disabled = true;
+  $("#production-regenerate-error").textContent = "";
+  try {
+    const response = await fetch("/api/production/batches", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        mode: "append_batch",
+        line_id: dialog.dataset.lineId,
+        character_id: dialog.dataset.characterId,
+        requested_count: count,
+        server: configuredComfyServer || detectedComfyServer,
+      }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(payload.message || payload.errors?.[0]?.message || `HTTP ${response.status}`);
+    }
+    const numbers = payload.batch?.reserved_take_numbers || [];
+    dialog.close();
+    acceptJobState(payload.job);
+    openJobDrawer();
+    toast(
+      numbers.length
+        ? `已啟動再生成：Take ${numbers[0]}${numbers.length > 1 ? ` ～ Take ${numbers.at(-1)}` : ""}。`
+        : "已啟動再生成批次。",
+      "ok",
+    );
+  } catch (error) {
+    $("#production-regenerate-error").textContent = error.message;
+    submit.disabled = false;
+  }
 });
 
 $("#emotion-chips").addEventListener("click", event => {

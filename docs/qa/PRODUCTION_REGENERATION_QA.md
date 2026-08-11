@@ -34,9 +34,24 @@
 - Production plan、flow status、project scope 相鄰回歸合計：`17 passed`。
 - 現場 58 句／464 target／464 active：cold plan `0.4317s`、同 process warm plan `0.3285s`；manifest 不會逐 take 重讀。
 
+## Phase 2：Generation Batch 與再生成一批
+
+實作：
+
+- `data/production_batches.json` 以版本化 schema、程序鎖、fsync、原子替換與最多 30 份備份保存 batch identity、reservation、實際 seed 與逐 take 結果；不改 `script.csv`、`voice_profiles.csv` 或 `projects.json`。
+- 新增 `POST/GET /api/production/batches`；append batch 只接受明確 `line_id`、後端交叉驗證 `character_id`、正式 profile 與 ref audio，再由既有全站單一 `JobManager` 啟動。
+- `batch_generate_from_profile.py --batch-id` 只處理持久化單句 reservation，拒絕既存目的路徑與輸入漂移；每筆成功／失敗立即回寫，部分成功 WAV 留在 active。
+- 普通 CLI seed 不變；互動批次才把唯一 batch id 加入 seed salt。成功仍追加 `production_manifest.csv`，失敗仍追加 `errors.csv`，batch state 提供 batch/take/seed trace。
+- 台詞 take 區新增「再生成」入口與對話框，預覽下一段永久 take range；實際編號由後端送出時重新配置。
+
+自動 Gate：
+
+- Batch store、同 line 衝突、CSV/reference/舊 take 不變、fresh seed、CLI 相容、Job command、部分成功保留與 REST round-trip：`7 passed`。
+- Phase 1 allocator／plan、jobs 與 route/OpenAPI 契約合計：`34 passed`。
+- Python `py_compile` 與變更 JavaScript `node --check` 通過；未連線 ComfyUI、未實際生成或移動任何正式音訊。
+
 ## 尚待後續 Phase
 
-- Interactive append batch 與 fresh seed trace。
 - Replace snapshot／持久狀態／補完／取消／trash transaction／Undo。
 - Ctrl 多選與 batch trash。
 - 角色 rename/delete/restore 整合、完整回歸與人工 E2E。

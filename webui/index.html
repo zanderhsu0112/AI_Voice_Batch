@@ -306,6 +306,25 @@
 
 <div id="toasts"></div>
 
+<dialog id="production-regenerate-dialog" aria-label="再生成一批">
+  <form id="production-regenerate-form">
+    <h2>再生成一批</h2>
+    <p id="production-regenerate-current">此句目前有 — 個有效 take</p>
+    <div class="final-fields">
+      <label>再生成數量
+        <input id="production-regenerate-count" type="number" min="1" max="1000" step="1" required>
+      </label>
+    </div>
+    <div class="regenerate-preview" id="production-regenerate-preview">將新增：—</div>
+    <p class="dim">✓ 保持目前正式音色<br>✓ 產生新的表演版本<br>舊音檔不會移動或覆寫。</p>
+    <div id="production-regenerate-error" class="why" role="alert"></div>
+    <div class="dialog-actions">
+      <button type="button" id="btn-production-regenerate-cancel">取消</button>
+      <button type="submit" class="primary" id="btn-production-regenerate-submit">再生成一批</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="project-name-dialog" aria-label="專案名稱">
   <h2 id="project-name-title">新增專案</h2>
   <div class="final-fields">

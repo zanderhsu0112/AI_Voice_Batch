@@ -250,6 +250,15 @@
 | Cleanup-P8 | ✅ 唯讀儲存盤點完成 | Codex | 2026-07-28 | `out/` 90.973 MiB：production 71.483、trash 9.595、candidate 8.815、v1 voices 0.920 MiB。候選 81 個中 13 使用中、58 個已定音未選用（6.400 MiB，但全都不到 1 天）、10 個未定音保護；ref WAV 14 個中 12 被引用、2 個無 profile 引用（0.519 MiB，只列清單）。回收站 1 batch／115 個暫存 FLAC，可復原且未清空。683 個 out＋ref 音訊唯讀 SHA-256 重複 0。backups 153 個／5.389 MiB，projects 與四表已依 30 份策略輪替；5 組同內容備份不手動刪。clone preview 只有 50-row log、沒有 WAV；review HTML 0.207 MiB 可重建；v1 歷史輸出與 manifest 保留。沒有搬移、刪除、覆寫或執行 reclaim；詳見 `docs/qa/STORAGE_INVENTORY_PHASE8.md`；commit `f5fcfb3`。 |
 | Cleanup-P0-P8-Gate | ✅ 全階段自動 gate 完成／人工瀏覽器待驗 | Codex | 2026-07-28 | 完整 308 collected：305 passed、1 個 Phase 0 已知 dirty `run_webui.bat` 契約失敗、2 個 Windows symlink 權限 skips，無新增失敗。六個 CLI 與三支生成程式 `--help` exit 0；實際 `check` exit 0、Comfy queue 0。47 route 契約、41-path OpenAPI SHA-256 `706c4487…219f` 與 11 個 JS syntax 通過。gate 前後 24 個受保護工作檔聚合 SHA-256 `b5ba7a9e…26e99` 不變，683 個 out＋ref 音訊 `79c4be44…6d82` 不變；Phase 1 的 3,466 個既有音訊 missing 0／changed 0／unreadable 0。新增 `docs/ARCHITECTURE.md`、`docs/qa/CLEANUP_REGRESSION.md`、`docs/qa/PERFORMANCE_REPORT.md` 並修正 Overview 共用 pipeline 邊界。未生成、未 push、未清理音訊或回收站；人工 UI E2E 因無 browser session 誠實標記未測。 |
 
+## 台詞再生成與全站音訊多選（2026-08-11）
+
+| Phase | 狀態 | 執行者 | 日期 | 備註 |
+|---|---|---|---|---|
+| Regen-P0 | ✅ 基線與調查完成 | Codex | 2026-08-11 | 基線 `2093ff0`；正式 tests 320 passed／1 個既有 dirty `run_webui.bat` 契約失敗／2 skipped。確認 manifest 可作永久 take 帳本、trash 保留原始路徑、JobManager 為全站單任務，並採獨立原子 batch state。未生成、移動或刪除音訊。 |
+| Regen-P1 | ✅ Take index 完成 | Codex | 2026-08-11 | `take_count` 改為目前有效數量目標，普通生成只補 active deficit；active／manifest／trash／open reservation 合併高水位，永久 take 不補洞、不重用。Case A–F 與相鄰 gate 17 passed；commit `c449e42`。 |
+| Regen-P2 | ✅ Append batch 完成／實機待驗 | Codex | 2026-08-11 | 新增原子 `production_batches.json`、fresh seed trace、`--batch-id`、GET/POST batch API、既有 JobManager 整合及「再生成一批」dialog。CSV、profile、ref 與舊 takes 不動；partial append 成功 WAV 保留。後端／allocator／jobs／route gate 34 passed，Python 與 JS syntax 通過；未實際呼叫 ComfyUI。 |
+| Regen-P3～P7 | ⬜ 未完成 | Codex | 2026-08-11 | 後續依序完成安全 replace、全站 Ctrl selection、batch trash、生命週期與最終回歸。 |
+
 ## 交接事件
 | 日期 | 從 → 到 | 基線 commit |
 |---|---|---|

@@ -10,6 +10,11 @@ from fastapi.responses import JSONResponse
 import run_pipeline
 from webui.csv_store import CsvValidationError, csv_store
 from webui.dependencies import WebUIDependencies
+from webui.jobs import JobConflictError, JobPayloadError
+from webui.services.production_batches import (
+    ProductionBatchRequestError,
+    ProductionBatchService,
+)
 from webui.services.production_plan import build_production_plan
 
 
@@ -101,3 +106,52 @@ def register_production_routes(
                 content={'errors': [issue.as_dict() for issue in error.issues]},
             )
         return JSONResponse(build_production_plan(target_store.root_dir, script_rows, profile_rows))
+
+    @router.get('/api/production/batches')
+    def api_production_batches(line_id: str = '') -> JSONResponse:
+        '''列出持久化 generation batch，讓 reload／restart 後可恢復 UI 狀態。'''
+        target_store = store or csv_store
+        service = ProductionBatchService(
+            store=target_store,
+            manager=dependencies.active_job_manager(),
+        )
+        try:
+            batches = service.list(line_id=line_id)
+        except Exception as error:
+            dependencies.active_job_manager().write_webui_error(
+                f'讀取 production batches 失敗：{error}'
+            )
+            return JSONResponse(status_code=500, content={'message': str(error)})
+        return JSONResponse({'batches': batches})
+
+    @router.post('/api/production/batches')
+    async def api_start_production_batch(
+        payload: dict[str, Any] | None = None,
+    ) -> JSONResponse:
+        '''建立單句 append batch；普通 production job API 的補缺語意保持不變。'''
+        target_store = store or csv_store
+        manager = dependencies.active_job_manager()
+        service = ProductionBatchService(store=target_store, manager=manager)
+        try:
+            started = await service.start_append(payload or {})
+        except ProductionBatchRequestError as error:
+            return JSONResponse(
+                status_code=error.status_code,
+                content={'message': str(error)},
+            )
+        except CsvValidationError as error:
+            return JSONResponse(
+                status_code=422,
+                content={'errors': [issue.as_dict() for issue in error.issues]},
+            )
+        except FileNotFoundError as error:
+            return JSONResponse(status_code=404, content={'message': str(error)})
+        except (JobConflictError, JobPayloadError) as error:
+            return JSONResponse(status_code=409, content={'message': str(error)})
+        except Exception as error:
+            manager.write_webui_error(f'啟動 production batch 失敗：{error}')
+            return JSONResponse(status_code=500, content={'message': str(error)})
+        return JSONResponse(
+            status_code=202,
+            content={'batch': started.batch, 'job': started.job},
+        )

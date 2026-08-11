@@ -144,7 +144,8 @@ document.addEventListener("keydown", event => {
     return;
   }
   if (event.key === "Escape") {
-    if ($("#global-shortcuts-dialog").open) $("#global-shortcuts-dialog").close();
+    if ($("#production-regenerate-dialog").open) $("#production-regenerate-dialog").close();
+    else if ($("#global-shortcuts-dialog").open) $("#global-shortcuts-dialog").close();
     else if ($("#audition-shortcuts-dialog").open) $("#audition-shortcuts-dialog").close();
     else if ($("#finalize-dialog").open) $("#finalize-dialog").close();
     else if ($("#character-delete-dialog").open) $("#character-delete-dialog").close();
