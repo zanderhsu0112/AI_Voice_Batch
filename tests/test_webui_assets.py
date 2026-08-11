@@ -47,7 +47,7 @@ JS_ASSETS = (
     'wizard.js',
 )
 # Regen-P4＋AudioSelect-F01：保留角色阻擋並凍結 pointer 多選修正。
-JS_BUNDLE_SHA256 = 'f70051d8a0338398b1ef64eca2002bfce206be50e46db0beaab867d0989b01a2'
+JS_BUNDLE_SHA256 = 'e2fcf2a10ab36e1f3379c435129a0f5ff36bdfd71e932b004f411b2326ac3142'
 
 
 def test_static_mount_is_local_and_rejects_parent_traversal() -> None:
@@ -125,5 +125,5 @@ def test_webui_preserves_dom_ids_named_functions_and_fetch_calls() -> None:
         'wizard-progress-label',
         '${escapeAttr(project.project_id)}',
     }
-    assert len(named_functions) == 340
+    assert len(named_functions) == 342
     assert javascript.count('fetch(') == 73

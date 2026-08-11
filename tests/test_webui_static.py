@@ -634,7 +634,7 @@ def test_d4_trash_panel_has_safe_restore_purge_clear_and_cleanup_controls() -> N
 
 
 def test_d5_removed_audio_uses_status_labels_without_trash_playback() -> None:
-    '''D5 紀錄與畫廊以不可播放狀態卡呈現回收站／已清空歷史。'''
+    '''D5 僅呈現可還原的回收站狀態，重新整理須讓已清空歷史失效。'''
     html = read_webui_source()
 
     for marker in (
@@ -645,8 +645,46 @@ def test_d5_removed_audio_uses_status_labels_without_trash_playback() -> None:
         'escapeHtml(row._file_status)',
         'payload.removed_count',
         'take => !take.removed_state',
+        'function invalidateClearedAudioHistory()',
+        'async function refreshProductionAudioHistory()',
+        '$("#btn-production-refresh").addEventListener("click", refreshProductionAudioHistory)',
+        'logState.loaded = false',
     ):
         assert marker in html
+    assert html.count('invalidateClearedAudioHistory();') == 3
+
+
+def test_cleared_audio_refresh_invalidates_gallery_inline_and_logs() -> None:
+    '''畫廊重新整理須清除行內舊列，並同時失效 production 與紀錄快取。'''
+    javascript = read_webui_js()
+    start = javascript.index('function invalidateClearedAudioHistory()')
+    end = javascript.index('\nfunction audioMutationPaths', start)
+    function_source = javascript[start:end]
+    checks = f'''
+const removed = [];
+const inlineRows = [1, 2].map(value => ({{remove: () => removed.push(value)}}));
+const document = {{querySelectorAll: selector => selector === ".inline-takes-row" ? inlineRows : []}};
+const audioSelection = {{scopeId: "lines:inline:S01"}};
+let selectionClears = 0;
+function clearAudioSelection() {{ selectionClears += 1; }}
+const productionAuditionState = {{loaded: true}};
+const logState = {{loaded: true}};
+const forcedLoads = [];
+async function loadProductionAudition(force) {{ forcedLoads.push(force); }}
+{function_source}
+(async () => {{
+  await refreshProductionAudioHistory();
+  if (removed.length !== 2) throw new Error("行內 take 舊列未清除");
+  if (selectionClears !== 1) throw new Error("行內多選狀態未清除");
+  if (productionAuditionState.loaded || logState.loaded) throw new Error("快取未失效");
+  if (forcedLoads.length !== 1 || forcedLoads[0] !== true) throw new Error("未強制重載畫廊");
+}})().catch(error => {{ console.error(error); process.exit(1); }});
+'''
+    result = subprocess.run(
+        ['node', '-'], input=checks.encode('utf-8'), capture_output=True, check=False,
+    )
+
+    assert result.returncode == 0, result.stderr.decode('utf-8', errors='replace')
 
 
 def test_flow_signal_bar_renders_actual_fraction_and_clone_route() -> None:

@@ -387,6 +387,8 @@ v1.1 依 `docs/archive/WEBUI_UX_TASKS.md` 完成 UX 簡化：角色為中心、�
 
 2026-07-21 整合補強：音色工作區桌面左欄改為 sticky 且角色清單獨立垂直捲動，窄視窗退回單欄；選角與方向鍵只把目標捲入左欄可視範圍。一般／專家模式共用同一份 voice-design state、dirty 狀態與音色描述驗證；描述上限由後端單一常數提供（2,000 個 Unicode code point），兩側都即時計數且不截斷。角色移入回收站後會清除該角色播放／A-B／聽過／畫廊索引與掃描 hash 快取，強制重掃候選、production 與 plan；還原亦循同一路徑重建。歷史 manifest／errors 不動，詳細對照與人工驗收見 `docs/VOICE_WORKSPACE_INTEGRATION_QA.md`。
 
+2026-08-11 已清空歷史顯示契約：仍在回收站的音訊會在成品畫廊、台詞行內 take 與音訊型紀錄中顯示「已移除（回收站）」並可還原；永久刪除或清空後，下一次重新整理會從上述操作畫面、數量、篩選與播放清單移除。`production_manifest.csv` 等 append-only 帳本仍完整保留，Take 高水位不得因 UI 隱藏而重用。
+
 **2026-07-21 UX 全流程走查優化（任務書 `UX_AUDIT_TASKS.md`，11 項全數完成）**：
 
 - **候選卡版面**：「設為正式音色」原本會撐成整張卡寬並把同列控制擠出卡外——成因是 v1.1.1 改 72px 橫排卡時，舊直式卡的 `.finalize-button { width:100%; margin-top:8px }` 沒被作用域規則覆寫。已移除該遺留規則；主 CTA 尺寸一律由文字＋padding 決定、不截字，卡片改 `min-height` ＋ `flex-wrap`（極窄時整列換行而非溢出），次要檔名先收縮截斷以保住主 CTA。畫廊 take 卡共用同一基底，一併受惠。
@@ -584,7 +586,7 @@ S3 抽查 20 處：
 | `/api/audio` Range 與路徑白名單 | 保留；新增 `data/ref_audio`／`out/clone_preview`，排除 trash 播放 |
 | CLI 六指令與兩階段生成核心 | 行為不變；`--progress-json` 既有事件的順序、欄位與語意不變，v1.4 僅**疊加** `phase` 事件（見 §11.3）；`clone_preview.py` 純疊加 |
 | Phase C 舊網址相容映射 | 保留映射；不重建已退役 v1／v2 UI |
-| append-only manifest／errors | 保留全部歷史；刪除後顯示已移除狀態，不改寫紀錄 |
+| append-only manifest／errors | 帳本保留全部歷史且不改寫；回收站項目顯示可還原狀態，永久清空後從操作型畫面隱藏 |
 | — | 角色 ⋯「刪除角色」：impact→範圍→回收站→toast 復原 |
 | — | 候選／成品／行內／精靈音檔 ⋯ 或 Del：單檔移入回收站；ref 阻擋 |
 | — | 工具抽屜「維護→回收站」：列表、還原、永久刪除、清空、自動清理 |

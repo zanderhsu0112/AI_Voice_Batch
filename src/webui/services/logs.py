@@ -19,6 +19,46 @@ LOG_FILES = {
 LOG_AUDIO_PATH_COLUMNS = ('output_path', 'output_wav', 'wav_path')
 
 
+def _row_audio_path(row: dict[str, str]) -> str:
+    """取得紀錄列第一個有效的音訊欄位。"""
+    return next(
+        (
+            str(row.get(column) or '').strip()
+            for column in LOG_AUDIO_PATH_COLUMNS
+            if str(row.get(column) or '').strip()
+        ),
+        '',
+    )
+
+
+def _visible_audio_rows(
+    root_dir: Path,
+    name: str,
+    rows: list[dict[str, str]],
+) -> list[dict[str, str]]:
+    """保留可操作或可還原的音訊紀錄，隱藏已永久清空項目。"""
+    if name == 'errors':
+        return rows
+    row_paths = [_row_audio_path(row) for row in rows]
+    unique_paths = list(dict.fromkeys(path for path in row_paths if path))
+    states = TrashManager(Path(root_dir)).file_states(unique_paths)
+    visible: list[dict[str, str]] = []
+    for row, audio_path in zip(rows, row_paths):
+        if not audio_path:
+            visible.append(row)
+            continue
+        state = states.get(audio_path, 'cleared')
+        # cleared 仍保留於 append-only CSV，但不應進入 UI 的總數與分頁。
+        if state not in {'available', 'trash'}:
+            continue
+        row['_file_state'] = state
+        row['_file_status'] = (
+            '可播放' if state == 'available' else '已移除（回收站）'
+        )
+        visible.append(row)
+    return visible
+
+
 def query_log_rows(
     root_dir: Path,
     name: str,
@@ -82,6 +122,8 @@ def query_log_rows(
             row for row in rows
             if row.get(voice_column, '').strip().casefold() == voice_filter
         ]
+    # 顯示政策必須早於排序、總數與分頁，避免已清空列造成空頁。
+    rows = _visible_audio_rows(Path(root_dir), name, rows)
     if sort_by and sort_by in columns:
         rows.sort(
             key=lambda row: row.get(sort_by, '').casefold(),
@@ -89,33 +131,6 @@ def query_log_rows(
         )
     total = len(rows)
     page_rows = rows[offset:offset + limit]
-    if name != 'errors':
-        row_paths = [
-            next(
-                (
-                    str(row.get(column) or '').strip()
-                    for column in LOG_AUDIO_PATH_COLUMNS
-                    if str(row.get(column) or '').strip()
-                ),
-                '',
-            )
-            for row in page_rows
-        ]
-        states = TrashManager(Path(root_dir)).file_states(
-            [path for path in row_paths if path]
-        )
-        for row, audio_path in zip(page_rows, row_paths):
-            if not audio_path:
-                continue
-            state = states.get(audio_path, 'cleared')
-            row['_file_state'] = state
-            row['_file_status'] = (
-                '可播放'
-                if state == 'available'
-                else '已移除（回收站）'
-                if state == 'trash'
-                else '已移除（已清空）'
-            )
     return {
         'name': name,
         'columns': columns,

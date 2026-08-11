@@ -525,7 +525,8 @@ class AudioScanner:
             if key in pending_character_paths:
                 continue
             state = states.get(raw_path, 'cleared')
-            if state == 'available':
+            # 已永久清空的音訊只留在 append-only manifest，不再回到操作型畫面。
+            if state != 'trash':
                 continue
             try:
                 take_number = int(str(row.get('take') or '0'))
@@ -549,9 +550,7 @@ class AudioScanner:
                     'emotion': str(row.get('emotion') or '').strip(),
                     'take_number': take_number,
                     'removed_state': state,
-                    'removed_label': (
-                        '已移除（回收站）' if state == 'trash' else '已移除（已清空）'
-                    ),
+                    'removed_label': '已移除（回收站）',
                 }
             )
         return items

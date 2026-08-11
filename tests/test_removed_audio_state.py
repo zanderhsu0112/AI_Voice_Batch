@@ -59,8 +59,8 @@ def _prepare(tmp_path: Path) -> tuple[TrashManager, str, str]:
     return trash, manifest['batch_id'], relative
 
 
-def test_log_rows_distinguish_trash_and_cleared_without_exposing_trash_path(tmp_path: Path) -> None:
-    '''紀錄列只回狀態標籤，不回傳 trash 內可播放路徑。'''
+def test_log_rows_keep_trash_but_hide_cleared_without_exposing_trash_path(tmp_path: Path) -> None:
+    '''紀錄列保留可還原狀態，已清空列與 trash 播放路徑都不可回傳。'''
     trash, batch_id, relative = _prepare(tmp_path)
     client = TestClient(create_app(store=CsvStore(tmp_path)))
 
@@ -72,13 +72,13 @@ def test_log_rows_distinguish_trash_and_cleared_without_exposing_trash_path(tmp_
     assert client.get('/api/audio', params={'path': relative}).status_code == 400
 
     trash.purge_batch(batch_id)
-    cleared = client.get('/api/logs/production_manifest').json()['rows'][0]
-    assert cleared['_file_state'] == 'cleared'
-    assert cleared['_file_status'] == '已移除（已清空）'
+    cleared_payload = client.get('/api/logs/production_manifest').json()
+    assert cleared_payload['rows'] == []
+    assert cleared_payload['total'] == 0
 
 
-def test_production_gallery_keeps_non_playable_history_placeholder(tmp_path: Path) -> None:
-    '''畫廊保留 manifest 歷史卡，但 count 只計算仍存在的實體成品。'''
+def test_production_gallery_keeps_trash_but_hides_cleared_history(tmp_path: Path) -> None:
+    '''畫廊只補可還原歷史卡，已清空項目不可再出現在任何群組。'''
     trash, batch_id, _relative = _prepare(tmp_path)
     scanner = AudioScanner(tmp_path)
 
@@ -90,11 +90,13 @@ def test_production_gallery_keeps_non_playable_history_placeholder(tmp_path: Pat
     assert take['removed_state'] == 'trash'
     assert take['removed_label'] == '已移除（回收站）'
 
+    manifest_path = tmp_path / 'logs' / 'production_manifest.csv'
+    manifest_snapshot = manifest_path.read_bytes()
     trash.purge_batch(batch_id)
     after_clear = AudioScanner(tmp_path).scan_production(with_hash=False)
-    cleared_take = after_clear['groups'][0]['lines'][0]['takes'][0]
-    assert cleared_take['removed_state'] == 'cleared'
-    assert cleared_take['removed_label'] == '已移除（已清空）'
+    assert after_clear['groups'] == []
+    assert after_clear['removed_count'] == 0
+    assert manifest_path.read_bytes() == manifest_snapshot
 
 
 def test_character_batch_pending_file_is_not_reintroduced_as_history_card(tmp_path: Path) -> None:

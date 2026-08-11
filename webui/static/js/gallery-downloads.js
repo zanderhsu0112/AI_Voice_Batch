@@ -116,6 +116,7 @@ function renderProductionAudition() {
     host.innerHTML = `<div class="empty"><b>目前範圍尚無正式成品</b>${escapeHtml(workspaceScopeLabel({activeCharacter: true}))}還沒有可試聽的 take。<br><button type="button" data-empty-lines>回到台詞表格</button></div>`;
     galleryState.rows = [];
     galleryState.order = [];
+    audioSelectionSyncVisible("lines:gallery");
     return;
   }
   const rows = filteredGalleryRows();
@@ -534,6 +535,22 @@ async function refreshAudioSurfaces() {
   ]);
 }
 
+function invalidateClearedAudioHistory() {
+  // 永久清空後不能沿用畫廊、台詞展開列或紀錄頁的舊快取。
+  const inlineRows = Array.from(document.querySelectorAll(".inline-takes-row"));
+  inlineRows.forEach(row => row.remove());
+  if (inlineRows.length && audioSelection.scopeId.startsWith("lines:inline:")) {
+    clearAudioSelection();
+  }
+  productionAuditionState.loaded = false;
+  logState.loaded = false;
+}
+
+async function refreshProductionAudioHistory() {
+  invalidateClearedAudioHistory();
+  await loadProductionAudition(true);
+}
+
 function audioMutationPaths(payload) {
   // 回收回應是字串陣列，還原回應則是 {path, recovered_manifest} 陣列。
   const values = payload?.moved || payload?.restored_files || [];
@@ -754,4 +771,4 @@ $("#audition-favourites-only").addEventListener("change", event => {
   favouritesOnly = event.target.checked;
   renderAudition();
 });
-$("#btn-production-refresh").addEventListener("click", () => loadProductionAudition(true));
+$("#btn-production-refresh").addEventListener("click", refreshProductionAudioHistory);

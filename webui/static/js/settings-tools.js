@@ -453,6 +453,7 @@ async function purgeTrashBatch(button, batchId) {
     if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
     trashPurgeArmed.delete(batchId);
     toast(`已永久刪除，釋放 ${formatTrashBytes(payload.released_size)}`, "ok");
+    invalidateClearedAudioHistory();
     await loadTrash();
   } catch (error) {
     button.disabled = false;
@@ -514,6 +515,7 @@ $("#btn-trash-clear-confirm").addEventListener("click", async event => {
     if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
     $("#trash-clear-dialog").close();
     toast(`已清空回收站，釋放 ${formatTrashBytes(payload.released_size)}`, "ok");
+    invalidateClearedAudioHistory();
     await loadTrash();
   } catch (error) {
     event.target.disabled = false;

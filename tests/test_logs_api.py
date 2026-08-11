@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from webui.app import create_app
 from webui.csv_store import CsvStore
+from webui.trash import TrashManager
 
 
 def _write_log(path: Path, rows: list[dict[str, str]]) -> None:
@@ -31,10 +32,15 @@ def test_logs_api_paginates_filters_and_sorts(tmp_path: Path) -> None:
             'created_at': f'2026-07-15T12:{index:02d}:00',
             'character_id': '甲' if index % 2 == 0 else '乙',
             'status': 'generated' if index % 3 else 'skipped_exists',
-            'output_path': f'out/{index:03d}.wav',
+            'output_path': f'out/production/A/{index:03d}.wav',
         }
         for index in range(30)
     ]
+    # 建立仍存在的音訊，避免把這個純分頁案例誤判為已清空歷史。
+    output_dir = tmp_path / 'out' / 'production' / 'A'
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for index in range(30):
+        (output_dir / f'{index:03d}.wav').write_bytes(b'RIFF-active')
     _write_log(tmp_path / 'logs' / 'production_manifest.csv', rows)
 
     response = _client(tmp_path).get(
@@ -53,6 +59,52 @@ def test_logs_api_paginates_filters_and_sorts(tmp_path: Path) -> None:
     assert all(row['character_id'] == '甲' for row in payload['rows'])
     assert all(row['status'] == 'generated' for row in payload['rows'])
     assert payload['rows'][0]['created_at'] > payload['rows'][-1]['created_at']
+
+
+def test_logs_api_hides_cleared_rows_before_total_and_pagination(tmp_path: Path) -> None:
+    '''已清空音訊必須先排除，再計算紀錄總數與分頁。'''
+    output_dir = tmp_path / 'out' / 'production' / 'A'
+    output_dir.mkdir(parents=True, exist_ok=True)
+    paths = {
+        'active': output_dir / 'active.wav',
+        'cleared': output_dir / 'cleared.wav',
+        'trash': output_dir / 'trash.wav',
+    }
+    for path in paths.values():
+        path.write_bytes(b'RIFF-state')
+    rows = [
+        {
+            'created_at': f'2026-07-15T12:0{index}:00',
+            'character_id': 'A',
+            'status': 'generated',
+            'output_path': path.relative_to(tmp_path).as_posix(),
+        }
+        for index, path in enumerate(paths.values())
+    ]
+    _write_log(tmp_path / 'logs' / 'production_manifest.csv', rows)
+    manager = TrashManager(tmp_path)
+    cleared_batch = manager.move_to_trash(
+        [paths['cleared']], action_type='files', safe_name='cleared',
+    )
+    manager.move_to_trash(
+        [paths['trash']], action_type='files', safe_name='trash',
+    )
+    manager.purge_batch(cleared_batch['batch_id'])
+
+    payload = _client(tmp_path).get(
+        '/api/logs/production_manifest',
+        params={
+            'offset': 1,
+            'limit': 1,
+            'sort_by': 'created_at',
+            'sort_dir': 'asc',
+        },
+    ).json()
+
+    assert payload['total'] == 2
+    assert len(payload['rows']) == 1
+    assert payload['rows'][0]['output_path'].endswith('/trash.wav')
+    assert payload['rows'][0]['_file_state'] == 'trash'
 
 
 def test_errors_first_page_is_fast_and_traceback_is_complete(tmp_path: Path) -> None:

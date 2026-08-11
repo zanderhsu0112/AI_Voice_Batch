@@ -263,6 +263,7 @@
 | Regen-P4 | ✅ 生命週期整合完成／人工待驗 | Codex | 2026-08-11 | 角色 rename 以同一可 rollback 交易同步 active 音訊、`production_batches.json` 與所有 trash 復原來源；未關閉 batch 會阻擋刪除，已關閉紀錄會隨角色 trash metadata 抽離並在 restore 時冪等接回，同 ID 衝突不覆寫。專案移動／改名不觸碰 batch 或 WAV；`/api/check` additive 回報損壞／orphan state。跨功能 gate 140 passed／3 skipped，Python／JS syntax 與音訊刪除紅線通過；未操作正式音訊。 |
 | QA | ✅ 自動與文件完成／人工待驗 | Codex | 2026-08-11 | 新增 Production regeneration、Audio multiselect QA 與 ADR-0001，並更新 Overview／文件索引。完整 371 collected：367 passed、1 個基線已知 dirty `run_webui.bat` 字串 failure、3 skipped；六 CLI `--help`、實際 check、WebUI HTTP 200、Node／Python syntax、文件連結與安全紅線通過。測試前後 1,175 個正式 data／logs／音訊聚合 SHA-256 不變。Browser runtime 為 0 個 session，點擊式 E2E、實際生成／回收正式 WAV 誠實標記未執行。 |
 | AudioSelect-F01 | ✅ 波形 Ctrl 多選修正／人工重驗待驗 | Codex | 2026-08-11 | 實機失效根因是波形 seek 在 `pointerdown` 取消預設行為後，瀏覽器可不再送出初版多選唯一監聽的 `click`。選取改在 capture `pointerdown` 先完成並阻斷 seek／play，click-only fallback 以 gesture guard 防重複 toggle。真實事件鏈回歸由紅轉綠；相鄰 90 passed／3 skipped、生命週期 34 passed、完整 368 passed／1 個既有 launcher failure／3 skipped。WebUI 新資產 HTTP 200；Browser runtime 仍無 session，真人點擊待驗。1,175 個正式工作檔前後聚合 SHA-256 不變，未操作音訊。 |
+| ClearedHistory-F01 | ✅ 全站已清空歷史隱藏／人工待驗 | Codex | 2026-08-11 | D5 顯示政策調整：`trash` 仍在畫廊、台詞行內 take 與音訊型紀錄顯示可還原 placeholder；`cleared` 在掃描與紀錄 API 層隱藏，且先於紀錄 total／分頁計算。畫廊重新整理會移除舊行內列，永久刪除／清空會失效 production 與 log 快取；append-only manifest 與 Take 高水位不動。最小紅燈 4 項轉綠，相關 gate 52 passed／1 skipped；完整 374 collected：370 passed、1 個進場前既有 dirty `run_webui.bat` 契約失敗、3 skipped。Python／JavaScript syntax 通過，未操作正式音訊。 |
 
 ## 交接事件
 | 日期 | 從 → 到 | 基線 commit |
