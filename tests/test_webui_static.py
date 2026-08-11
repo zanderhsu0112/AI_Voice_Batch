@@ -599,6 +599,16 @@ if (render(takes) !== three) throw new Error("重新 render 結果不穩定");
 if (JSON.stringify(takes) !== snapshot) throw new Error("render 修改了 audio item");
 const removed = buildTakeCardHtml({...takes[0], removed_state: "trash", removed_label: "已移除（回收站）"}, {download: true});
 if (removed.includes("data-audio-download-path")) throw new Error("已移除 take 仍顯示下載按鈕");
+const mapped = buildTakeCardHtml({
+  ...takes[0], mapping_status: "current_text_exact", mapping_label: "自動對應",
+  source_line_id: "OLD", current_line_id: "L001",
+}, {download: true});
+if (!mapped.includes("自動對應・原 OLD")) throw new Error("自動對應 take 未顯示原始 line_id");
+const historical = buildTakeCardHtml({
+  ...takes[0], line_id: "OLD", mapping_status: "historical_manifest",
+  mapping_label: "歷史台詞", source_line_id: "OLD", current_line_id: "",
+}, {download: true});
+if (!historical.includes("歷史台詞")) throw new Error("歷史 take 未顯示安全狀態");
 '''
     result = subprocess.run(
         ['node', '-'],
@@ -608,6 +618,22 @@ if (removed.includes("data-audio-download-path")) throw new Error("已移除 tak
     )
 
     assert result.returncode == 0, result.stderr.decode('utf-8', errors='replace')
+
+
+def test_gallery_explains_manifest_mapping_instead_of_generic_missing_text() -> None:
+    '''畫廊需呈現自動、推定、歷史與歧義狀態，只有真缺資料才說無紀錄。'''
+    html = read_webui_source()
+
+    for marker in (
+        'function productionMappingBadgeHtml',
+        'current_text_exact: "由生成紀錄中的角色與完整台詞唯一對應到目前表格。"',
+        'current_text_inferred: "角色相同，且忽略大小寫與標點後只有一筆候選；請確認語意與情緒。"',
+        'historical_manifest: "此音檔有生成紀錄，但目前台詞表已沒有可安全關聯的列。"',
+        'ambiguous: "目前台詞表有多筆相同候選，系統未自動猜測。"',
+        '找不到 script 或 production manifest 的對應資料。',
+    ):
+        assert marker in html
+    assert '找不到對應台詞；請檢查 script.csv。' not in html
 
 
 def test_d4_trash_panel_has_safe_restore_purge_clear_and_cleanup_controls() -> None:

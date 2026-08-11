@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import json
 import os
 import sys
@@ -40,6 +41,20 @@ def _write_design_csv(root: Path) -> None:
         '1,griffin,prompt,測試叫聲,2\n',
         encoding='utf-8',
     )
+
+
+def _write_production_manifest(root: Path, rows: list[dict[str, str]]) -> None:
+    '''建立正式音檔對應測試所需的 append-only 生成紀錄。'''
+    path = root / 'logs' / 'production_manifest.csv'
+    path.parent.mkdir(parents=True, exist_ok=True)
+    columns = [
+        'created_at', 'line_id', 'character_id', 'emotion', 'take', 'text',
+        'output_path', 'status',
+    ]
+    with path.open('w', encoding='utf-8-sig', newline='') as file:
+        writer = csv.DictWriter(file, fieldnames=columns)
+        writer.writeheader()
+        writer.writerows(rows)
 
 
 def test_candidate_scan_metadata_group_and_duplicate(tmp_path: Path) -> None:
@@ -94,8 +109,91 @@ def test_production_scan_uses_script_metadata(tmp_path: Path) -> None:
     assert item['line_id'] == 'S01'
     assert item['text'] == '正式台詞'
     assert item['emotion'] == 'calm'
+    assert item['mapping_status'] == 'current_exact'
     assert item['take_number'] == 1
     assert result['groups'][0]['lines'][0]['takes'][0]['name'].endswith('take01.wav')
+
+
+def test_production_scan_resolves_changed_line_ids_from_manifest(tmp_path: Path) -> None:
+    '''ID 改變後依生成紀錄顯示原台詞，只在唯一相符時關聯目前台詞。'''
+    data_dir = tmp_path / 'data'
+    data_dir.mkdir()
+    (data_dir / 'script.csv').write_text(
+        '\ufeffline_id,character_id,text,emotion,take_count\n'
+        'NEW,A,Drink to victory!,Effervescent,1\n'
+        'NEWP,A,HSSK!!!,unknown,1\n'
+        'D1,A,重複台詞,calm,1\n'
+        'D2,A,重複台詞,calm,1\n',
+        encoding='utf-8',
+    )
+    production_dir = tmp_path / 'out' / 'production' / 'A'
+    paths = {
+        'OLD': production_dir / 'OLD_A_unknown_take01.wav',
+        'PUNC': production_dir / 'PUNC_A_unknown_take02.wav',
+        'GONE': production_dir / 'GONE_A_calm_take03.wav',
+        'DUP': production_dir / 'DUP_A_calm_take04.wav',
+    }
+    for path in paths.values():
+        _write_wav(path)
+    _write_production_manifest(
+        tmp_path,
+        [
+            {
+                'created_at': '2026-08-11T10:00:00', 'line_id': 'OLD',
+                'character_id': 'A', 'emotion': 'unknown', 'take': '1',
+                'text': 'Drink to victory!', 'output_path': str(paths['OLD']),
+                'status': 'generated_comfy',
+            },
+            {
+                'created_at': '2026-08-11T10:01:00', 'line_id': 'PUNC',
+                'character_id': 'A', 'emotion': 'unknown', 'take': '2',
+                'text': 'hssk!',
+                'output_path': paths['PUNC'].relative_to(tmp_path).as_posix(),
+                'status': 'generated_comfy',
+            },
+            {
+                'created_at': '2026-08-11T10:02:00', 'line_id': 'GONE',
+                'character_id': 'A', 'emotion': 'calm', 'take': '3',
+                'text': '已從目前表格移除',
+                'output_path': paths['GONE'].relative_to(tmp_path).as_posix(),
+                'status': 'generated_comfy',
+            },
+            {
+                'created_at': '2026-08-11T10:03:00', 'line_id': 'DUP',
+                'character_id': 'A', 'emotion': 'calm', 'take': '4',
+                'text': '重複台詞',
+                'output_path': paths['DUP'].relative_to(tmp_path).as_posix(),
+                'status': 'generated_comfy',
+            },
+        ],
+    )
+
+    result = AudioScanner(tmp_path).scan_production()
+    items = {item['name'].split('_', 1)[0]: item for item in result['items']}
+
+    assert items['OLD']['line_id'] == 'NEW'
+    assert items['OLD']['source_line_id'] == 'OLD'
+    assert items['OLD']['mapping_status'] == 'current_text_exact'
+    assert items['PUNC']['line_id'] == 'NEWP'
+    assert items['PUNC']['text'] == 'hssk!'
+    assert items['PUNC']['mapping_status'] == 'current_text_inferred'
+    assert items['GONE']['line_id'] == 'GONE'
+    assert items['GONE']['text'] == '已從目前表格移除'
+    assert items['GONE']['mapping_status'] == 'historical_manifest'
+    assert items['DUP']['line_id'] == 'DUP'
+    assert items['DUP']['mapping_status'] == 'ambiguous'
+    lines = {
+        line['line_id']: line
+        for group in result['groups']
+        for line in group['lines']
+    }
+    assert lines['NEW']['text'] == 'Drink to victory!'
+    assert lines['NEW']['mapping_label'] == '自動對應'
+    assert lines['NEW']['source_line_ids'] == ['OLD']
+    assert lines['NEWP']['text'] == 'HSSK!!!'
+    assert lines['NEWP']['mapping_label'] == '推定對應'
+    assert lines['GONE']['mapping_label'] == '歷史台詞'
+    assert lines['DUP']['mapping_label'] == '需要確認'
 
 
 def test_second_hash_scan_is_faster(tmp_path: Path, monkeypatch) -> None:

@@ -15,6 +15,11 @@ from typing import Any
 import soundfile
 
 from pipeline_common import safe_filename_part
+from webui.production_take_resolver import (
+    MAPPING_LABELS,
+    ProductionTakeResolver,
+    normalize_project_path,
+)
 from webui.trash import TrashManager
 
 
@@ -414,23 +419,11 @@ class AudioScanner:
             )
         return result
 
-    def _script_lookup(self) -> dict[str, dict[str, str]]:
-        '''建立正式檔名前綴到 script.csv 台詞資料的索引。'''
-        lookup: dict[str, dict[str, str]] = {}
-        for row in self._read_csv(self.root_dir / 'data' / 'script.csv'):
-            prefix = '_'.join(
-                [
-                    safe_filename_part(row.get('line_id', '')),
-                    safe_filename_part(row.get('character_id', '')),
-                    safe_filename_part(row.get('emotion', '')),
-                ]
-            )
-            lookup[prefix] = row
-        return lookup
-
     def scan_production(self, with_hash: bool = False) -> dict[str, Any]:
         '''掃描正式 wav，依角色與 line_id 建立分組。'''
-        script_lookup = self._script_lookup()
+        script_rows = self._read_csv(self.root_dir / 'data' / 'script.csv')
+        manifest_rows = self._read_csv(self.root_dir / 'logs' / 'production_manifest.csv')
+        resolver = ProductionTakeResolver(self.root_dir, script_rows, manifest_rows)
         active_characters = self._active_characters()
         active_by_directory = {
             safe_filename_part(character): character for character in active_characters
@@ -449,19 +442,18 @@ class AudioScanner:
                 audio = self._audio_item(path, with_hash)
                 if not match or audio is None:
                     continue
-                script = script_lookup.get(match.group('prefix'), {})
-                character_id = (
-                    script.get('character_id', '').strip()
-                    or active_by_directory.get(path.parent.name, '')
+                fallback_character = active_by_directory.get(path.parent.name, '')
+                resolution = resolver.resolve(
+                    audio.get('path', ''),
+                    match.group('prefix'),
+                    fallback_character,
                 )
+                character_id = resolution.character_id
                 if character_id not in active_characters:
                     continue
                 audio.update(
                     {
-                        'character_id': character_id,
-                        'line_id': script.get('line_id', '').strip(),
-                        'text': script.get('text', '').strip(),
-                        'emotion': script.get('emotion', '').strip(),
+                        **resolution.as_metadata(),
                         'take_number': int(match.group('take')),
                     }
                 )
@@ -477,6 +469,8 @@ class AudioScanner:
         removed_items = self._removed_production_items(
             {self._normalized_project_path(item.get('path', '')) for item in items},
             active_characters,
+            manifest_rows,
+            resolver,
         )
         display_items = sorted(
             [*items, *removed_items],
@@ -497,9 +491,13 @@ class AudioScanner:
         self,
         existing_paths: set[str],
         active_characters: set[str],
+        manifest_rows: list[dict[str, str]] | None = None,
+        resolver: ProductionTakeResolver | None = None,
     ) -> list[dict[str, Any]]:
         '''把 production manifest 中已移除的成品補成不可播放的畫廊狀態卡。'''
-        rows = self._read_csv(self.root_dir / 'logs' / 'production_manifest.csv')
+        rows = manifest_rows
+        if rows is None:
+            rows = self._read_csv(self.root_dir / 'logs' / 'production_manifest.csv')
         latest: dict[str, dict[str, str]] = {}
         raw_by_key: dict[str, str] = {}
         for row in rows:
@@ -532,6 +530,32 @@ class AudioScanner:
                 take_number = int(str(row.get('take') or '0'))
             except ValueError:
                 take_number = 0
+            if resolver is None:
+                mapping_metadata = {
+                    'character_id': str(row.get('character_id') or '').strip(),
+                    'line_id': str(row.get('line_id') or '').strip(),
+                    'text': str(row.get('text') or '').strip(),
+                    'emotion': str(row.get('emotion') or '').strip(),
+                    'source_line_id': str(row.get('line_id') or '').strip(),
+                    'current_line_id': '',
+                    'current_text': '',
+                    'current_emotion': '',
+                    'mapping_status': 'historical_manifest',
+                    'mapping_label': MAPPING_LABELS['historical_manifest'],
+                }
+            else:
+                prefix = '_'.join(
+                    [
+                        safe_filename_part(str(row.get('line_id') or '')),
+                        safe_filename_part(str(row.get('character_id') or '')),
+                        safe_filename_part(str(row.get('emotion') or '')),
+                    ]
+                )
+                mapping_metadata = resolver.resolve(
+                    raw_path,
+                    prefix,
+                    str(row.get('character_id') or '').strip(),
+                ).as_metadata()
             items.append(
                 {
                     'path': raw_path,
@@ -544,16 +568,29 @@ class AudioScanner:
                     'hash12': '',
                     'duplicate': False,
                     'duplicate_count': 0,
-                    'character_id': str(row.get('character_id') or '').strip(),
-                    'line_id': str(row.get('line_id') or '').strip(),
-                    'text': str(row.get('text') or '').strip(),
-                    'emotion': str(row.get('emotion') or '').strip(),
+                    **mapping_metadata,
                     'take_number': take_number,
                     'removed_state': state,
                     'removed_label': '已移除（回收站）',
                 }
             )
         return items
+
+    @staticmethod
+    def _production_mapping_summary(takes: list[dict[str, Any]]) -> tuple[str, str]:
+        '''彙整同一列 take 的對應信心，混合來源時採較保守的標示。'''
+        statuses = {str(take.get('mapping_status') or 'unresolved') for take in takes}
+        if len(statuses) == 1:
+            status = next(iter(statuses))
+            return status, MAPPING_LABELS.get(status, MAPPING_LABELS['unresolved'])
+        current_statuses = {
+            'current_exact', 'current_text_exact', 'current_text_inferred',
+        }
+        if statuses.issubset(current_statuses):
+            if 'current_text_inferred' in statuses:
+                return 'current_text_inferred', '含推定對應'
+            return 'current_text_exact', '含自動對應'
+        return 'mixed', MAPPING_LABELS['mixed']
 
     @staticmethod
     def _group_production(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -566,19 +603,45 @@ class AudioScanner:
             ).append(item)
         result: list[dict[str, Any]] = []
         for character_id, lines in grouped.items():
+            line_groups = []
+            for line_id, takes in lines.items():
+                mapping_status, mapping_label = AudioScanner._production_mapping_summary(takes)
+                current_text = next(
+                    (str(take.get('current_text') or '') for take in takes if take.get('current_text')),
+                    '',
+                )
+                current_emotion = next(
+                    (
+                        str(take.get('current_emotion') or '')
+                        for take in takes if take.get('current_emotion')
+                    ),
+                    '',
+                )
+                source_line_ids = sorted(
+                    {
+                        str(take.get('source_line_id') or '')
+                        for take in takes
+                        if take.get('source_line_id')
+                        and str(take.get('source_line_id')) != line_id
+                    },
+                    key=str.casefold,
+                )
+                line_groups.append(
+                    {
+                        'line_id': line_id,
+                        'text': current_text or takes[0].get('text', ''),
+                        'emotion': current_emotion or takes[0].get('emotion', ''),
+                        'mapping_status': mapping_status,
+                        'mapping_label': mapping_label,
+                        'source_line_ids': source_line_ids,
+                        'takes': takes,
+                    }
+                )
             result.append(
                 {
                     'character_id': character_id,
                     'take_count': sum(len(takes) for takes in lines.values()),
-                    'lines': [
-                        {
-                            'line_id': line_id,
-                            'text': takes[0].get('text', ''),
-                            'emotion': takes[0].get('emotion', ''),
-                            'takes': takes,
-                        }
-                        for line_id, takes in lines.items()
-                    ],
+                    'lines': line_groups,
                 }
             )
         return result
@@ -596,18 +659,7 @@ class AudioScanner:
 
     def _normalized_project_path(self, value: str) -> str:
         '''把相對或絕對路徑正規化成可比較的專案相對 key。'''
-        raw = str(value or '').strip()
-        if not raw:
-            return ''
-        path = Path(raw)
-        candidate = path if path.is_absolute() else self.root_dir / path
-        try:
-            resolved = candidate.resolve(strict=False)
-            if resolved.is_relative_to(self.root_dir):
-                return resolved.relative_to(self.root_dir).as_posix().casefold()
-        except OSError:
-            pass
-        return raw.replace('\\', '/').casefold()
+        return normalize_project_path(self.root_dir, value)
 
     @staticmethod
     def _character_rows(

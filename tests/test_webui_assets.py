@@ -31,7 +31,7 @@ CSS_ASSETS = (
     'audio.css',
     'project-tree.css',
 )
-ORIGINAL_CSS_SHA256 = 'dcec4ed9dbd790f9b9cfb81e7ec0e97c82a83642ed415a780cca847177694b91'
+ORIGINAL_CSS_SHA256 = '4810e490935b86b6462ee67720f029b21f465d47ab6d3025337ca9f0477bc3ca'
 JS_ASSETS = (
     'core.js',
     'audio-selection.js',
@@ -46,8 +46,8 @@ JS_ASSETS = (
     'voice-workspace.js',
     'wizard.js',
 )
-# Regen-P4＋AudioSelect-F01：保留角色阻擋並凍結 pointer 多選修正。
-JS_BUNDLE_SHA256 = 'e2fcf2a10ab36e1f3379c435129a0f5ff36bdfd71e932b004f411b2326ac3142'
+# Regen-P4＋AudioSelect-F01＋TakeResolve-F01：保留角色阻擋、pointer 多選與台詞回溯。
+JS_BUNDLE_SHA256 = '0c292145d1805c159ab47c307c4594da0ff20a82a706f07981156af46bd9ab2e'
 
 
 def test_static_mount_is_local_and_rejects_parent_traversal() -> None:
@@ -125,5 +125,5 @@ def test_webui_preserves_dom_ids_named_functions_and_fetch_calls() -> None:
         'wizard-progress-label',
         '${escapeAttr(project.project_id)}',
     }
-    assert len(named_functions) == 342
+    assert len(named_functions) == 343
     assert javascript.count('fetch(') == 73

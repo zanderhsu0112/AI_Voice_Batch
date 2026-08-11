@@ -26,6 +26,7 @@ function buildTakeCardHtml(take, options = {}) {
   if (take.removed_state) {
     return `<article class="candidate-card take-card removed-audio-card" aria-label="${escapeAttr(label)} ${escapeAttr(take.removed_label)}">
       <span class="name mono">${escapeHtml(label)}</span>
+      ${productionMappingBadgeHtml(take)}
       <span class="removed-audio-status">${escapeHtml(take.removed_label)}</span>
       <span class="mono dim" title="${escapeAttr(take.path)}">${escapeHtml(take.name || take.path)}</span>
     </article>`;
@@ -34,6 +35,7 @@ function buildTakeCardHtml(take, options = {}) {
       data-take-path="${escapeAttr(take.path)}" ${selectionAttributes} tabindex="${focused ? 0 : -1}" aria-label="${escapeAttr(label)}">
     <button type="button" class="play-button" data-play-path="${escapeAttr(take.path)}" aria-label="播放 ${escapeAttr(label)}">▶</button>
     <span class="name mono">${escapeHtml(label)}</span>
+    ${productionMappingBadgeHtml(take)}
     ${audioSelectionProtectionBadge(take.path)}
     ${pinNames.map(name => `<span class="pin-badge">${name}</span>`).join("")}
     ${take.duplicate ? `<span class="duplicate-badge">重複 ×${take.duplicate_count}</span>` : ""}
@@ -57,6 +59,29 @@ function buildTakeCardHtml(take, options = {}) {
       </div>
     </div>
   </article>`;
+}
+
+function productionMappingBadgeHtml(item) {
+  // 對應標籤只說明掃描結果，不會改寫 script、manifest 或音檔身份。
+  const status = String(item.mapping_status || "");
+  if (!status || status === "current_exact") return "";
+  const label = String(item.mapping_label || "對應待確認");
+  const sourceIds = Array.isArray(item.source_line_ids)
+    ? item.source_line_ids
+    : [item.source_line_id];
+  const currentLineId = String(item.current_line_id || item.line_id || "");
+  const originalIds = [...new Set(sourceIds.map(value => String(value || "").trim())
+    .filter(value => value && value !== currentLineId))];
+  const suffix = originalIds.length ? `・原 ${originalIds.join("、")}` : "";
+  const descriptions = {
+    current_text_exact: "由生成紀錄中的角色與完整台詞唯一對應到目前表格。",
+    current_text_inferred: "角色相同，且忽略大小寫與標點後只有一筆候選；請確認語意與情緒。",
+    historical_manifest: "此音檔有生成紀錄，但目前台詞表已沒有可安全關聯的列。",
+    ambiguous: "目前台詞表有多筆相同候選，系統未自動猜測。",
+    unresolved: "script 與 production manifest 都沒有可信的對應資料。",
+    mixed: "此列包含不同來源或信心級別的 takes。",
+  };
+  return `<span class="production-mapping-badge ${escapeAttr(status)}" title="${escapeAttr(descriptions[status] || label)}">${escapeHtml(label + suffix)}</span>`;
 }
 
 function audioDownloadButtonHtml(take) {
@@ -157,8 +182,9 @@ function renderProductionAudition() {
     return `${heading}<article class="production-line">
       <div class="production-line-head">
         <span class="production-line-id">${escapeHtml(row.line.line_id || "未辨識 line_id")}</span>
+        ${productionMappingBadgeHtml(row.line)}
         <span class="production-emotion">${escapeHtml(row.line.emotion || "未填 emotion")}</span>
-        <span class="production-text" title="${escapeAttr(row.line.text || "")}">${escapeHtml(row.line.text || "找不到對應台詞；請檢查 script.csv。")}</span>
+        <span class="production-text" title="${escapeAttr(row.line.text || "")}">${escapeHtml(row.line.text || "找不到 script 或 production manifest 的對應資料。")}</span>
         <span class="dim mono" title="${escapeAttr(characterNameTitle(row.character_id))}">${escapeHtml(characterDisplayName(row.character_id))}</span>
       </div>
       <div class="production-takes">${row.takes.map(take =>

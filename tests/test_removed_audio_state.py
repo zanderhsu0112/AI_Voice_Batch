@@ -99,6 +99,28 @@ def test_production_gallery_keeps_trash_but_hides_cleared_history(tmp_path: Path
     assert manifest_path.read_bytes() == manifest_snapshot
 
 
+def test_trash_placeholder_uses_the_same_manifest_line_resolution(tmp_path: Path) -> None:
+    '''回收站 placeholder 與 active take 必須共用 ID 變更後的台詞對應政策。'''
+    _trash, _batch_id, _relative = _prepare(tmp_path)
+    _write_csv(
+        tmp_path / 'data' / 'script.csv',
+        [
+            {
+                'line_id': 'S02', 'character_id': 'A', 'text': '歷史台詞',
+                'emotion': 'calm', 'take_count': '1',
+            }
+        ],
+    )
+
+    result = AudioScanner(tmp_path).scan_production(with_hash=False)
+    take = result['groups'][0]['lines'][0]['takes'][0]
+
+    assert take['line_id'] == 'S02'
+    assert take['source_line_id'] == 'S01'
+    assert take['mapping_status'] == 'current_text_exact'
+    assert take['removed_state'] == 'trash'
+
+
 def test_character_batch_pending_file_is_not_reintroduced_as_history_card(tmp_path: Path) -> None:
     '''角色刪除 batch 尚未完整還原時，不得用 manifest 把缺檔補回目前畫廊。'''
     for relative in ('out/production/A', 'data', 'logs'):

@@ -16,6 +16,9 @@
   .production-line-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
   .production-line-id { flex: none; color: var(--accent); font: 12px var(--font-mono); }
   .production-emotion { flex: none; padding: 1px 7px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink-dim); font-size: 10px; }
+  .production-mapping-badge { flex: none; padding: 1px 7px; border: 1px solid rgba(70,179,126,.5); border-radius: 999px; color: var(--ok); font-size: 10px; white-space: nowrap; }
+  .production-mapping-badge.current_text_inferred, .production-mapping-badge.ambiguous, .production-mapping-badge.mixed { color: var(--warn); border-color: rgba(217,160,54,.55); }
+  .production-mapping-badge.historical_manifest, .production-mapping-badge.unresolved { color: var(--ink-dim); border-color: var(--line); }
   .production-text { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .production-takes { display: flex; flex-wrap: wrap; gap: 6px; }
   .production-takes .take-card { flex: 1 1 380px; min-width: 320px; max-width: 560px; }
