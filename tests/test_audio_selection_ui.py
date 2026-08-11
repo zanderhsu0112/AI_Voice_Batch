@@ -11,6 +11,7 @@ from webui_source import read_webui_html, read_webui_js, read_webui_source
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 SELECTION_JS = ROOT_DIR / "webui" / "static" / "js" / "audio-selection.js"
+VOICE_WORKSPACE_JS = ROOT_DIR / "webui" / "static" / "js" / "voice-workspace.js"
 
 
 def _run_model(script: str) -> dict[str, object]:
@@ -70,15 +71,144 @@ console.log(JSON.stringify({protectedResult,removed,paths:model.paths(),scope:mo
     assert payload["scope"] == "voices:A"
 
 
-def test_ctrl_click_capture_never_reaches_play_seek_or_card_actions() -> None:
-    """Ctrl＋左鍵由 capture 階段攔截，不能觸發既有播放與卡片操作。"""
+def test_ctrl_pointer_capture_never_reaches_play_seek_or_card_actions() -> None:
+    """Ctrl＋左鍵須從 pointer capture 攔截，並保留不重複切換的 click fallback。"""
     source = SELECTION_JS.read_text(encoding="utf-8")
 
     assert 'if (!event.ctrlKey || event.metaKey || event.button !== 0) return;' in source
     assert 'event.preventDefault();' in source
     assert 'event.stopImmediatePropagation();' in source
+    assert 'document.addEventListener("pointerdown", event =>' in source
     assert 'document.addEventListener("click", event =>' in source
+    assert "pointerSelectionGesture?.path === path" in source
     assert '}, true);' in source
+
+
+def test_ctrl_pointerdown_on_waveform_selects_before_seek_can_suppress_click() -> None:
+    """Ctrl 點波形時須在 seek 的 pointerdown 之前選取，不能依賴可能不送出的 click。"""
+    voice_source = VOICE_WORKSPACE_JS.read_text(encoding="utf-8")
+    start = voice_source.index('document.addEventListener("pointerdown", event => {')
+    end = voice_source.index('document.addEventListener("pointermove", event => {', start)
+    pointerdown_source = voice_source[start:end]
+    harness = r'''
+const listeners = new Map();
+function eventTarget() {
+  return {
+    dataset: {seekPath: "out/production/角色甲/L001_take1.wav"},
+    closest(selector) {
+      if (selector === ".waveform-shell") return shell;
+      if (selector === "[data-audio-selectable='true']") return card;
+      return null;
+    },
+  };
+}
+const classes = new Set();
+const card = {
+  dataset: {
+    audioSelectionPath: "out/production/角色甲/L001_take1.wav",
+    audioKind: "production",
+    audioCharacterId: "角色甲",
+    audioLineId: "L001",
+    audioSelectionScope: "lines:gallery",
+    audioProtected: "false",
+  },
+  hidden: false,
+  classList: {
+    toggle(name, enabled) { if (enabled) classes.add(name); else classes.delete(name); },
+    contains(name) { return classes.has(name); },
+  },
+  setAttribute() {},
+  closest(selector) { return selector === "[hidden]" ? null : card; },
+};
+const shell = {
+  dataset: {seekPath: card.dataset.audioSelectionPath},
+  classList: {add() {}, remove() {}},
+  setPointerCapture() {},
+};
+const bar = {hidden: true};
+const countHost = {textContent: ""};
+const trashButton = {textContent: "", disabled: false};
+global.document = {
+  body: {},
+  addEventListener(type, listener, capture = false) {
+    if (!listeners.has(type)) listeners.set(type, []);
+    listeners.get(type).push({listener, capture});
+  },
+  querySelectorAll(selector) {
+    return selector.includes("data-audio-selectable") ? [card] : [];
+  },
+  querySelector(selector) {
+    if (selector === "#audio-selection-bar") return bar;
+    if (selector === "#audio-selection-count") return countHost;
+    if (selector === "#btn-audio-selection-trash") return trashButton;
+    return null;
+  },
+};
+global.profileRefPaths = new Map();
+global.escapeAttr = value => String(value);
+global.toast = () => {};
+global.CSS = {escape: value => String(value)};
+global.MutationObserver = class { observe() {} };
+global.HTMLDialogElement = class {};
+let seekCalls = 0;
+function seekAuditionFromPointer() { seekCalls += 1; }
+
+require(SELECTION_PATH);
+POINTERDOWN_SOURCE
+
+function dispatch(type, init) {
+  const event = {
+    ...init,
+    defaultPrevented: false,
+    immediateStopped: false,
+    preventDefault() { this.defaultPrevented = true; },
+    stopImmediatePropagation() { this.immediateStopped = true; },
+  };
+  for (const {listener} of listeners.get(type) || []) {
+    listener(event);
+    if (event.immediateStopped) break;
+  }
+  return event;
+}
+
+const pointer = dispatch("pointerdown", {
+  target: eventTarget(), ctrlKey: true, metaKey: false, button: 0, pointerId: 1,
+});
+// 瀏覽器可在 pointerdown 被取消時省略相容 click；這正是實機失效路徑。
+if (!pointer.defaultPrevented) {
+  dispatch("click", {target: eventTarget(), ctrlKey: true, metaKey: false, button: 0});
+}
+if (!card.classList.contains("audio-multi-selected")) {
+  throw new Error("Ctrl 點波形後沒有加入多選");
+}
+if (seekCalls !== 0) throw new Error("Ctrl 多選仍觸發了波形 seek");
+
+// 即使瀏覽器仍送出相容 click，同一 pointer 手勢也只能切換一次。
+const secondPointer = dispatch("pointerdown", {
+  target: eventTarget(), ctrlKey: true, metaKey: false, button: 0, pointerId: 2,
+});
+dispatch("click", {target: eventTarget(), ctrlKey: true, metaKey: false, button: 0});
+if (card.classList.contains("audio-multi-selected")) {
+  throw new Error("同一手勢被 pointerdown 與 click 重複切換");
+}
+if (!secondPointer.defaultPrevented || seekCalls !== 0) {
+  throw new Error("第二次 Ctrl 多選未完整攔截既有互動");
+}
+'''
+    script = harness.replace("SELECTION_PATH", json.dumps(str(SELECTION_JS))).replace(
+        "POINTERDOWN_SOURCE",
+        pointerdown_source,
+    )
+    result = subprocess.run(
+        ["node", "-e", script],
+        cwd=ROOT_DIR,
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+
+    assert result.returncode == 0, result.stderr
 
 
 def test_all_required_audio_surfaces_publish_selection_metadata() -> None:

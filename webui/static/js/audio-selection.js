@@ -179,26 +179,55 @@ async function batchTrashSelectedAudioPaths() {
   }
 }
 
+const audioSelectionItemFromElement = element => ({
+  path: element.dataset.audioSelectionPath || "",
+  kind: element.dataset.audioKind || "audio",
+  characterId: element.dataset.audioCharacterId || "",
+  lineId: element.dataset.audioLineId || "",
+  scopeId: element.dataset.audioSelectionScope || "audio",
+  protected: element.dataset.audioProtected === "true" || audioPathIsProtected(element.dataset.audioSelectionPath),
+});
+
+const toggleAudioSelectionElement = element => {
+  const result = audioSelection.toggle(audioSelectionItemFromElement(element));
+  if (result.status === "protected") {
+    toast("此音檔是正式音色參考；請先更換正式音色，才能移入回收站。", "warn", 6500);
+  }
+  renderAudioSelectionState();
+};
+
 if (typeof document !== "undefined") {
+  // 波形 seek 會在 pointerdown 取消預設行為，瀏覽器可能因此不再送 click；
+  // 多選必須更早在 capture pointerdown 完成，才能同時阻止 seek／play 與保證選取。
+  let pointerSelectionGesture = null;
+  document.addEventListener("pointerdown", event => {
+    pointerSelectionGesture = null;
+    if (!event.ctrlKey || event.metaKey || event.button !== 0) return;
+    const element = event.target.closest?.("[data-audio-selectable='true']");
+    if (!element) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    toggleAudioSelectionElement(element);
+    pointerSelectionGesture = {
+      path: element.dataset.audioSelectionPath || "",
+      expiresAt: Date.now() + 1500,
+    };
+  }, true);
+
+  // click fallback 支援只合成 click 的輔助工具；真實 pointer 手勢只攔截，不可再次 toggle。
   document.addEventListener("click", event => {
     if (!event.ctrlKey || event.metaKey || event.button !== 0) return;
     const element = event.target.closest?.("[data-audio-selectable='true']");
     if (!element) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    const item = {
-      path: element.dataset.audioSelectionPath || "",
-      kind: element.dataset.audioKind || "audio",
-      characterId: element.dataset.audioCharacterId || "",
-      lineId: element.dataset.audioLineId || "",
-      scopeId: element.dataset.audioSelectionScope || "audio",
-      protected: element.dataset.audioProtected === "true" || audioPathIsProtected(element.dataset.audioSelectionPath),
-    };
-    const result = audioSelection.toggle(item);
-    if (result.status === "protected") {
-      toast("此音檔是正式音色參考；請先更換正式音色，才能移入回收站。", "warn", 6500);
+    const path = element.dataset.audioSelectionPath || "";
+    if (pointerSelectionGesture?.path === path && pointerSelectionGesture.expiresAt >= Date.now()) {
+      pointerSelectionGesture = null;
+      return;
     }
-    renderAudioSelectionState();
+    pointerSelectionGesture = null;
+    toggleAudioSelectionElement(element);
   }, true);
 
   document.addEventListener("keydown", event => {

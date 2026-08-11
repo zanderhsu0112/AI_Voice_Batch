@@ -60,6 +60,17 @@
 - 全 `src/` 刪除紅線靜態稽核：`tests/test_audio_delete_audit.py`。
 - Phase 5 完成時相關 Gate：`83 passed, 1 skipped`；生命週期整合後跨功能 Gate：`140 passed, 3 skipped`。
 
+## AudioSelect-F01：波形 Ctrl 多選實機失效修正（2026-08-11）
+
+- 實機回報：在音訊卡主要可點區域（波形）按 `Ctrl + 左鍵` 沒有加入多選。
+- 根因：波形 seek 在 bubble `pointerdown` 會先 `preventDefault()`；瀏覽器可因此不再送出相容 `click`，但初版多選只監聽 capture `click`，所以事件根本到不了選取模型。
+- 修正：多選提前到 capture `pointerdown` 完成並阻斷 seek／play；另保留 click-only 輔助工具 fallback，以短期 gesture guard 防止同一實體手勢被切換兩次。
+- 回歸測試載入真實 `audio-selection.js` 與 `voice-workspace.js` pointer handler：修正前穩定失敗 `Ctrl 點波形後沒有加入多選`，修正後同一命令通過，並驗證 seek 呼叫為 0、第二次手勢正確取消選取。
+- 多選／播放器／回收站／scan／Range／資產相鄰 Gate：`90 passed, 3 skipped`；角色刪除、batch 與 trash 隔離重跑：`34 passed`。
+- 最終完整 Gate：`368 passed, 1 failed, 3 skipped`；唯一 failure 仍是既有 dirty `run_webui.bat` 測試字串。一次隔離 fixture 暫時鎖定已以單項與相鄰組重跑通過；另一次系統 pytest temp root 權限錯誤未進入有效案例。
+- WebUI 與更新後靜態資產 HTTP 200；Browser runtime 仍無可用 session，因此真人點擊重驗保留待驗。
+- 回歸前後 1,175 個正式 data／logs／out CSV、JSON 與音訊聚合 SHA-256 均為 `7937ad9d…e5c53ad`，未生成、搬移、覆寫或刪除正式音訊。
+
 ## 人工 E2E 清單
 
 | 案例 | 狀態 | 驗證點 |

@@ -46,8 +46,8 @@ JS_ASSETS = (
     'voice-workspace.js',
     'wizard.js',
 )
-# Regen-P4：加入未關閉批次的角色刪除阻擋與復原狀態提示。
-JS_BUNDLE_SHA256 = 'e64f2a84f7194c449aaa34c19ff6d620cd3e35780a147bd1ac506234d474dcb4'
+# Regen-P4＋AudioSelect-F01：保留角色阻擋並凍結 pointer 多選修正。
+JS_BUNDLE_SHA256 = 'f70051d8a0338398b1ef64eca2002bfce206be50e46db0beaab867d0989b01a2'
 
 
 def test_static_mount_is_local_and_rejects_parent_traversal() -> None:
