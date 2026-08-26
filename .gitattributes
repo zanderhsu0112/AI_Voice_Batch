@@ -1,0 +1,24 @@
+# 行尾一律 LF，不依賴各機器的 core.autocrlf 設定。
+#
+# core.autocrlf 是「每台機器的設定」，不是 repo 的屬性。這台的值是 true，
+# 另一台未知——沒有這個檔的時候，同一個 commit 在兩台上會 checkout 成不同的
+# 工作區位元組，而 repo 搬到 GitHub 之後兩台是各自 clone 的。
+#
+# 實測 2026-08-26：加這個檔之前，每次 `git diff` 都會對 28 個檔印
+# "LF will be replaced by CRLF the next time Git touches it"。工作區實際是 LF，
+# 而 autocrlf 隨時會把它們改寫成 CRLF，那 28 個檔隨時可能整檔翻紅。
+#
+# eol=lf 讓 repo 與工作區都是 LF，兩台一致，警告消失。
+* text=auto eol=lf
+
+# .bat 一律 CRLF。cmd.exe 對純 LF 的批次檔在 label／goto／多行結構上行為不保證，
+# 而這兩支是使用者雙擊的入口，壞掉的成本遠高於行尾一致的好處。
+*.bat text eol=crlf
+
+# 二進位：完全不做行尾處理
+*.wav -text
+*.flac -text
+*.mp3 -text
+*.m4a -text
+*.png -text
+*.jpg -text
