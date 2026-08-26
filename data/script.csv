@@ -1,7 +1,53 @@
 ﻿line_id,character_id,text,emotion,take_count
-S01_001,AKI,我們已經沒有退路了。,serious,3
-S01_002,LUNA,等一下，你真的要進去嗎？,nervous,3
-S01_003,BOSS,終於來到這裡了嗎。,dark,3
- E2E_S01_001,獅鷲獸,端對端測試第一句,neutral ,2
- E2E_S01_002,獅鷲獸, 端對端測試第二句。, serious,2
-E2E_S01_003,獅鷲獸, 端對端測試第三句。,excited,2
+S01_006,美人魚夏日賽蓮,Ah-ha-ha-ha... hehe.,Joyful,20
+S01_007,美人魚夏日賽蓮,Hehe!,Playful,20
+S01_008,美人魚夏日賽蓮,Mm... hehe...,Enchanted,20
+S01_009,美人魚夏日賽蓮,Ooh!,Astonished,20
+S01_010,美人魚夏日賽蓮,Mmm... mm-mm... mmm.,Serene,20
+S01_012,黑蒂斯,Thou hast proven thy worth. ,serious,5
+S01_013,黑蒂斯,Receive the Abyss's gift. ,serious,5
+S01_014,黑蒂斯,My dominion is eternal!  ,serious,5
+S01_015,黑蒂斯,Let darkness claim thee! ,serious,5
+S01_016,雷神索爾,You can not silence thunder !,serious,5
+S01_017,雷神索爾,The storm is not over !,serious,5
+S01_018,雷神索爾,The thunder will return !,serious,5
+S01_019,雷神索爾,Even the gods acknowledge your strength!,serious,5
+S01_020,賽特,Behold the wrath of an immortal god!!!,serious,5
+S01_021,賽特,Perhaps you are worthy of my favor!,serious,5
+S01_022,賽特,The secret you seek carries a terrible price!,serious,5
+S01_023,賽特,Power without wisdom leads only to ruin.,serious,5
+S01_024,雙魚座人魚女神,oh!!!!,serious,5
+S01_025,雙魚座人魚女神,Ah!!!!,serious,5
+S01_026,雙魚座人魚女神,Ooh!!!,serious,5
+S01_027,雙魚座人魚女神,kr!!!,serious,5
+S01_028,雙魚座人魚女神受擊表情(輕),Ah!,serious,10
+S01_030,雙魚座人魚女神受擊表情(重),ah!,serious,10
+S01_031,黃金龍,GHRRK!,serious,10
+S01_032,黃金龍,Hrrk!,serious,10
+S01_033,黃金龍,Greed will be your downfa ! ,serious,10
+S01_034,阿努比斯,Thieves deserve no mercy !,serious,10
+S01_035,獅鷲獸,My wings have been brought down !,serious,10
+S01_036,獅鷲獸,No chain can bind these wings !,serious,10
+S01_037,山羊戰車,You cracked my armor !,,10
+S01_038,山羊戰車,gh!!!,,10
+S01_039,冰霜女巫,Feel winter’s bite !,,5
+S01_040,海馬騎兵,Let honor decide our fate !,,5
+S01_041,冥界巨蛇,Face my gaze !,,5
+S01_044,泰坦巨人,You cannot bring me down !!!!!!,,20
+S01_045,鷹人,Sharp eyes earn rewards !,,3
+S01_046,貓女神,Clever hands claim the prize !!!!!!!!,,3
+S01_047,天使士兵,Your victory is well deserved !!!!!!,,3
+S01_048,人馬弓手,Fortune favors the skilled !!!!!!!,,3
+S01_049,魚人士兵,The tide favors you !!!!!!!,,5
+S01_050,怨靈士兵,The dead honor your strength !!!!,,5
+S01_051,幽靈馬,You outran the underworld ! ,,5
+S01_052,幽靈馬,The riches of the underworld are yours ! ,,5
+S01_053,幽靈馬,Claim the underworld’s riches !,,5
+S01_0561,啤酒仙子,Drink to victory!,Effervescent,5
+S01_0572,啤酒仙子,Fairy's blessing!,Effervescent,5
+S01_0583,啤酒仙子,Claim this round!,Effervescent,5
+S01_0594,啤酒仙子,Cheers!,Effervescent,5
+S01_0605,啤酒仙子,Drink with me!,Effervescent,5
+S01_0616,啤酒仙子,One more round!,Effervescent,5
+S01_0627,啤酒仙子,Let joy flow!,Effervescent,5
+S01_628,少女,哈囉,Effervescent,5

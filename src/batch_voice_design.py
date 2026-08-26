@@ -30,6 +30,7 @@ from progress_events import (
     relative_output_path,
     report_item_progress,
 )
+from speech_budget import resolve_max_duration_seconds, resolve_max_new_tokens
 from voice_design_rules import normalize_voice_description, voice_description_length_error
 
 
@@ -40,9 +41,13 @@ OUT_DIR = ROOT_DIR / "out" / "voice_design_candidates"
 LOG_DIR = ROOT_DIR / "logs"
 MANIFEST_CSV = LOG_DIR / "voice_design_manifest.csv"
 ERRORS_CSV = LOG_DIR / "errors.csv"
-# 生成參數改由 app_config 提供（v1.2 P1），內建預設與舊常數 64／20.0 相同。
-DEFAULT_MAX_NEW_TOKENS = get_app_config().get("generation.max_new_tokens")
-DEFAULT_MAX_DURATION_SECONDS = get_app_config().get("generation.max_duration_stage1")
+# 生成參數改由 app_config 提供（v1.2 P1）。
+# v1.5 L2 起這兩個上限預設為 "auto"，實際值在 generate_candidate() 內依試音句逐句推算；
+# 填明確數字時 resolve_* 會原樣沿用，行為與 v1.4（64／20.0）完全相同。
+MAX_NEW_TOKENS_SETTING = get_app_config().get("generation.max_new_tokens")
+MAX_DURATION_SETTING = get_app_config().get("generation.max_duration_stage1")
+# auto 模式的時長底線＝v1.4 的固定上限，確保短試音句的雜音偵測嚴格度不變。
+AUTO_DURATION_FLOOR_SECONDS = 20.0
 
 
 def emit_progress(enabled: bool, event: str, **payload: Any) -> None:
@@ -237,17 +242,26 @@ def generate_candidate(engine: TTSEngine, row: dict[str, Any], candidate_number:
         write_manifest(row, candidate_number, output_path, "", "skipped_exists", engine_name)
         return "skipped_exists"
 
+    audition_text = str(row["audition_text"]).strip()
     result = engine.design_voice(
         DesignVoiceRequest(
-            text=str(row["audition_text"]).strip(),
+            text=audition_text,
             voice_prompt=str(row["voice_design_prompt"]).strip(),
             seed=build_candidate_seed(row, candidate_number),
-            max_new_tokens=DEFAULT_MAX_NEW_TOKENS,
+            max_new_tokens=resolve_max_new_tokens(audition_text, MAX_NEW_TOKENS_SETTING),
             filename_prefix=output_path.stem,
             output_path=output_path,
         )
     )
-    finalize_engine_wav(result.temp_wav_path, output_path, DEFAULT_MAX_DURATION_SECONDS)
+    finalize_engine_wav(
+        result.temp_wav_path,
+        output_path,
+        resolve_max_duration_seconds(
+            audition_text,
+            MAX_DURATION_SETTING,
+            minimum_seconds=AUTO_DURATION_FLOOR_SECONDS,
+        ),
+    )
     print(f"完成候選音色：{output_path}")
     write_manifest(row, candidate_number, output_path, result.source_output or result.prompt_id, "generated_comfy", engine_name)
     return "generated"

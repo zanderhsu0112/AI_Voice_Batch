@@ -1,7 +1,156 @@
 ﻿voice_id,character_id,voice_design_prompt,audition_text,audition_count
-1,獅鷲獸,"One short fatal griffin cry. Deep lion-like chest impact with a sharp eagle-like upper edge. Fast downward fall and immediate stop. No sustain, no second cry, no breathing tail.",HRRRGH—KRAAAAW! SKRREEEAAAH—rrrgh... hh...,10
-,,,RAAAGH! ...rrgh.,10
-,,,HRRGH—KRAAAAW! ...rrrugh...,10
-,,,kaooo,2
-,,成熟中性聲線，清楚穩定，語速自然,這是一段端對端驗收測試,1
-,,,：這是一段取消流程測試,3
+7,美人魚夏日賽蓮,"A young adult female mermaid with a radiant tropical summer presence. Her voice is bright, refreshing, elegant, and warmly inviting, with a clear medium-high pitch and a smooth, silky tone. She speaks with a gentle smile in her voice, light breathiness, and a subtle musical flow that feels graceful and ocean-like. Her personality is cheerful, playful, confident, and charming, like a friendly tropical island princess welcoming guests with a colorful summer drink.
+
+The voice should have a soft shimmering quality, combining the freshness of clear seawater, the warmth of sunlight, and the lightness of a coastal breeze. Keep the delivery lively and expressive, but controlled and natural. Her pronunciation should be clean and articulate, with slightly lifted sentence endings and delicate emotional transitions.
+
+She should sound youthful but not childish, attractive but not overly seductive, energetic but not loud, and magical without sounding artificial. Avoid an exaggerated anime voice, excessive cuteness, heavy nasal resonance, overly breathy whispering, or dramatic theatrical acting.
+
+Use Standard Mandarin Chinese pronunciation. Do not use Cantonese, regional dialects, or a Hong Kong accent. Close-miked, clean and dry studio recording, with no background music, no ocean ambience, no echo, and no reverb.",Ah-ha-ha-ha... hehe.,1
+,,,Hehe!,1
+,,,Oh!,1
+,,,Mmm... mm-mm... mmm.,1
+8,雙魚座人魚女神,"Gender: Female. Pitch: Ethereal, clear, extremely high-pitched head resonance, as pure and flawless as the clinking of crystals. Speech Rate: Smooth and drawn-out like a deep-sea current, with perfect legato between words, devoid of any of the haste of human speech. Volume: A soft whisper, yet possessing a supernatural high-frequency penetrating power capable of piercing the deepest abyss. Clarity: Deliberately minimizing all plosives and harsh labiodental fricatives, retaining extremely smooth and continuous vowels. Accent: A mythical, ethereal, and hypnotic tone. Tonal Texture: Extremely dry (absolutely no spatial reverberation or underwater filtering), yet the voice itself possesses a cold, silky smooth ethereal quality, perfectly presenting the pure elegance of an underwater deity devoid of any human emotion, and a deadly hypnotic allure like that of a siren.",The sea rewards courage!!!,20
+9,雙魚座人魚女神受擊表情(輕),"Gender: female. An extremely high, crystalline and ethereal head voice with pure, transparent resonance. The tone is cold, silky, noble and supernaturally hypnotic, like a deep-sea goddess or mythical siren. Use smooth legato vowel transitions, very soft breath pressure and minimal consonant attack. Avoid rough throat noise, harsh breath, growling, strong plosives and ordinary human emotional mannerisms. The voice must remain close-miked and completely dry, with no reverb, no underwater filtering and no background ambience. Even when struck, she retains divine elegance and emotional control.A single very short, restrained pain reaction from a divine siren after a light impact. High crystalline pitch, soft onset and immediate clean stop. She remains cold and composed. No scream, no breathy tail, no second vocalization. Under half a second.",Ah!,20
+,,,Ah!,20
+10,雙魚座人魚女神受擊表情(中),"Gender: female. An extremely high, crystalline and ethereal head voice with pure, transparent resonance. The tone is cold, silky, noble and supernaturally hypnotic, like a deep-sea goddess or mythical siren. Use smooth legato vowel transitions, very soft breath pressure and minimal consonant attack. Avoid rough throat noise, harsh breath, growling, strong plosives and ordinary human emotional mannerisms. The voice must remain close-miked and completely dry, with no reverb, no underwater filtering and no background ambience. Even when struck, she retains divine elegance and emotional control.One concise pain cry from a high-pitched mythical sea goddess. Begin with a rounded airy “ah,” then tighten briefly into a brighter crystalline “ih.” Smooth legato transition, controlled pain and a clean sudden ending. No roughness, no shouting, no repeated cry. Approximately one second.",Aih!,20
+14,雙魚座人魚女神受擊表情(重),"Gender: female. An extremely high, crystalline and ethereal head voice with pure, transparent resonance. The tone is cold, silky, noble and supernaturally hypnotic, like a deep-sea goddess or mythical siren. Use smooth legato vowel transitions, very soft breath pressure and minimal consonant attack. Avoid rough throat noise, harsh breath, growling, strong plosives and ordinary human emotional mannerisms. The voice must remain close-miked and completely dry, with no reverb, no underwater filtering and no background ambience. Even when struck, she retains divine elegance and emotional control.A sharp but elegant pain cry caused by a powerful impact. Use an extremely high, pure head voice with a soft initial onset followed by a sudden increase in intensity. The note rises briefly, then is cut off before becoming a prolonged scream. Supernatural, crystalline and controlled, not human or theatrical. Under one and a half seconds.",Aah!,10
+15,黃金龍,"A colossal ancient male golden dragon, worshipped as a divine beast of an Egyptian sun god. His voice begins with an extremely low, subterranean fundamental tone, like the earth trembling beneath a sealed temple. The resonance is generated from an enormous chest and powerful diaphragm, remaining constantly compressed at the edge of a violent eruption.
+
+His presence is supremely arrogant, slow, and predatory. Every breath carries the effortless authority of an apex creature calmly watching insignificant prey struggle before death. The delivery must feel deliberate and unhurried, never frantic, fearful, or emotionally uncontrolled.
+
+The vocalization is massive in scale but deliberately restrained into suffocating, low-frequency breaths, guttural pressure, and rough diaphragmatic contractions. Abandon recognizable human speech and pronunciation. Produce only nonverbal draconic breathing, deep throat resonance, suppressed growls, and physical exhalations.
+
+Within the immense dark low-frequency body, introduce sharp, cold metallic upper harmonics resembling massive golden scales grinding against one another. These metallic overtones must remain integrated into the voice itself rather than sounding like a separate environmental sound effect.
+
+The emotional character is cold, cruel, contemptuous, and completely dominant. It should resemble an ancient golden dragon that has just finished roaring in fury and is now releasing a slow, low-frequency exhalation of mockery while watching a dying insect struggle beneath it.
+
+Extremely deep male register, enormous chest resonance, compressed subharmonics, rough breath pressure, controlled diaphragm pulses, and razor-sharp metallic overtones. No human words, no recognizable language, no heroic warmth, no ordinary animal roar, no fear, no panic, and no emotional vulnerability.
+
+Close-miked, completely dry, and physically immediate. No reverb, no echo, no background ambience, no music, and no cinematic sound effects.",khh.,20
+16,阿努比斯,"A colossal ancient male mythic beast with an extremely deep subterranean voice. Massive chest and abdominal resonance, like tectonic plates grinding beneath the earth.
+
+The delivery is exceptionally slow, arrogant, ancient, and authoritative. Every syllable is heavy and deliberate, with rough breath pressure, deep guttural resonance, reptilian vocal fry, and destructive low-frequency rasp.
+
+The voice has an enormous dark subharmonic body with sharp metallic upper harmonics, like massive plates of pure gold slowly scraping together. The metallic quality must remain fused into the voice itself.
+
+Cold, invulnerable, dominant, and beyond human emotion. No shouting is required; even restrained speech should feel overwhelming and physically massive.
+
+No warmth, no fear, no ordinary human mannerisms, and no exaggerated theatrical acting. Close-miked and completely dry, with no reverb, echo, ambience, music, or separate sound effects.",Thieves deserve no mercy !,20
+17,獅鷲獸,"A mature male avian humanoid and high-altitude predator with a sharp, elevated vocal register. His voice carries the piercing upper-frequency cry of an eagle mixed with the nasal resonance and abrupt articulation of a large parrot. The tone is dry, narrow, tense, and highly penetrating, with almost no warm human chest resonance.
+
+His breathing and throat movements are nervous, rapid, and irregular. Vocal attacks are extremely fast and staccato, with sudden explosive consonants, sharp glottal catches, and abrupt pauses resembling the snapping movement of a powerful beak. Avoid smooth human legato. The vocal phrase should feel fragmented, unstable, and rhythmically unpredictable.
+
+Perform one final nonverbal death cry after receiving a fatal wound. He is furious rather than frightened. Begin with a short, compressed throat impact, then erupt immediately into a fierce eagle-like shriek. The cry should rise sharply into a piercing high-frequency peak, carrying wild aggression, wounded pride, and desperate resistance. At the peak, let the voice become slightly cracked and serrated, as though air is tearing through an injured avian throat.
+
+The final section should collapse suddenly: the pitch breaks downward, the breath support fails, and the cry ends with one short, dry choking cutoff. The entire performance should feel like a proud mountain hunter attempting one last attack even as death overtakes him.
+
+Keep the vocalization concise, violent, and rhythmically broken. One cry only, approximately one to two seconds. No spoken words, no intelligible language, no human screaming style, no prolonged sustained vowel, no repeated calls, and no long breathing tail.
+
+Extremely dry close-miked recording. No reverb, no echo, no wind ambience, no music, and no environmental sound effects.",My wings have been brought down !,20
+18,山羊戰車,"A mature male ram-like beast warrior with a medium-low register, dominated by extremely rough chest resonance, harsh internal friction, and violent animal breathing. His voice should feel physically exhausted after a full-speed armored charge, with every sound pushed through depleted lungs and a violently contracting diaphragm.
+
+The delivery is rapid, broken, and oxygen-starved. Each phrase is interrupted by heavy exhalations, unstable breath pressure, and brief moments of dizziness. He sounds loud and aggressive, but visibly overextended, driven by a berserker’s stubborn refusal to collapse.
+
+Use crude, forceful articulation with rough glottal attacks, compressed growls, chest scraping, and uneven breath bursts. At the end of short phrases, add a brief high-frequency caprine throat tremor, resembling the rapid unstable vibrato of an enraged ram. Include only subtle irregular wet mouth sounds, without making them exaggerated or comedic.
+
+The emotional tone is barbaric, combative, irritable, and deeply unwilling to admit defeat. He should sound like a heavily armored war-chariot driver who has just completed a brutal charge, is physically stunned by the impact, and is still trying to force himself back into combat.
+
+The voice must combine three physical qualities: severe battle fatigue, the disorientation of a ram after a violent collision, and wild panting caused by repeated diaphragm contractions. Keep the performance animalistic and aggressive, but not mindless.
+
+Completely dry, close-miked, and physically immediate. No reverb, no echo, no ambience, no music, and no cinematic effects. Avoid a clean heroic voice, smooth human legato, relaxed breathing, or polished theatrical acting.",You cracked my armor !,20
+19,冰霜女巫,"A mature female ice queen with an unnaturally deep and hollow voice. Remove all human warmth from the chest resonance, leaving only a cold subsonic fundamental tone, as though her voice is emerging from a fracture buried deep inside an ancient glacier.
+
+Her delivery is extremely slow, calm, and emotionally motionless. Place long, frozen pauses between phrases, as if time itself stops around each sound. The voice is soft rather than loud, yet unnervingly penetrating, capable of draining all warmth from the surrounding air without effort.
+
+Use a low, empty vocal body with minimal rounded resonance. Articulation should be razor-sharp and crystalline, dominated by icy breathiness, amplified sibilance, narrow vowels, and dry high-frequency airflow. Consonants should feel like thin ice cracking, while every exhalation resembles dry ice sublimating into a cutting frozen mist.
+
+Her manner is proud, distant, ethereal, and completely devoid of human compassion. She speaks with the absolute authority of a queen who embodies zero temperature itself. There is no anger, panic, sorrow, or theatrical cruelty—only perfect stillness, superiority, and merciless physical cold.
+
+Blend two opposing textures within the voice: immense low-frequency pressure from an abyssal glacier, and sharp, brittle upper-frequency friction like frozen air scraping across crystal. The result should feel physically freezing, inhuman, and untouchable.
+
+Female, extremely low register, hollow subharmonics, slow ceremonial pacing, cold breath pressure, exaggerated sibilance, sharp glacial articulation, and minimal warm vowel resonance.
+
+Close-miked and completely dry. No reverb, no echo, no ambience, no music, no underwater filtering, and no external ice sound effects.",Feel winter’s bite !,20
+20,海馬騎兵,"A mature male deep-sea knight with a clean, controlled medium-high register. His voice is exceptionally pure, focused, and almost completely free of breathiness, as though the sound travels through the skull and resonates inside a polished metal helmet rather than through ordinary human lungs.
+
+The resonance should feel narrow, firm, and bone-conducted, with a subtle metallic density embedded in the voice itself. Avoid warm chest resonance, soft breath, wet throat texture, mucus, bubbling, gasping, or any sign of difficulty breathing underwater.
+
+His delivery is calm, elegant, and disciplined, carrying the absolute composure of a noble medieval knight. The pacing is measured and unhurried, with precise timing and no unnecessary emotional movement. Even when wounded or defeated, he never loses control, raises his voice in panic, or collapses into desperation.
+
+Articulation must be razor-sharp, exact, and deliberate. Every consonant should feel cleanly forged, like the edge of a ceremonial blade. Vowels remain pure, stable, and restrained, with no lazy slurring or exaggerated theatrical resonance.
+
+His accent carries the refined authority of an ancient knightly order: noble, classical, formal, honorable, and emotionally contained. The tone should express stoic courage, absolute discipline, and a deep commitment to duty.
+
+The overall sound must feel cold, immaculate, and spiritually elevated. He has completely adapted to the crushing pressure of the deep sea; the surrounding abyss does not weaken him or distort his voice. The pressure rests upon him like a magnificent royal cloak.
+
+Male, medium-high pitch, pure head-and-skull resonance, subtle metallic helmet vibration, minimal breath noise, precise blade-like diction, calm ceremonial pacing, and unwavering emotional control.
+
+Close-miked and completely dry. No reverb, no echo, no underwater filtering, no bubbles, no liquid texture, no background ambience, no music, and no external metallic sound effects.",Let honor decide our fate !,20
+21,冥界巨蛇,"A mature male abyssal serpent deity whose voice contains almost no normal vocal-cord tone. It is formed from extremely low, pressurized airflow, like freezing wind moving through a bottomless cavern. Remove all mammalian warmth, fleshiness, ordinary growling, and human chest resonance.
+
+His delivery is slow, smooth, winding, and hypnotic. Connect each sound with seamless serpentine legato, as if every phrase coils around the listener. He speaks in a cold whisper, yet the airflow feels massive, dense, and physically oppressive.
+
+Avoid strong plosive attacks. Emphasize elongated sibilants, fricatives, narrow vowels, and continuous hissing breath. Sounds such as S, SH, F, TH, and H should feel sharp, venomous, and controlled, like toxic gas leaking from an ancient sealed chamber.
+
+His manner is aristocratic, ancient, theatrical, and completely inhuman, with the authority of a Shakespearean abyssal god. The emotional tone is hypnotic menace: calm, superior, patient, cruel, and certain that all resistance is meaningless.
+
+For an arcade fishing-game boss, keep each line dramatic, memorable, and immediately readable. The voice should suit boss entrances, threats, taunts, and restrained pre-attack warnings without becoming loud or chaotic.
+
+Male, extremely low breath-based register, dense sub-pressure, amplified sibilance, cold friction, serpentine legato, and divine predatory control. No human warmth, no panic, no wet creature texture, no bubbles, no mucus, and no ordinary roar.
+
+Close-miked and completely dry. No reverb, echo, ambience, music, underwater filter, or external sound effects.",Face my gaze !!,20
+26,冥界巨蛇死亡受擊,"A mature male abyssal serpent deity with almost no conventional vocal-cord tone. His voice is made from extremely low, pressurized airflow, like freezing wind forced through a bottomless cavern. Cold, dry, ancient, aristocratic, venomous, and completely inhuman.
+
+Perform one single fatal-hit reaction lasting only 0.5 to 0.9 seconds. The entire sound must begin and end within one second.
+
+Produce one abrupt burst: a compressed low-frequency hiss ruptures instantly into a short, furious throat-friction cry, then the air pressure is severed by a hard, immediate cutoff. The reaction should feel like a sealed chamber of toxic air being punctured and collapsing in a single instant.
+
+Use dense sub-pressure, dry sibilance, narrow throat friction, and sharp H, S, SH, and KH textures. Almost no normal voiced tone. The pain briefly breaks his divine control, but he remains cold, proud, and predatory rather than frightened.
+
+One vocal impulse only. Immediate attack, rapid collapse, absolute stop. No buildup, no sustained vowel, no second cry, no repeated hiss, no growl continuation, no gasp, no breathing tail, and no fade-out performance.
+
+Close-miked and completely dry. No reverb, echo, ambience, music, underwater filtering, or external sound effects. The vocalization itself must not exceed one second.",Ssh!,20
+27,幽靈馬,"An ancient male spectral war stallion roaming a frozen mythic battlefield. His voice combines the physical power of a large armored horse with the hollow, supernatural resonance of a spirit trapped beneath glacial ice.
+
+The main vocal body is medium-low, dark, and forceful, driven by a massive throat, chest, and nasal cavity. Beneath the voice is a cold hollow resonance, like frozen air moving through an empty suit of ancient cavalry armor. When the intensity rises, the upper register breaks into a sharp, piercing equine whinny capable of cutting through blizzards and battlefield noise.
+
+His breathing is heavy, restless, and predatory. Use rough nasal snorts, compressed throat pressure, trembling exhalations, and sudden breath bursts, as though blue spectral fire is escaping through his nostrils. The voice should occasionally contain a thin, icy high-frequency edge resembling cracking frost, but this texture must remain fused into the vocalization rather than sounding like a separate sound effect.
+
+His emotional character is proud, hostile, vigilant, and unwilling to submit. He behaves like the ghost of a noble medieval warhorse that died in battle and continues guarding the frozen domain of a thunder god. His aggression is controlled at first, then erupts suddenly into violent neighs, sharp warning cries, and furious impact reactions.
+
+The rhythm should be nervous and physically expressive: short snorts, abrupt throat contractions, brief pauses, then explosive upward cries. Avoid smooth human phrasing. Every sound should feel driven by the movement of the head, neck, lungs, and hooves of a powerful supernatural horse.
+
+Nonverbal creature vocalization only. No human speech, no intelligible words, no spoken letters, no ordinary farm-horse friendliness, no comedic neighing, and no slow zombie moaning.
+
+Close-miked and completely dry. No reverb, no echo, no wind ambience, no thunder, no music, no hoof sounds, and no external metallic effects.",You outran the underworld !,20
+,,,he riches of the underworld are yours !,20
+28,幽靈馬吼叫,"Perform one aggressive nonverbal roar from a large male spectral war stallion.
+
+Begin with a low, compressed “HRRNNGH” produced through a massive equine throat and nasal cavity. The opening should feel heavy, rough, and pressurized, like a powerful warhorse forcing frozen air through its chest while restraining its rage.
+
+Immediately rupture upward into a sharp “SKRREEIGH” whinny. The second part should rise quickly in pitch and become piercing, hostile, and supernatural, combining the recognizable shape of a horse’s scream with a thin ghostly edge. The upper tone should cut through like cracked ice and blue spectral flame, but remain part of the voice itself.
+
+The vocalization must contain clear physical movement: compressed chest pressure, nasal snorting resonance, sudden throat release, and a fast upward pitch break. It should sound like the undead spirit of an armored medieval warhorse attacking an enemy in a frozen battlefield.
+
+Proud, violent, vigilant, and furious. Powerful enough for a mid-tier arcade fishing-game boss, with an immediate and readable attack shape.
+
+Nonverbal creature vocalization only. Do not speak or pronounce the written letters as words. No human scream, no friendly horse neigh, no comedic animal sound, no repeated call, no long buildup, and no prolonged breathing tail.
+
+One single roar only, approximately one to two seconds. Abrupt attack, fast pitch rise, and clean decisive ending.
+
+Close-miked and completely dry. No reverb, no echo, no wind ambience, no thunder, no music, no hoof sounds, and no external sound effects.",SKRRAIGH!,20
+29,啤酒仙子,"A lively young adult female beer fairy, around late teens to early twenties. Her voice is warm, clear, playful, and energetic, with a comfortable medium to medium-high pitch. It should sound youthful and fresh, but never sharp, squeaky, or childish.
+
+The tone is smooth, rounded, bright, and slightly sweet, with enough body to feel more mature than a typical tiny fairy voice. Keep the upper harmonics soft and pleasant rather than piercing or metallic.
+
+She speaks with cheerful rhythm, light bouncing phrasing, and a natural smile in her voice. Use gentle melodic pitch movement, playful timing, and slightly lifted phrase endings to create a magical fairy charm without exaggerated anime-style acting.
+
+Her personality is mischievous, friendly, confident, and full of celebratory energy. She feels like a young magical tavern fairy who enjoys inviting adventurers to drink, laugh, and celebrate together. The performance should feel warm, festive, spontaneous, and lightly teasing.
+
+For arcade fishing-game dialogue, keep every line concise, expressive, memorable, and easy to understand through music and sound effects. Maintain strong energy without shouting.
+
+Youthful but clearly adult. Cute but not childish. Playful but not silly. Sweet but not overly breathy. Festive but not drunk. Charming but not seductive.
+
+Avoid piercing treble, squeaky resonance, heavy nasal tone, shrill laughter, excessive breathiness, childish acting, slurred speech, or cartoonish exaggeration.
+
+Close-miked, clean, and dry. No reverb, echo, tavern ambience, crowd noise, music, glass sounds, or external magical effects.",Drink to victory!,5

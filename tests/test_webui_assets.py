@@ -31,7 +31,8 @@ CSS_ASSETS = (
     'audio.css',
     'project-tree.css',
 )
-ORIGINAL_CSS_SHA256 = '4810e490935b86b6462ee67720f029b21f465d47ab6d3025337ca9f0477bc3ca'
+# Queue-Q4：新增待辦標記 chip 樣式後重新凍結。
+ORIGINAL_CSS_SHA256 = '0dd7ecb9258c17abfb20b4fd6fb2e56db1350cfdb9c68b173f023b98203bce00'
 JS_ASSETS = (
     'core.js',
     'audio-selection.js',
@@ -46,8 +47,9 @@ JS_ASSETS = (
     'voice-workspace.js',
     'wizard.js',
 )
-# Regen-P4＋AudioSelect-F01＋TakeResolve-F01：保留角色阻擋、pointer 多選與台詞回溯。
-JS_BUNDLE_SHA256 = '0c292145d1805c159ab47c307c4594da0ff20a82a706f07981156af46bd9ab2e'
+# v1.5 L2＋Regen-P4＋AudioSelect-F01＋TakeResolve-F01＋TmpPrune-S5＋Queue-Q4：
+# 保留自動時長、角色阻擋、pointer 多選、台詞回溯、測試工作區輪替與待辦佇列。
+JS_BUNDLE_SHA256 = '9f309528e1356dacc84092adfd200385e3a70379d979d3e569d37a51ad04b006'
 
 
 def test_static_mount_is_local_and_rejects_parent_traversal() -> None:
@@ -119,11 +121,11 @@ def test_webui_preserves_dom_ids_named_functions_and_fetch_calls() -> None:
         javascript,
     )
 
-    assert len(literal_ids) == 304
-    assert len(set(literal_ids)) == 300
+    assert len(literal_ids) == 305
+    assert len(set(literal_ids)) == 301
     assert duplicate_ids == {
         'wizard-progress-label',
         '${escapeAttr(project.project_id)}',
     }
-    assert len(named_functions) == 343
-    assert javascript.count('fetch(') == 73
+    assert len(named_functions) == 351
+    assert javascript.count('fetch(') == 77

@@ -66,9 +66,12 @@ async function loadSettings() {
     const info = payload.info || {};
     $("#info-project-root").textContent = info.project_root || "—";
     $("#info-comfy-input").textContent = info.comfy_input_dir || "—";
-    $("#info-max-tokens").textContent = String(info.max_new_tokens ?? 64);
-    $("#info-design-duration").textContent = `${info.voice_design_max_seconds ?? 20}s`;
-    $("#info-production-duration").textContent = `${info.production_max_seconds ?? 30}s`;
+    // v1.5 L2：這三個上限可能是 "auto"（依台詞長度逐句推算），此時不加 s 後綴。
+    const describeLimit = (value, fallback, unit) =>
+      value === "auto" ? "自動（依台詞長度）" : `${value ?? fallback}${unit}`;
+    $("#info-max-tokens").textContent = describeLimit(info.max_new_tokens, 64, "");
+    $("#info-design-duration").textContent = describeLimit(info.voice_design_max_seconds, 20, "s");
+    $("#info-production-duration").textContent = describeLimit(info.production_max_seconds, 30, "s");
   } catch (error) {
     $("#settings-save-state").textContent = `設定載入失敗：${error.message}`;
     toast(`設定載入失敗：${error.message}`, "err", 6000);
@@ -110,6 +113,7 @@ let storageReportLoaded = false;
 let storageReport = null;  // 最近一次盤點結果，供回收動作按鈕取用。
 const STORAGE_ACTIONS = {
   caches: {label: "清理快取", run: reclaimCaches},
+  test_workspace: {label: "輪替快照", run: reclaimTestWorkspace},
   candidates: {label: "回收未選用", run: reclaimCandidates},
   clone_preview: {label: "回收", run: reclaimClonePreviews},
   orphan_refs: {label: "回收", run: reclaimOrphanRefs},
@@ -264,6 +268,42 @@ function reclaimCaches() {
         await loadStorageReport(true);
       } catch (error) {
         toast(`清理快取失敗：${error.message}`, "err", 6500);
+      }
+    },
+  });
+}
+
+// 測試工作區輪替：保留最近 N 份 pytest 快照，其餘直接刪（不經回收站）。
+function reclaimTestWorkspace() {
+  const cat = (storageReport?.categories || []).find(c => c.key === "test_workspace");
+  const detail = cat?.detail || {};
+  if (!cat || cat.reclaimable_bytes <= 0) { toast("目前沒有可輪替的測試快照。", "warn", 6000); return; }
+  const keep = detail.keep ?? 3;
+  const rows = (detail.snapshots || []).filter(s => !s.retained).slice(0, 30).map(s => `
+    <div class="trash-file-row">
+      <span class="mono" title="${escapeAttr(s.name)}">${escapeHtml(s.name)}<br><span class="dim">${escapeHtml((s.mtime || "").slice(0, 19).replace("T", " "))} UTC</span></span>
+      <span>${s.file_count} 檔・${formatTrashBytes(s.size_bytes)}</span>
+    </div>`).join("");
+  const more = detail.reclaimable_count > 30 ? `<p class="dim">…另有 ${detail.reclaimable_count - 30} 份未列出。</p>` : "";
+  openStorageConfirm({
+    title: "輪替測試工作區",
+    bodyHtml: `<p>保留最近 <b>${keep}</b> 份 pytest 快照，刪除其餘 <b>${detail.reclaimable_count}</b> 份（${detail.reclaimable_file_count} 檔・${formatTrashBytes(cat.reclaimable_bytes)}）。</p>
+      <div style="margin:8px 0;max-height:220px;overflow:auto">${rows}</div>${more}
+      <p class="dim"><b>直接刪除、不經回收站。</b><span class="mono">.tmp</span> 內音訊為測試執行期產生的合成素材，不進 manifest、不屬生成史；重跑測試即可再生。</p>`,
+    confirmLabel: "刪除舊快照",
+    onConfirm: async () => {
+      try {
+        const response = await fetch("/api/storage/reclaim/test-workspace", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({keep}),
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+        toast(`已刪除 ${payload.removed_dirs} 份快照，釋放 ${formatTrashBytes(payload.freed_bytes)}（${payload.removed_files} 檔）`, "ok");
+        await loadStorageReport(true);
+      } catch (error) {
+        toast(`輪替測試工作區失敗：${error.message}`, "err", 6500);
       }
     },
   });

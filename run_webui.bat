@@ -35,17 +35,25 @@ if not defined ENV_READY if exist "%ProgramData%\miniconda3\Scripts\activate.bat
     if not errorlevel 1 set "ENV_READY=1"
 )
 
+if not defined ENV_READY if exist "%~dp0.venv\Scripts\activate.bat" (
+    call "%~dp0.venv\Scripts\activate.bat"
+    set "ENV_READY=1"
+)
+
 if not defined ENV_READY (
-    echo [ERROR] Conda or the qwen3-tts environment was not found.
-    echo Open Anaconda Prompt and run: conda activate qwen3-tts
-    echo Then return to this project and run: run_webui.bat
+    echo [ERROR] No Python environment found for the Web UI.
+    echo Option A: install Anaconda/Miniconda and create the qwen3-tts env.
+    echo Option B: create a local venv with system Python:
+    echo   python -m venv .venv
+    echo   .venv\Scripts\pip install fastapi "uvicorn[standard]" soundfile websocket-client
+    echo Then run run_webui.bat again.
     pause
     exit /b 1
 )
 
-python -c "import fastapi, uvicorn" >nul 2>&1
+python -c "import fastapi, uvicorn, websockets" >nul 2>&1
 if errorlevel 1 (
-    echo [ERROR] fastapi or uvicorn is missing from qwen3-tts.
+    echo [ERROR] fastapi, uvicorn or websockets is missing from qwen3-tts.
     echo Run: pip install -r requirements.txt
     pause
     exit /b 1

@@ -1,0 +1,2013 @@
+{
+  "version": 1,
+  "batches": [
+    {
+      "batch_id": "PB_20260811T042315269563Z_cd0086fc20",
+      "mode": "append",
+      "status": "append_completed",
+      "line_id": "S01_0561",
+      "character_id": "啤酒仙子",
+      "profile_id": "啤酒仙子_PROFILE_001",
+      "engine": "qwen3_comfy",
+      "requested_count": 5,
+      "target_count_at_start": 5,
+      "active_count_at_start": 5,
+      "historical_max_take_at_start": 5,
+      "reserved_take_numbers": [
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "takes": [
+        {
+          "take_number": 6,
+          "output_path": "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take06.wav",
+          "seed": 576023891648425452,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-11T04:23:22.592817+00:00"
+        },
+        {
+          "take_number": 7,
+          "output_path": "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take07.wav",
+          "seed": 812424106265004527,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-11T04:23:30.413779+00:00"
+        },
+        {
+          "take_number": 8,
+          "output_path": "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take08.wav",
+          "seed": 1071342077546800765,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-11T04:23:35.903692+00:00"
+        },
+        {
+          "take_number": 9,
+          "output_path": "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take09.wav",
+          "seed": 257937899430407094,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-11T04:23:43.281493+00:00"
+        },
+        {
+          "take_number": 10,
+          "output_path": "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take10.wav",
+          "seed": 429788814591407351,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-11T04:23:48.488425+00:00"
+        }
+      ],
+      "successful_new_paths": [
+        "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take06.wav",
+        "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take07.wav",
+        "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take08.wav",
+        "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take09.wav",
+        "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take10.wav"
+      ],
+      "failed_take_numbers": [],
+      "line_snapshot": {
+        "line_id": "S01_0561",
+        "character_id": "啤酒仙子",
+        "text": "Drink to victory!",
+        "emotion": "Effervescent",
+        "take_count": "5"
+      },
+      "profile_snapshot": {
+        "character_id": "啤酒仙子",
+        "profile_id": "啤酒仙子_PROFILE_001",
+        "ref_audio_path": "out/voice_design_candidates/啤酒仙子/29_啤酒仙子_sample01_candidate04.wav",
+        "ref_text": "Drink to victory!",
+        "language": "Chinese",
+        "engine": "qwen3_comfy"
+      },
+      "old_active_paths": [],
+      "old_active_files": [],
+      "trash_batch_id": "",
+      "created_at": "2026-08-11T04:23:15.270563+00:00",
+      "updated_at": "2026-08-11T04:23:48.540474+00:00",
+      "last_error": "",
+      "successful_new_count": 5
+    },
+    {
+      "batch_id": "PB_20260811T042318791134Z_927e17d334",
+      "mode": "append",
+      "status": "cancelled",
+      "line_id": "S01_0572",
+      "character_id": "啤酒仙子",
+      "profile_id": "啤酒仙子_PROFILE_001",
+      "engine": "qwen3_comfy",
+      "requested_count": 5,
+      "target_count_at_start": 5,
+      "active_count_at_start": 5,
+      "historical_max_take_at_start": 5,
+      "reserved_take_numbers": [
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "takes": [
+        {
+          "take_number": 6,
+          "output_path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take06.wav",
+          "seed": 438740547213686200,
+          "status": "reserved",
+          "error": ""
+        },
+        {
+          "take_number": 7,
+          "output_path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take07.wav",
+          "seed": 610403738831613570,
+          "status": "reserved",
+          "error": ""
+        },
+        {
+          "take_number": 8,
+          "output_path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take08.wav",
+          "seed": 173046353678089269,
+          "status": "reserved",
+          "error": ""
+        },
+        {
+          "take_number": 9,
+          "output_path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take09.wav",
+          "seed": 1142118410656052293,
+          "status": "reserved",
+          "error": ""
+        },
+        {
+          "take_number": 10,
+          "output_path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take10.wav",
+          "seed": 210054618486077750,
+          "status": "reserved",
+          "error": ""
+        }
+      ],
+      "successful_new_paths": [],
+      "failed_take_numbers": [],
+      "line_snapshot": {
+        "line_id": "S01_0572",
+        "character_id": "啤酒仙子",
+        "text": "Fairy's blessing!",
+        "emotion": "Effervescent",
+        "take_count": "5"
+      },
+      "profile_snapshot": {
+        "character_id": "啤酒仙子",
+        "profile_id": "啤酒仙子_PROFILE_001",
+        "ref_audio_path": "out/voice_design_candidates/啤酒仙子/29_啤酒仙子_sample01_candidate04.wav",
+        "ref_text": "Drink to victory!",
+        "language": "Chinese",
+        "engine": "qwen3_comfy"
+      },
+      "old_active_paths": [],
+      "old_active_files": [],
+      "trash_batch_id": "",
+      "created_at": "2026-08-11T04:23:18.793139+00:00",
+      "updated_at": "2026-08-11T04:23:18.841138+00:00",
+      "cancelled_at": "2026-08-11T04:23:18.841138+00:00",
+      "last_error": "生成任務未啟動：目前有任務執行中"
+    },
+    {
+      "batch_id": "PB_20260811T042321790032Z_d28ef79745",
+      "mode": "append",
+      "status": "cancelled",
+      "line_id": "S01_0572",
+      "character_id": "啤酒仙子",
+      "profile_id": "啤酒仙子_PROFILE_001",
+      "engine": "qwen3_comfy",
+      "requested_count": 5,
+      "target_count_at_start": 5,
+      "active_count_at_start": 5,
+      "historical_max_take_at_start": 5,
+      "reserved_take_numbers": [
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "takes": [
+        {
+          "take_number": 6,
+          "output_path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take06.wav",
+          "seed": 630164182880917522,
+          "status": "reserved",
+          "error": ""
+        },
+        {
+          "take_number": 7,
+          "output_path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take07.wav",
+          "seed": 641185260601558459,
+          "status": "reserved",
+          "error": ""
+        },
+        {
+          "take_number": 8,
+          "output_path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take08.wav",
+          "seed": 999717414057626747,
+          "status": "reserved",
+          "error": ""
+        },
+        {
+          "take_number": 9,
+          "output_path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take09.wav",
+          "seed": 934134912002716810,
+          "status": "reserved",
+          "error": ""
+        },
+        {
+          "take_number": 10,
+          "output_path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take10.wav",
+          "seed": 968069314760641223,
+          "status": "reserved",
+          "error": ""
+        }
+      ],
+      "successful_new_paths": [],
+      "failed_take_numbers": [],
+      "line_snapshot": {
+        "line_id": "S01_0572",
+        "character_id": "啤酒仙子",
+        "text": "Fairy's blessing!",
+        "emotion": "Effervescent",
+        "take_count": "5"
+      },
+      "profile_snapshot": {
+        "character_id": "啤酒仙子",
+        "profile_id": "啤酒仙子_PROFILE_001",
+        "ref_audio_path": "out/voice_design_candidates/啤酒仙子/29_啤酒仙子_sample01_candidate04.wav",
+        "ref_text": "Drink to victory!",
+        "language": "Chinese",
+        "engine": "qwen3_comfy"
+      },
+      "old_active_paths": [],
+      "old_active_files": [],
+      "trash_batch_id": "",
+      "created_at": "2026-08-11T04:23:21.792028+00:00",
+      "updated_at": "2026-08-11T04:23:21.848028+00:00",
+      "cancelled_at": "2026-08-11T04:23:21.848028+00:00",
+      "last_error": "生成任務未啟動：目前有任務執行中"
+    },
+    {
+      "batch_id": "PB_20260811T045652816613Z_284e5807a8",
+      "mode": "replace",
+      "status": "cancelled",
+      "line_id": "S01_0572",
+      "character_id": "啤酒仙子",
+      "profile_id": "啤酒仙子_PROFILE_001",
+      "engine": "qwen3_comfy",
+      "requested_count": 5,
+      "target_count_at_start": 5,
+      "active_count_at_start": 5,
+      "historical_max_take_at_start": 5,
+      "reserved_take_numbers": [
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "takes": [
+        {
+          "take_number": 6,
+          "output_path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take06.wav",
+          "seed": 236573556876884020,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-11T04:57:00.600379+00:00"
+        },
+        {
+          "take_number": 7,
+          "output_path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take07.wav",
+          "seed": 120829956083346113,
+          "status": "reserved",
+          "error": ""
+        },
+        {
+          "take_number": 8,
+          "output_path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take08.wav",
+          "seed": 879841928625144112,
+          "status": "reserved",
+          "error": ""
+        },
+        {
+          "take_number": 9,
+          "output_path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take09.wav",
+          "seed": 681846220431485958,
+          "status": "reserved",
+          "error": ""
+        },
+        {
+          "take_number": 10,
+          "output_path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take10.wav",
+          "seed": 987095848841366678,
+          "status": "reserved",
+          "error": ""
+        }
+      ],
+      "successful_new_paths": [
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take06.wav"
+      ],
+      "failed_take_numbers": [
+        7,
+        8,
+        9,
+        10
+      ],
+      "line_snapshot": {
+        "line_id": "S01_0572",
+        "character_id": "啤酒仙子",
+        "text": "Fairy's blessing!",
+        "emotion": "Effervescent",
+        "take_count": "5"
+      },
+      "profile_snapshot": {
+        "character_id": "啤酒仙子",
+        "profile_id": "啤酒仙子_PROFILE_001",
+        "ref_audio_path": "out/voice_design_candidates/啤酒仙子/29_啤酒仙子_sample01_candidate04.wav",
+        "ref_text": "Drink to victory!",
+        "language": "Chinese",
+        "engine": "qwen3_comfy"
+      },
+      "old_active_paths": [
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take01.wav",
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take02.wav",
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take03.wav",
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take04.wav",
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take05.wav"
+      ],
+      "old_active_files": [
+        {
+          "take_number": 1,
+          "path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take01.wav",
+          "sha256": "ea2ce46a4a814e0dbffcf8e995df7932b90c6d1c8b46adafb4b5f2846634c730",
+          "size": 73004
+        },
+        {
+          "take_number": 2,
+          "path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take02.wav",
+          "sha256": "d14d996b5576692748bfaf27312025e30daca76d7d37da0b454cddb723343849",
+          "size": 92204
+        },
+        {
+          "take_number": 3,
+          "path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take03.wav",
+          "sha256": "779c67ac1e2ecc01e47d5db04d74e8c2b9b975c1db9dd245f3b62c86a2b3cb70",
+          "size": 65324
+        },
+        {
+          "take_number": 4,
+          "path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take04.wav",
+          "sha256": "8006017b4299298de097fb1652f364cd11723142131d268b2ab6354e7bb49ad3",
+          "size": 103724
+        },
+        {
+          "take_number": 5,
+          "path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take05.wav",
+          "sha256": "517110c580df9772bff3360357121014e15b36b471bcc8b74eeca66fb9bb9660",
+          "size": 88364
+        }
+      ],
+      "trash_batch_id": "",
+      "created_at": "2026-08-11T04:56:52.822610+00:00",
+      "updated_at": "2026-08-11T04:57:19.076971+00:00",
+      "last_error": "使用者取消取代",
+      "successful_new_count": 1,
+      "cancelled_at": "2026-08-11T04:57:19.075961+00:00"
+    },
+    {
+      "batch_id": "PB_20260811T063057446858Z_61e44a20e2",
+      "mode": "replace",
+      "status": "replaced",
+      "line_id": "S01_0583",
+      "character_id": "啤酒仙子",
+      "profile_id": "啤酒仙子_PROFILE_001",
+      "engine": "qwen3_comfy",
+      "requested_count": 5,
+      "target_count_at_start": 5,
+      "active_count_at_start": 5,
+      "historical_max_take_at_start": 5,
+      "reserved_take_numbers": [
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "takes": [
+        {
+          "take_number": 6,
+          "output_path": "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take06.wav",
+          "seed": 591160336562913957,
+          "status": "success",
+          "error": "",
+          "failed_at": "2026-08-11T06:31:45.899337+00:00",
+          "completed_at": "2026-08-11T06:42:11.907186+00:00"
+        },
+        {
+          "take_number": 7,
+          "output_path": "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take07.wav",
+          "seed": 640796312203757156,
+          "status": "success",
+          "error": "",
+          "failed_at": "2026-08-11T06:31:45.998953+00:00",
+          "completed_at": "2026-08-11T06:42:20.154496+00:00"
+        },
+        {
+          "take_number": 8,
+          "output_path": "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take08.wav",
+          "seed": 145129184913380406,
+          "status": "success",
+          "error": "",
+          "failed_at": "2026-08-11T06:31:46.090328+00:00",
+          "completed_at": "2026-08-11T06:42:29.308878+00:00"
+        },
+        {
+          "take_number": 9,
+          "output_path": "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take09.wav",
+          "seed": 811877900171941554,
+          "status": "success",
+          "error": "",
+          "failed_at": "2026-08-11T06:31:46.177004+00:00",
+          "completed_at": "2026-08-11T06:42:37.589363+00:00"
+        },
+        {
+          "take_number": 10,
+          "output_path": "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take10.wav",
+          "seed": 584679490468970581,
+          "status": "success",
+          "error": "",
+          "failed_at": "2026-08-11T06:31:46.257519+00:00",
+          "completed_at": "2026-08-11T06:42:46.548709+00:00"
+        }
+      ],
+      "successful_new_paths": [
+        "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take06.wav",
+        "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take07.wav",
+        "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take08.wav",
+        "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take09.wav",
+        "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take10.wav"
+      ],
+      "failed_take_numbers": [],
+      "line_snapshot": {
+        "line_id": "S01_0583",
+        "character_id": "啤酒仙子",
+        "text": "Claim this round!",
+        "emotion": "Effervescent",
+        "take_count": "5"
+      },
+      "profile_snapshot": {
+        "character_id": "啤酒仙子",
+        "profile_id": "啤酒仙子_PROFILE_001",
+        "ref_audio_path": "out/voice_design_candidates/啤酒仙子/29_啤酒仙子_sample01_candidate04.wav",
+        "ref_text": "Drink to victory!",
+        "language": "Chinese",
+        "engine": "qwen3_comfy"
+      },
+      "old_active_paths": [
+        "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take01.wav",
+        "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take02.wav",
+        "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take03.wav",
+        "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take04.wav",
+        "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take05.wav"
+      ],
+      "old_active_files": [
+        {
+          "take_number": 1,
+          "path": "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take01.wav",
+          "sha256": "63705a2fd121e374d6dbdff61c1c3e4930ff21030a5b8562bfd327c2b773f1f1",
+          "size": 61484
+        },
+        {
+          "take_number": 2,
+          "path": "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take02.wav",
+          "sha256": "400dba6289b2163f6147abb845c7d642698a4e658b341d7fa17d760afdd24c99",
+          "size": 57644
+        },
+        {
+          "take_number": 3,
+          "path": "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take03.wav",
+          "sha256": "d9f080fb98cebada53e7f4b3e3bdbd2949ace88692a93c5e8ef806d1d31a172c",
+          "size": 49964
+        },
+        {
+          "take_number": 4,
+          "path": "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take04.wav",
+          "sha256": "a3e0f66e62301c196b9490e47fd6674bc639b757311594ef5c04747b9f072959",
+          "size": 69164
+        },
+        {
+          "take_number": 5,
+          "path": "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take05.wav",
+          "sha256": "ed11562345f42bbfe2afbc57650cb8ee18e8be6cdb1c325333f63334c23736e5",
+          "size": 53804
+        }
+      ],
+      "trash_batch_id": "20260811T064246715732Z_replace_S01_0583__files",
+      "created_at": "2026-08-11T06:30:57.453859+00:00",
+      "updated_at": "2026-08-11T06:42:46.794738+00:00",
+      "last_error": "",
+      "successful_new_count": 5,
+      "replaced_at": "2026-08-11T06:42:46.793709+00:00",
+      "trash_recovery_required": []
+    },
+    {
+      "batch_id": "PB_20260812T002626752527Z_151bcdbe4c",
+      "mode": "replace",
+      "status": "replaced",
+      "line_id": "S01_0572",
+      "character_id": "啤酒仙子",
+      "profile_id": "啤酒仙子_PROFILE_001",
+      "engine": "qwen3_comfy",
+      "requested_count": 5,
+      "target_count_at_start": 5,
+      "active_count_at_start": 6,
+      "historical_max_take_at_start": 6,
+      "reserved_take_numbers": [
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "takes": [
+        {
+          "take_number": 7,
+          "output_path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take07.wav",
+          "seed": 198861458675263289,
+          "status": "success",
+          "error": "",
+          "failed_at": "2026-08-12T00:26:42.403378+00:00",
+          "completed_at": "2026-08-12T00:28:01.424685+00:00"
+        },
+        {
+          "take_number": 8,
+          "output_path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take08.wav",
+          "seed": 797550244786867602,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:26:48.334718+00:00"
+        },
+        {
+          "take_number": 9,
+          "output_path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take09.wav",
+          "seed": 722047549563568402,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:26:56.076579+00:00"
+        },
+        {
+          "take_number": 10,
+          "output_path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take10.wav",
+          "seed": 701192322366799814,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:27:02.820620+00:00"
+        },
+        {
+          "take_number": 11,
+          "output_path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take11.wav",
+          "seed": 402831903235840791,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:27:09.164562+00:00"
+        }
+      ],
+      "successful_new_paths": [
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take07.wav",
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take08.wav",
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take09.wav",
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take10.wav",
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take11.wav"
+      ],
+      "failed_take_numbers": [],
+      "line_snapshot": {
+        "line_id": "S01_0572",
+        "character_id": "啤酒仙子",
+        "text": "Fairy's blessing!",
+        "emotion": "Effervescent",
+        "take_count": "5"
+      },
+      "profile_snapshot": {
+        "character_id": "啤酒仙子",
+        "profile_id": "啤酒仙子_PROFILE_001",
+        "ref_audio_path": "out/voice_design_candidates/啤酒仙子/29_啤酒仙子_sample01_candidate04.wav",
+        "ref_text": "Drink to victory!",
+        "language": "Chinese",
+        "engine": "qwen3_comfy"
+      },
+      "old_active_paths": [
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take01.wav",
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take02.wav",
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take03.wav",
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take04.wav",
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take05.wav",
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take06.wav"
+      ],
+      "old_active_files": [
+        {
+          "take_number": 1,
+          "path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take01.wav",
+          "sha256": "ea2ce46a4a814e0dbffcf8e995df7932b90c6d1c8b46adafb4b5f2846634c730",
+          "size": 73004
+        },
+        {
+          "take_number": 2,
+          "path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take02.wav",
+          "sha256": "d14d996b5576692748bfaf27312025e30daca76d7d37da0b454cddb723343849",
+          "size": 92204
+        },
+        {
+          "take_number": 3,
+          "path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take03.wav",
+          "sha256": "779c67ac1e2ecc01e47d5db04d74e8c2b9b975c1db9dd245f3b62c86a2b3cb70",
+          "size": 65324
+        },
+        {
+          "take_number": 4,
+          "path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take04.wav",
+          "sha256": "8006017b4299298de097fb1652f364cd11723142131d268b2ab6354e7bb49ad3",
+          "size": 103724
+        },
+        {
+          "take_number": 5,
+          "path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take05.wav",
+          "sha256": "517110c580df9772bff3360357121014e15b36b471bcc8b74eeca66fb9bb9660",
+          "size": 88364
+        },
+        {
+          "take_number": 6,
+          "path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take06.wav",
+          "sha256": "35599775baaf2658c099758a729eb7ae15adedf856f5818266361697758d3cab",
+          "size": 69164
+        }
+      ],
+      "trash_batch_id": "20260812T002801568405Z_replace_S01_0572__files",
+      "created_at": "2026-08-12T00:26:26.757522+00:00",
+      "updated_at": "2026-08-12T00:28:01.615837+00:00",
+      "last_error": "",
+      "successful_new_count": 5,
+      "replaced_at": "2026-08-12T00:28:01.614838+00:00",
+      "trash_recovery_required": []
+    },
+    {
+      "batch_id": "PB_20260812T005046517883Z_a3243f0508",
+      "mode": "append",
+      "status": "append_completed",
+      "line_id": "S01_0561",
+      "character_id": "啤酒仙子",
+      "profile_id": "啤酒仙子_PROFILE_001",
+      "engine": "qwen3_comfy",
+      "requested_count": 5,
+      "target_count_at_start": 5,
+      "active_count_at_start": 1,
+      "historical_max_take_at_start": 10,
+      "reserved_take_numbers": [
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "takes": [
+        {
+          "take_number": 11,
+          "output_path": "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take11.wav",
+          "seed": 803520675635850952,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:50:52.194617+00:00"
+        },
+        {
+          "take_number": 12,
+          "output_path": "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take12.wav",
+          "seed": 639477066672968023,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:50:58.130935+00:00"
+        },
+        {
+          "take_number": 13,
+          "output_path": "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take13.wav",
+          "seed": 811722143605409643,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:51:03.730846+00:00"
+        },
+        {
+          "take_number": 14,
+          "output_path": "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take14.wav",
+          "seed": 751678945560216657,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:51:09.373704+00:00"
+        },
+        {
+          "take_number": 15,
+          "output_path": "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take15.wav",
+          "seed": 1125201809341438701,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:51:14.509684+00:00"
+        }
+      ],
+      "successful_new_paths": [
+        "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take11.wav",
+        "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take12.wav",
+        "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take13.wav",
+        "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take14.wav",
+        "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take15.wav"
+      ],
+      "failed_take_numbers": [],
+      "line_snapshot": {
+        "line_id": "S01_0561",
+        "character_id": "啤酒仙子",
+        "text": "Drink to victory!",
+        "emotion": "Effervescent",
+        "take_count": "5"
+      },
+      "profile_snapshot": {
+        "character_id": "啤酒仙子",
+        "profile_id": "啤酒仙子_PROFILE_001",
+        "ref_audio_path": "out/voice_design_candidates/啤酒仙子/29_啤酒仙子_sample01_candidate04.wav",
+        "ref_text": "Drink to victory!",
+        "language": "Chinese",
+        "engine": "qwen3_comfy"
+      },
+      "old_active_paths": [],
+      "old_active_files": [],
+      "trash_batch_id": "",
+      "created_at": "2026-08-12T00:50:46.518890+00:00",
+      "updated_at": "2026-08-12T00:51:14.550832+00:00",
+      "last_error": "",
+      "successful_new_count": 5
+    },
+    {
+      "batch_id": "PB_20260812T005133197791Z_b19fe7f5be",
+      "mode": "replace",
+      "status": "replaced",
+      "line_id": "S01_0572",
+      "character_id": "啤酒仙子",
+      "profile_id": "啤酒仙子_PROFILE_001",
+      "engine": "qwen3_comfy",
+      "requested_count": 5,
+      "target_count_at_start": 5,
+      "active_count_at_start": 5,
+      "historical_max_take_at_start": 11,
+      "reserved_take_numbers": [
+        12,
+        13,
+        14,
+        15,
+        16
+      ],
+      "takes": [
+        {
+          "take_number": 12,
+          "output_path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take12.wav",
+          "seed": 601571610287324065,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:51:39.950874+00:00"
+        },
+        {
+          "take_number": 13,
+          "output_path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take13.wav",
+          "seed": 341347020704272485,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:51:45.602167+00:00"
+        },
+        {
+          "take_number": 14,
+          "output_path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take14.wav",
+          "seed": 26025332343352417,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:51:52.049719+00:00"
+        },
+        {
+          "take_number": 15,
+          "output_path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take15.wav",
+          "seed": 206768291643449700,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:51:57.791880+00:00"
+        },
+        {
+          "take_number": 16,
+          "output_path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take16.wav",
+          "seed": 309049151463122537,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:52:03.846402+00:00"
+        }
+      ],
+      "successful_new_paths": [
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take12.wav",
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take13.wav",
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take14.wav",
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take15.wav",
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take16.wav"
+      ],
+      "failed_take_numbers": [],
+      "line_snapshot": {
+        "line_id": "S01_0572",
+        "character_id": "啤酒仙子",
+        "text": "Fairy's blessing!",
+        "emotion": "Effervescent",
+        "take_count": "5"
+      },
+      "profile_snapshot": {
+        "character_id": "啤酒仙子",
+        "profile_id": "啤酒仙子_PROFILE_001",
+        "ref_audio_path": "out/voice_design_candidates/啤酒仙子/29_啤酒仙子_sample01_candidate04.wav",
+        "ref_text": "Drink to victory!",
+        "language": "Chinese",
+        "engine": "qwen3_comfy"
+      },
+      "old_active_paths": [
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take07.wav",
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take08.wav",
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take09.wav",
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take10.wav",
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take11.wav"
+      ],
+      "old_active_files": [
+        {
+          "take_number": 7,
+          "path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take07.wav",
+          "sha256": "40909c2ef35502503a59882ca6989a545047a2ddb8ac7e58faebe3d0938f7752",
+          "size": 76844
+        },
+        {
+          "take_number": 8,
+          "path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take08.wav",
+          "sha256": "412d063eba057d0524b82d720654a0336f2fcbaf790aa638e4feeaabf200a8a5",
+          "size": 69164
+        },
+        {
+          "take_number": 9,
+          "path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take09.wav",
+          "sha256": "84027cd72e2688e31f2c8c06a179545ebc7b104955276d666e1d1a1847b7c86b",
+          "size": 92204
+        },
+        {
+          "take_number": 10,
+          "path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take10.wav",
+          "sha256": "50e4b5563ca4680d5bbf43c5b74fd47a06cec84b56e00bd9312d772cfd477dc5",
+          "size": 80684
+        },
+        {
+          "take_number": 11,
+          "path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take11.wav",
+          "sha256": "b898930caea37e6297b48868440d00f64832ca0a69f76546defad7f8d93e8ebb",
+          "size": 73004
+        }
+      ],
+      "trash_batch_id": "20260812T005204009145Z_replace_S01_0572__files",
+      "created_at": "2026-08-12T00:51:33.202779+00:00",
+      "updated_at": "2026-08-12T00:52:04.056940+00:00",
+      "last_error": "",
+      "successful_new_count": 5,
+      "replaced_at": "2026-08-12T00:52:04.056940+00:00",
+      "trash_recovery_required": []
+    },
+    {
+      "batch_id": "PB_20260812T005300027981Z_65ec61f494",
+      "mode": "replace",
+      "status": "replaced",
+      "line_id": "S01_0627",
+      "character_id": "啤酒仙子",
+      "profile_id": "啤酒仙子_PROFILE_001",
+      "engine": "qwen3_comfy",
+      "requested_count": 5,
+      "target_count_at_start": 5,
+      "active_count_at_start": 5,
+      "historical_max_take_at_start": 5,
+      "reserved_take_numbers": [
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "takes": [
+        {
+          "take_number": 6,
+          "output_path": "out/production/啤酒仙子/S01_0627_啤酒仙子_Effervescent_take06.wav",
+          "seed": 595765642941041512,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:53:07.867668+00:00"
+        },
+        {
+          "take_number": 7,
+          "output_path": "out/production/啤酒仙子/S01_0627_啤酒仙子_Effervescent_take07.wav",
+          "seed": 832802829005858201,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:53:13.950678+00:00"
+        },
+        {
+          "take_number": 8,
+          "output_path": "out/production/啤酒仙子/S01_0627_啤酒仙子_Effervescent_take08.wav",
+          "seed": 638342819184899961,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:53:19.733527+00:00"
+        },
+        {
+          "take_number": 9,
+          "output_path": "out/production/啤酒仙子/S01_0627_啤酒仙子_Effervescent_take09.wav",
+          "seed": 1126315717925991751,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:53:26.103449+00:00"
+        },
+        {
+          "take_number": 10,
+          "output_path": "out/production/啤酒仙子/S01_0627_啤酒仙子_Effervescent_take10.wav",
+          "seed": 1123928722488734116,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:53:31.445964+00:00"
+        }
+      ],
+      "successful_new_paths": [
+        "out/production/啤酒仙子/S01_0627_啤酒仙子_Effervescent_take06.wav",
+        "out/production/啤酒仙子/S01_0627_啤酒仙子_Effervescent_take07.wav",
+        "out/production/啤酒仙子/S01_0627_啤酒仙子_Effervescent_take08.wav",
+        "out/production/啤酒仙子/S01_0627_啤酒仙子_Effervescent_take09.wav",
+        "out/production/啤酒仙子/S01_0627_啤酒仙子_Effervescent_take10.wav"
+      ],
+      "failed_take_numbers": [],
+      "line_snapshot": {
+        "line_id": "S01_0627",
+        "character_id": "啤酒仙子",
+        "text": "Let joy flow!",
+        "emotion": "Effervescent",
+        "take_count": "5"
+      },
+      "profile_snapshot": {
+        "character_id": "啤酒仙子",
+        "profile_id": "啤酒仙子_PROFILE_001",
+        "ref_audio_path": "out/voice_design_candidates/啤酒仙子/29_啤酒仙子_sample01_candidate04.wav",
+        "ref_text": "Drink to victory!",
+        "language": "Chinese",
+        "engine": "qwen3_comfy"
+      },
+      "old_active_paths": [
+        "out/production/啤酒仙子/S01_0627_啤酒仙子_Effervescent_take01.wav",
+        "out/production/啤酒仙子/S01_0627_啤酒仙子_Effervescent_take02.wav",
+        "out/production/啤酒仙子/S01_0627_啤酒仙子_Effervescent_take03.wav",
+        "out/production/啤酒仙子/S01_0627_啤酒仙子_Effervescent_take04.wav",
+        "out/production/啤酒仙子/S01_0627_啤酒仙子_Effervescent_take05.wav"
+      ],
+      "old_active_files": [
+        {
+          "take_number": 1,
+          "path": "out/production/啤酒仙子/S01_0627_啤酒仙子_Effervescent_take01.wav",
+          "sha256": "d5815f32d6f12781d7806dc91bc8861df2b537a164290b7d5d0d91824583b61c",
+          "size": 57644
+        },
+        {
+          "take_number": 2,
+          "path": "out/production/啤酒仙子/S01_0627_啤酒仙子_Effervescent_take02.wav",
+          "sha256": "02666a1854fba11ba5ca5b6407341e0bc6e0150020d8a6c82a760c4ff864cd9b",
+          "size": 69164
+        },
+        {
+          "take_number": 3,
+          "path": "out/production/啤酒仙子/S01_0627_啤酒仙子_Effervescent_take03.wav",
+          "sha256": "bfd4c799b6a1b08566eb84bce44f1db3cc74ad1feaa6d19b9093d73ba97102cd",
+          "size": 80684
+        },
+        {
+          "take_number": 4,
+          "path": "out/production/啤酒仙子/S01_0627_啤酒仙子_Effervescent_take04.wav",
+          "sha256": "7a67a685795e5526e97ff08237ba5d9c3340f4bbfedfca6e251b621f0e94ffac",
+          "size": 76844
+        },
+        {
+          "take_number": 5,
+          "path": "out/production/啤酒仙子/S01_0627_啤酒仙子_Effervescent_take05.wav",
+          "sha256": "05d9281360f3d25f74fed74caba381c2a972ee87cf192328d7336164a6bdc87c",
+          "size": 61484
+        }
+      ],
+      "trash_batch_id": "20260812T005331589227Z_replace_S01_0627__files",
+      "created_at": "2026-08-12T00:53:00.032883+00:00",
+      "updated_at": "2026-08-12T00:53:31.657060+00:00",
+      "last_error": "",
+      "successful_new_count": 5,
+      "replaced_at": "2026-08-12T00:53:31.656060+00:00",
+      "trash_recovery_required": []
+    },
+    {
+      "batch_id": "PB_20260812T005346573003Z_27a6333557",
+      "mode": "append",
+      "status": "append_cancelled",
+      "line_id": "S01_0616",
+      "character_id": "啤酒仙子",
+      "profile_id": "啤酒仙子_PROFILE_001",
+      "engine": "qwen3_comfy",
+      "requested_count": 5,
+      "target_count_at_start": 5,
+      "active_count_at_start": 5,
+      "historical_max_take_at_start": 5,
+      "reserved_take_numbers": [
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "takes": [
+        {
+          "take_number": 6,
+          "output_path": "out/production/啤酒仙子/S01_0616_啤酒仙子_Effervescent_take06.wav",
+          "seed": 1094362111984272445,
+          "status": "reserved",
+          "error": ""
+        },
+        {
+          "take_number": 7,
+          "output_path": "out/production/啤酒仙子/S01_0616_啤酒仙子_Effervescent_take07.wav",
+          "seed": 1141335024612695225,
+          "status": "reserved",
+          "error": ""
+        },
+        {
+          "take_number": 8,
+          "output_path": "out/production/啤酒仙子/S01_0616_啤酒仙子_Effervescent_take08.wav",
+          "seed": 86656374583345115,
+          "status": "reserved",
+          "error": ""
+        },
+        {
+          "take_number": 9,
+          "output_path": "out/production/啤酒仙子/S01_0616_啤酒仙子_Effervescent_take09.wav",
+          "seed": 501492565231857016,
+          "status": "reserved",
+          "error": ""
+        },
+        {
+          "take_number": 10,
+          "output_path": "out/production/啤酒仙子/S01_0616_啤酒仙子_Effervescent_take10.wav",
+          "seed": 1028248107339710567,
+          "status": "reserved",
+          "error": ""
+        }
+      ],
+      "successful_new_paths": [],
+      "failed_take_numbers": [
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "line_snapshot": {
+        "line_id": "S01_0616",
+        "character_id": "啤酒仙子",
+        "text": "One more round!",
+        "emotion": "Effervescent",
+        "take_count": "5"
+      },
+      "profile_snapshot": {
+        "character_id": "啤酒仙子",
+        "profile_id": "啤酒仙子_PROFILE_001",
+        "ref_audio_path": "out/voice_design_candidates/啤酒仙子/29_啤酒仙子_sample01_candidate04.wav",
+        "ref_text": "Drink to victory!",
+        "language": "Chinese",
+        "engine": "qwen3_comfy"
+      },
+      "old_active_paths": [],
+      "old_active_files": [],
+      "trash_batch_id": "",
+      "created_at": "2026-08-12T00:53:46.574051+00:00",
+      "updated_at": "2026-08-12T00:53:48.296999+00:00",
+      "last_error": "任務已取消",
+      "successful_new_count": 0
+    },
+    {
+      "batch_id": "PB_20260812T005405214057Z_270698a9ed",
+      "mode": "replace",
+      "status": "replaced",
+      "line_id": "S01_0616",
+      "character_id": "啤酒仙子",
+      "profile_id": "啤酒仙子_PROFILE_001",
+      "engine": "qwen3_comfy",
+      "requested_count": 5,
+      "target_count_at_start": 5,
+      "active_count_at_start": 5,
+      "historical_max_take_at_start": 5,
+      "reserved_take_numbers": [
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "takes": [
+        {
+          "take_number": 6,
+          "output_path": "out/production/啤酒仙子/S01_0616_啤酒仙子_Effervescent_take06.wav",
+          "seed": 866713347208712564,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:54:11.229228+00:00"
+        },
+        {
+          "take_number": 7,
+          "output_path": "out/production/啤酒仙子/S01_0616_啤酒仙子_Effervescent_take07.wav",
+          "seed": 511116276691098003,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:54:17.460768+00:00"
+        },
+        {
+          "take_number": 8,
+          "output_path": "out/production/啤酒仙子/S01_0616_啤酒仙子_Effervescent_take08.wav",
+          "seed": 1057687165006275277,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:54:23.194027+00:00"
+        },
+        {
+          "take_number": 9,
+          "output_path": "out/production/啤酒仙子/S01_0616_啤酒仙子_Effervescent_take09.wav",
+          "seed": 382222267543059677,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:54:28.941584+00:00"
+        },
+        {
+          "take_number": 10,
+          "output_path": "out/production/啤酒仙子/S01_0616_啤酒仙子_Effervescent_take10.wav",
+          "seed": 167073373348477744,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:54:34.273723+00:00"
+        }
+      ],
+      "successful_new_paths": [
+        "out/production/啤酒仙子/S01_0616_啤酒仙子_Effervescent_take06.wav",
+        "out/production/啤酒仙子/S01_0616_啤酒仙子_Effervescent_take07.wav",
+        "out/production/啤酒仙子/S01_0616_啤酒仙子_Effervescent_take08.wav",
+        "out/production/啤酒仙子/S01_0616_啤酒仙子_Effervescent_take09.wav",
+        "out/production/啤酒仙子/S01_0616_啤酒仙子_Effervescent_take10.wav"
+      ],
+      "failed_take_numbers": [],
+      "line_snapshot": {
+        "line_id": "S01_0616",
+        "character_id": "啤酒仙子",
+        "text": "One more round!",
+        "emotion": "Effervescent",
+        "take_count": "5"
+      },
+      "profile_snapshot": {
+        "character_id": "啤酒仙子",
+        "profile_id": "啤酒仙子_PROFILE_001",
+        "ref_audio_path": "out/voice_design_candidates/啤酒仙子/29_啤酒仙子_sample01_candidate04.wav",
+        "ref_text": "Drink to victory!",
+        "language": "Chinese",
+        "engine": "qwen3_comfy"
+      },
+      "old_active_paths": [
+        "out/production/啤酒仙子/S01_0616_啤酒仙子_Effervescent_take01.wav",
+        "out/production/啤酒仙子/S01_0616_啤酒仙子_Effervescent_take02.wav",
+        "out/production/啤酒仙子/S01_0616_啤酒仙子_Effervescent_take03.wav",
+        "out/production/啤酒仙子/S01_0616_啤酒仙子_Effervescent_take04.wav",
+        "out/production/啤酒仙子/S01_0616_啤酒仙子_Effervescent_take05.wav"
+      ],
+      "old_active_files": [
+        {
+          "take_number": 1,
+          "path": "out/production/啤酒仙子/S01_0616_啤酒仙子_Effervescent_take01.wav",
+          "sha256": "4a00ecab68fa534973258fed91006d6cb1b027b6a35e9a5a00127bf367d3df89",
+          "size": 61484
+        },
+        {
+          "take_number": 2,
+          "path": "out/production/啤酒仙子/S01_0616_啤酒仙子_Effervescent_take02.wav",
+          "sha256": "d77eae3f25f414f1f9214df7b125f7ecf2e88829df2529a6f3da1870a09022b7",
+          "size": 69164
+        },
+        {
+          "take_number": 3,
+          "path": "out/production/啤酒仙子/S01_0616_啤酒仙子_Effervescent_take03.wav",
+          "sha256": "2e8013dba2a1e3035e1c1de857777d064b16567e99b843ab711919624d2f7e68",
+          "size": 65324
+        },
+        {
+          "take_number": 4,
+          "path": "out/production/啤酒仙子/S01_0616_啤酒仙子_Effervescent_take04.wav",
+          "sha256": "e8f490a44240e804377ca88bc33a4188ba34b31a55084d4d9cc1bcc86c842b1b",
+          "size": 73004
+        },
+        {
+          "take_number": 5,
+          "path": "out/production/啤酒仙子/S01_0616_啤酒仙子_Effervescent_take05.wav",
+          "sha256": "8a04e960fd2036d3b20311c2c312ba873c311c1a8c660573a41e3df478cc92c7",
+          "size": 73004
+        }
+      ],
+      "trash_batch_id": "20260812T005434480021Z_replace_S01_0616__files",
+      "created_at": "2026-08-12T00:54:05.220058+00:00",
+      "updated_at": "2026-08-12T00:54:34.541739+00:00",
+      "last_error": "",
+      "successful_new_count": 5,
+      "replaced_at": "2026-08-12T00:54:34.540735+00:00",
+      "trash_recovery_required": []
+    },
+    {
+      "batch_id": "PB_20260812T005418299533Z_eff0b4aec0",
+      "mode": "replace",
+      "status": "cancelled",
+      "line_id": "S01_0605",
+      "character_id": "啤酒仙子",
+      "profile_id": "啤酒仙子_PROFILE_001",
+      "engine": "qwen3_comfy",
+      "requested_count": 5,
+      "target_count_at_start": 5,
+      "active_count_at_start": 5,
+      "historical_max_take_at_start": 5,
+      "reserved_take_numbers": [
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "takes": [
+        {
+          "take_number": 6,
+          "output_path": "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take06.wav",
+          "seed": 1046185626772288600,
+          "status": "reserved",
+          "error": ""
+        },
+        {
+          "take_number": 7,
+          "output_path": "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take07.wav",
+          "seed": 450652201799876386,
+          "status": "reserved",
+          "error": ""
+        },
+        {
+          "take_number": 8,
+          "output_path": "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take08.wav",
+          "seed": 306532900255797561,
+          "status": "reserved",
+          "error": ""
+        },
+        {
+          "take_number": 9,
+          "output_path": "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take09.wav",
+          "seed": 772932518152850517,
+          "status": "reserved",
+          "error": ""
+        },
+        {
+          "take_number": 10,
+          "output_path": "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take10.wav",
+          "seed": 274095808462617653,
+          "status": "reserved",
+          "error": ""
+        }
+      ],
+      "successful_new_paths": [],
+      "failed_take_numbers": [],
+      "line_snapshot": {
+        "line_id": "S01_0605",
+        "character_id": "啤酒仙子",
+        "text": "Drink with me!",
+        "emotion": "Effervescent",
+        "take_count": "5"
+      },
+      "profile_snapshot": {
+        "character_id": "啤酒仙子",
+        "profile_id": "啤酒仙子_PROFILE_001",
+        "ref_audio_path": "out/voice_design_candidates/啤酒仙子/29_啤酒仙子_sample01_candidate04.wav",
+        "ref_text": "Drink to victory!",
+        "language": "Chinese",
+        "engine": "qwen3_comfy"
+      },
+      "old_active_paths": [
+        "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take01.wav",
+        "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take02.wav",
+        "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take03.wav",
+        "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take04.wav",
+        "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take05.wav"
+      ],
+      "old_active_files": [
+        {
+          "take_number": 1,
+          "path": "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take01.wav",
+          "sha256": "c1c274a98bde4998c57f830716b29de5cda4be28c94322f667e1abbdefc6806e",
+          "size": 61484
+        },
+        {
+          "take_number": 2,
+          "path": "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take02.wav",
+          "sha256": "33d04a16d6eefb0564dc572550dd57f4d076cc73e424fc54a2d2482e2092a6c0",
+          "size": 53804
+        },
+        {
+          "take_number": 3,
+          "path": "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take03.wav",
+          "sha256": "37b1905f90e0dbe387d6f0e893c4d5be38387c4680ee96fd9a5153344b432180",
+          "size": 53804
+        },
+        {
+          "take_number": 4,
+          "path": "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take04.wav",
+          "sha256": "d901cb62e2146d2b7802f40e7e51836279e49cd308cba9c14a18ec2924e152eb",
+          "size": 46124
+        },
+        {
+          "take_number": 5,
+          "path": "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take05.wav",
+          "sha256": "cec8dfe93960d1e2fdc9010908bbd1f2b9be43afdd075526c1bb2f214d0dcf78",
+          "size": 53804
+        }
+      ],
+      "trash_batch_id": "",
+      "created_at": "2026-08-12T00:54:18.305531+00:00",
+      "updated_at": "2026-08-12T00:54:18.362575+00:00",
+      "cancelled_at": "2026-08-12T00:54:18.361534+00:00",
+      "last_error": "生成任務未啟動：目前有任務執行中"
+    },
+    {
+      "batch_id": "PB_20260812T005851849598Z_b3f60d7194",
+      "mode": "replace",
+      "status": "replaced",
+      "line_id": "S01_0572",
+      "character_id": "啤酒仙子",
+      "profile_id": "啤酒仙子_PROFILE_001",
+      "engine": "qwen3_comfy",
+      "requested_count": 5,
+      "target_count_at_start": 5,
+      "active_count_at_start": 5,
+      "historical_max_take_at_start": 16,
+      "reserved_take_numbers": [
+        17,
+        18,
+        19,
+        20,
+        21
+      ],
+      "takes": [
+        {
+          "take_number": 17,
+          "output_path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take17.wav",
+          "seed": 204329853338666758,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:58:58.285471+00:00"
+        },
+        {
+          "take_number": 18,
+          "output_path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take18.wav",
+          "seed": 280691008857326345,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:59:07.652816+00:00"
+        },
+        {
+          "take_number": 19,
+          "output_path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take19.wav",
+          "seed": 1041277206141688580,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:59:12.894748+00:00"
+        },
+        {
+          "take_number": 20,
+          "output_path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take20.wav",
+          "seed": 560230869297529700,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:59:17.874207+00:00"
+        },
+        {
+          "take_number": 21,
+          "output_path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take21.wav",
+          "seed": 320096684518725652,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:59:23.960592+00:00"
+        }
+      ],
+      "successful_new_paths": [
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take17.wav",
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take18.wav",
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take19.wav",
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take20.wav",
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take21.wav"
+      ],
+      "failed_take_numbers": [],
+      "line_snapshot": {
+        "line_id": "S01_0572",
+        "character_id": "啤酒仙子",
+        "text": "Fairy's blessing!",
+        "emotion": "Effervescent",
+        "take_count": "5"
+      },
+      "profile_snapshot": {
+        "character_id": "啤酒仙子",
+        "profile_id": "啤酒仙子_PROFILE_001",
+        "ref_audio_path": "out/voice_design_candidates/啤酒仙子/29_啤酒仙子_sample01_candidate04.wav",
+        "ref_text": "Drink to victory!",
+        "language": "Chinese",
+        "engine": "qwen3_comfy"
+      },
+      "old_active_paths": [
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take12.wav",
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take13.wav",
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take14.wav",
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take15.wav",
+        "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take16.wav"
+      ],
+      "old_active_files": [
+        {
+          "take_number": 12,
+          "path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take12.wav",
+          "sha256": "9b0c671e7d246857f910ba513c616b14395d16741632eba52251d76ae8c8c4c5",
+          "size": 65324
+        },
+        {
+          "take_number": 13,
+          "path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take13.wav",
+          "sha256": "5c4af740c62afb24e7216885c711f2de680a5f8e3a8ee5c1d80006ee561655d4",
+          "size": 65324
+        },
+        {
+          "take_number": 14,
+          "path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take14.wav",
+          "sha256": "0fa5043cad67de1ed3cbaf5dd08e891dd6e1d8e1568a8570fdffacf2b557140f",
+          "size": 73004
+        },
+        {
+          "take_number": 15,
+          "path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take15.wav",
+          "sha256": "08e39436eab89ac8ef7e122e488082e318ba23d1fb17790d29d07dfffc1525be",
+          "size": 65324
+        },
+        {
+          "take_number": 16,
+          "path": "out/production/啤酒仙子/S01_0572_啤酒仙子_Effervescent_take16.wav",
+          "sha256": "d0be51cce752fb93342df278bdbb09b933705206a2615c9cb6a56541fcfe0142",
+          "size": 65324
+        }
+      ],
+      "trash_batch_id": "20260812T005924128951Z_replace_S01_0572__files",
+      "created_at": "2026-08-12T00:58:51.854011+00:00",
+      "updated_at": "2026-08-12T00:59:24.249811+00:00",
+      "last_error": "",
+      "successful_new_count": 5,
+      "replaced_at": "2026-08-12T00:59:24.247804+00:00",
+      "trash_recovery_required": []
+    },
+    {
+      "batch_id": "PB_20260812T005924891251Z_fa92611234",
+      "mode": "replace",
+      "status": "replaced",
+      "line_id": "S01_0583",
+      "character_id": "啤酒仙子",
+      "profile_id": "啤酒仙子_PROFILE_001",
+      "engine": "qwen3_comfy",
+      "requested_count": 5,
+      "target_count_at_start": 5,
+      "active_count_at_start": 5,
+      "historical_max_take_at_start": 10,
+      "reserved_take_numbers": [
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "takes": [
+        {
+          "take_number": 11,
+          "output_path": "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take11.wav",
+          "seed": 1021173152669907581,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:59:32.226884+00:00"
+        },
+        {
+          "take_number": 12,
+          "output_path": "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take12.wav",
+          "seed": 1061050831509659901,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:59:38.463111+00:00"
+        },
+        {
+          "take_number": 13,
+          "output_path": "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take13.wav",
+          "seed": 1078550744732862092,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:59:44.267384+00:00"
+        },
+        {
+          "take_number": 14,
+          "output_path": "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take14.wav",
+          "seed": 1128461467436671632,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:59:49.066443+00:00"
+        },
+        {
+          "take_number": 15,
+          "output_path": "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take15.wav",
+          "seed": 26824652635528159,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T00:59:55.784823+00:00"
+        }
+      ],
+      "successful_new_paths": [
+        "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take11.wav",
+        "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take12.wav",
+        "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take13.wav",
+        "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take14.wav",
+        "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take15.wav"
+      ],
+      "failed_take_numbers": [],
+      "line_snapshot": {
+        "line_id": "S01_0583",
+        "character_id": "啤酒仙子",
+        "text": "Claim this round!",
+        "emotion": "Effervescent",
+        "take_count": "5"
+      },
+      "profile_snapshot": {
+        "character_id": "啤酒仙子",
+        "profile_id": "啤酒仙子_PROFILE_001",
+        "ref_audio_path": "out/voice_design_candidates/啤酒仙子/29_啤酒仙子_sample01_candidate04.wav",
+        "ref_text": "Drink to victory!",
+        "language": "Chinese",
+        "engine": "qwen3_comfy"
+      },
+      "old_active_paths": [
+        "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take06.wav",
+        "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take07.wav",
+        "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take08.wav",
+        "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take09.wav",
+        "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take10.wav"
+      ],
+      "old_active_files": [
+        {
+          "take_number": 6,
+          "path": "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take06.wav",
+          "sha256": "e7c482e01a5fa73f08c561bb411148276de2a48b184aceb34b1acc96e6391b77",
+          "size": 53804
+        },
+        {
+          "take_number": 7,
+          "path": "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take07.wav",
+          "sha256": "2c39c2fd1bbad8f5b36ce0ef27e25cb953f03a8e29042b7916a37143c6512ae2",
+          "size": 61484
+        },
+        {
+          "take_number": 8,
+          "path": "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take08.wav",
+          "sha256": "3d485363f36aa19bd10a00bc4950fcf653d01a60fd526d9bb4174c4554a4cfe1",
+          "size": 61484
+        },
+        {
+          "take_number": 9,
+          "path": "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take09.wav",
+          "sha256": "86bd7e9ee6952e4c50f1655d12b0ec1272e4d4b7d2a144e13c3fc94a8f5aaee8",
+          "size": 61484
+        },
+        {
+          "take_number": 10,
+          "path": "out/production/啤酒仙子/S01_0583_啤酒仙子_Effervescent_take10.wav",
+          "sha256": "7a630072621e8f3c1ea0c92be80fd493965945747c2aab8ec7066fd4a634cb01",
+          "size": 61484
+        }
+      ],
+      "trash_batch_id": "20260812T005955982850Z_replace_S01_0583__files",
+      "created_at": "2026-08-12T00:59:24.897218+00:00",
+      "updated_at": "2026-08-12T00:59:56.030342+00:00",
+      "last_error": "",
+      "successful_new_count": 5,
+      "replaced_at": "2026-08-12T00:59:56.029335+00:00",
+      "trash_recovery_required": []
+    },
+    {
+      "batch_id": "PB_20260812T005956479057Z_b26b81ad1f",
+      "mode": "replace",
+      "status": "replaced",
+      "line_id": "S01_0594",
+      "character_id": "啤酒仙子",
+      "profile_id": "啤酒仙子_PROFILE_001",
+      "engine": "qwen3_comfy",
+      "requested_count": 5,
+      "target_count_at_start": 5,
+      "active_count_at_start": 5,
+      "historical_max_take_at_start": 5,
+      "reserved_take_numbers": [
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "takes": [
+        {
+          "take_number": 6,
+          "output_path": "out/production/啤酒仙子/S01_0594_啤酒仙子_Effervescent_take06.wav",
+          "seed": 1018536160056154101,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T01:00:03.812466+00:00"
+        },
+        {
+          "take_number": 7,
+          "output_path": "out/production/啤酒仙子/S01_0594_啤酒仙子_Effervescent_take07.wav",
+          "seed": 738233199562380031,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T01:00:08.002053+00:00"
+        },
+        {
+          "take_number": 8,
+          "output_path": "out/production/啤酒仙子/S01_0594_啤酒仙子_Effervescent_take08.wav",
+          "seed": 358470491626411790,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T01:00:12.187921+00:00"
+        },
+        {
+          "take_number": 9,
+          "output_path": "out/production/啤酒仙子/S01_0594_啤酒仙子_Effervescent_take09.wav",
+          "seed": 135969697182434943,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T01:00:16.697434+00:00"
+        },
+        {
+          "take_number": 10,
+          "output_path": "out/production/啤酒仙子/S01_0594_啤酒仙子_Effervescent_take10.wav",
+          "seed": 229325383743848970,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T01:00:20.718368+00:00"
+        }
+      ],
+      "successful_new_paths": [
+        "out/production/啤酒仙子/S01_0594_啤酒仙子_Effervescent_take06.wav",
+        "out/production/啤酒仙子/S01_0594_啤酒仙子_Effervescent_take07.wav",
+        "out/production/啤酒仙子/S01_0594_啤酒仙子_Effervescent_take08.wav",
+        "out/production/啤酒仙子/S01_0594_啤酒仙子_Effervescent_take09.wav",
+        "out/production/啤酒仙子/S01_0594_啤酒仙子_Effervescent_take10.wav"
+      ],
+      "failed_take_numbers": [],
+      "line_snapshot": {
+        "line_id": "S01_0594",
+        "character_id": "啤酒仙子",
+        "text": "Cheers!",
+        "emotion": "Effervescent",
+        "take_count": "5"
+      },
+      "profile_snapshot": {
+        "character_id": "啤酒仙子",
+        "profile_id": "啤酒仙子_PROFILE_001",
+        "ref_audio_path": "out/voice_design_candidates/啤酒仙子/29_啤酒仙子_sample01_candidate04.wav",
+        "ref_text": "Drink to victory!",
+        "language": "Chinese",
+        "engine": "qwen3_comfy"
+      },
+      "old_active_paths": [
+        "out/production/啤酒仙子/S01_0594_啤酒仙子_Effervescent_take01.wav",
+        "out/production/啤酒仙子/S01_0594_啤酒仙子_Effervescent_take02.wav",
+        "out/production/啤酒仙子/S01_0594_啤酒仙子_Effervescent_take03.wav",
+        "out/production/啤酒仙子/S01_0594_啤酒仙子_Effervescent_take04.wav",
+        "out/production/啤酒仙子/S01_0594_啤酒仙子_Effervescent_take05.wav"
+      ],
+      "old_active_files": [
+        {
+          "take_number": 1,
+          "path": "out/production/啤酒仙子/S01_0594_啤酒仙子_Effervescent_take01.wav",
+          "sha256": "d8031ed54f94131f88c526799636100c3f5182294a1dcf4fd6b295e25328ca1e",
+          "size": 65324
+        },
+        {
+          "take_number": 2,
+          "path": "out/production/啤酒仙子/S01_0594_啤酒仙子_Effervescent_take02.wav",
+          "sha256": "6811bf17c269453714497b0d2f7d10c06fea66b3f8d20e77d705cfe2abd836bc",
+          "size": 46124
+        },
+        {
+          "take_number": 3,
+          "path": "out/production/啤酒仙子/S01_0594_啤酒仙子_Effervescent_take03.wav",
+          "sha256": "04be070a8954575429d5c8d51823cbd38483f97d1411f9c76ce0d9ec62a903a8",
+          "size": 46124
+        },
+        {
+          "take_number": 4,
+          "path": "out/production/啤酒仙子/S01_0594_啤酒仙子_Effervescent_take04.wav",
+          "sha256": "7768d185faeaa6c23dc3f4ec285d8a1af5f84d55cb3edbe9180ae038f917004b",
+          "size": 65324
+        },
+        {
+          "take_number": 5,
+          "path": "out/production/啤酒仙子/S01_0594_啤酒仙子_Effervescent_take05.wav",
+          "sha256": "0af89a41639f818c77d6120e262a450421c657fc32deb228fa33b91c600dff14",
+          "size": 49964
+        }
+      ],
+      "trash_batch_id": "20260812T010020892793Z_replace_S01_0594__files",
+      "created_at": "2026-08-12T00:59:56.484057+00:00",
+      "updated_at": "2026-08-12T01:00:20.953560+00:00",
+      "last_error": "",
+      "successful_new_count": 5,
+      "replaced_at": "2026-08-12T01:00:20.953560+00:00",
+      "trash_recovery_required": []
+    },
+    {
+      "batch_id": "PB_20260812T010021321520Z_19f207d340",
+      "mode": "replace",
+      "status": "replaced",
+      "line_id": "S01_0605",
+      "character_id": "啤酒仙子",
+      "profile_id": "啤酒仙子_PROFILE_001",
+      "engine": "qwen3_comfy",
+      "requested_count": 5,
+      "target_count_at_start": 5,
+      "active_count_at_start": 5,
+      "historical_max_take_at_start": 5,
+      "reserved_take_numbers": [
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "takes": [
+        {
+          "take_number": 6,
+          "output_path": "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take06.wav",
+          "seed": 817685983682595369,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T01:00:27.176304+00:00"
+        },
+        {
+          "take_number": 7,
+          "output_path": "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take07.wav",
+          "seed": 579090456383055970,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T01:00:31.321208+00:00"
+        },
+        {
+          "take_number": 8,
+          "output_path": "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take08.wav",
+          "seed": 211463417362676070,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T01:00:35.747863+00:00"
+        },
+        {
+          "take_number": 9,
+          "output_path": "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take09.wav",
+          "seed": 825840516964187641,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T01:00:40.730975+00:00"
+        },
+        {
+          "take_number": 10,
+          "output_path": "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take10.wav",
+          "seed": 629404439853243969,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T01:00:45.501503+00:00"
+        }
+      ],
+      "successful_new_paths": [
+        "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take06.wav",
+        "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take07.wav",
+        "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take08.wav",
+        "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take09.wav",
+        "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take10.wav"
+      ],
+      "failed_take_numbers": [],
+      "line_snapshot": {
+        "line_id": "S01_0605",
+        "character_id": "啤酒仙子",
+        "text": "Drink with me!",
+        "emotion": "Effervescent",
+        "take_count": "5"
+      },
+      "profile_snapshot": {
+        "character_id": "啤酒仙子",
+        "profile_id": "啤酒仙子_PROFILE_001",
+        "ref_audio_path": "out/voice_design_candidates/啤酒仙子/29_啤酒仙子_sample01_candidate04.wav",
+        "ref_text": "Drink to victory!",
+        "language": "Chinese",
+        "engine": "qwen3_comfy"
+      },
+      "old_active_paths": [
+        "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take01.wav",
+        "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take02.wav",
+        "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take03.wav",
+        "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take04.wav",
+        "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take05.wav"
+      ],
+      "old_active_files": [
+        {
+          "take_number": 1,
+          "path": "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take01.wav",
+          "sha256": "c1c274a98bde4998c57f830716b29de5cda4be28c94322f667e1abbdefc6806e",
+          "size": 61484
+        },
+        {
+          "take_number": 2,
+          "path": "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take02.wav",
+          "sha256": "33d04a16d6eefb0564dc572550dd57f4d076cc73e424fc54a2d2482e2092a6c0",
+          "size": 53804
+        },
+        {
+          "take_number": 3,
+          "path": "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take03.wav",
+          "sha256": "37b1905f90e0dbe387d6f0e893c4d5be38387c4680ee96fd9a5153344b432180",
+          "size": 53804
+        },
+        {
+          "take_number": 4,
+          "path": "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take04.wav",
+          "sha256": "d901cb62e2146d2b7802f40e7e51836279e49cd308cba9c14a18ec2924e152eb",
+          "size": 46124
+        },
+        {
+          "take_number": 5,
+          "path": "out/production/啤酒仙子/S01_0605_啤酒仙子_Effervescent_take05.wav",
+          "sha256": "cec8dfe93960d1e2fdc9010908bbd1f2b9be43afdd075526c1bb2f214d0dcf78",
+          "size": 53804
+        }
+      ],
+      "trash_batch_id": "20260812T010045657364Z_replace_S01_0605__files",
+      "created_at": "2026-08-12T01:00:21.325531+00:00",
+      "updated_at": "2026-08-12T01:00:45.710083+00:00",
+      "last_error": "",
+      "successful_new_count": 5,
+      "replaced_at": "2026-08-12T01:00:45.708897+00:00",
+      "trash_recovery_required": []
+    },
+    {
+      "batch_id": "PB_20260812T010046289289Z_22ef3cc5c8",
+      "mode": "replace",
+      "status": "replaced",
+      "line_id": "S01_0561",
+      "character_id": "啤酒仙子",
+      "profile_id": "啤酒仙子_PROFILE_001",
+      "engine": "qwen3_comfy",
+      "requested_count": 5,
+      "target_count_at_start": 5,
+      "active_count_at_start": 6,
+      "historical_max_take_at_start": 15,
+      "reserved_take_numbers": [
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "takes": [
+        {
+          "take_number": 16,
+          "output_path": "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take16.wav",
+          "seed": 1006858426087489085,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T01:00:52.294968+00:00"
+        },
+        {
+          "take_number": 17,
+          "output_path": "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take17.wav",
+          "seed": 869573076633282250,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T01:00:58.239236+00:00"
+        },
+        {
+          "take_number": 18,
+          "output_path": "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take18.wav",
+          "seed": 400150672336121417,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T01:01:04.212328+00:00"
+        },
+        {
+          "take_number": 19,
+          "output_path": "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take19.wav",
+          "seed": 506266931238583015,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T01:01:09.315420+00:00"
+        },
+        {
+          "take_number": 20,
+          "output_path": "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take20.wav",
+          "seed": 819190911933071139,
+          "status": "success",
+          "error": "",
+          "completed_at": "2026-08-12T01:01:14.339684+00:00"
+        }
+      ],
+      "successful_new_paths": [
+        "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take16.wav",
+        "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take17.wav",
+        "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take18.wav",
+        "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take19.wav",
+        "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take20.wav"
+      ],
+      "failed_take_numbers": [],
+      "line_snapshot": {
+        "line_id": "S01_0561",
+        "character_id": "啤酒仙子",
+        "text": "Drink to victory!",
+        "emotion": "Effervescent",
+        "take_count": "5"
+      },
+      "profile_snapshot": {
+        "character_id": "啤酒仙子",
+        "profile_id": "啤酒仙子_PROFILE_001",
+        "ref_audio_path": "out/voice_design_candidates/啤酒仙子/29_啤酒仙子_sample01_candidate04.wav",
+        "ref_text": "Drink to victory!",
+        "language": "Chinese",
+        "engine": "qwen3_comfy"
+      },
+      "old_active_paths": [
+        "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take09.wav",
+        "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take11.wav",
+        "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take12.wav",
+        "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take13.wav",
+        "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take14.wav",
+        "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take15.wav"
+      ],
+      "old_active_files": [
+        {
+          "take_number": 9,
+          "path": "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take09.wav",
+          "sha256": "b049e7a9633ad73d2c492e82194913245ee85504340eb7b21ae609c91cc7e37d",
+          "size": 84524
+        },
+        {
+          "take_number": 11,
+          "path": "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take11.wav",
+          "sha256": "97e967adfd1e3a1353c7b3dc945597a0f644045c7bdbf06b3581487f758c3c2a",
+          "size": 53804
+        },
+        {
+          "take_number": 12,
+          "path": "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take12.wav",
+          "sha256": "c4a3d576740e70321482ac339af7201761718e2523c542005e2f8e6d482d691d",
+          "size": 69164
+        },
+        {
+          "take_number": 13,
+          "path": "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take13.wav",
+          "sha256": "d913476573614e5600ff713490f849156f64cb1c5a0116452a61e67f0ce036c2",
+          "size": 57644
+        },
+        {
+          "take_number": 14,
+          "path": "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take14.wav",
+          "sha256": "1b91d4a1392c3f669fd71dbd312b2ced77f60217130da47e1a55a29592bde9c4",
+          "size": 65324
+        },
+        {
+          "take_number": 15,
+          "path": "out/production/啤酒仙子/S01_0561_啤酒仙子_Effervescent_take15.wav",
+          "sha256": "00a6ced427b200c7e8a57b578830e1afc225abc85d4105e718235f6928d0e51e",
+          "size": 53804
+        }
+      ],
+      "trash_batch_id": "20260812T010114529973Z_replace_S01_0561__files",
+      "created_at": "2026-08-12T01:00:46.295707+00:00",
+      "updated_at": "2026-08-12T01:01:14.592996+00:00",
+      "last_error": "",
+      "successful_new_count": 5,
+      "replaced_at": "2026-08-12T01:01:14.591994+00:00",
+      "trash_recovery_required": []
+    }
+  ]
+}

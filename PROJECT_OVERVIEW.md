@@ -75,6 +75,7 @@ D:\AI_Voice_Batch\
 │   ├── output_writer.py           # 不覆蓋落地、轉檔與暫存音訊回收
 │   ├── manifest_writer.py         # manifest／errors 相容 CSV append
 │   ├── audio_validation.py        # 共用音訊 header／格式／時長驗證
+│   ├── speech_budget.py           # 依台詞長度推算 token 與時長上限（v1.5 L2，見 §12.1）
 │   ├── test_one_line.py           # 單句冒煙測試（Dylan 音色，輸出 out/test_one_line.wav）
 │   └── webui\                     # Web 控制台後端；projects.py 管理專案 membership（見 §11.3、§15）
 │
@@ -239,15 +240,16 @@ CLI：`python src/run_pipeline.py {check|status|voice-design|apply-selection|pro
 - 讀 `voice_design.csv`（含留空沿用邏輯、逐列驗證，錯誤訊息帶列號）。
 - 每列 × `audition_count` 個 candidate；輸出已存在 → skip 記 `skipped_exists`。
 - **seed 穩定化**：`sha256(voice_id|character_id|candidate_number)` 前 15 hex 轉 int，確保重跑同 candidate seed 相同、不同 candidate seed 不同。
-- 用 `replace_workflow_fields()` 把 workflow 裡的 `text`（=audition_text）、`filename_prefix`、`voice_instruction`/`voice_design_prompt`（=prompt）、`seed`、`max_new_tokens`（預設 **64**）遞迴替換後送 ComfyUI。
-- 下載結果：取 history 第一個 audio 輸出，若非 wav 用 `soundfile` 轉檔；**長度 > 20 秒視為生成雜音直接報錯**（`DEFAULT_MAX_DURATION_SECONDS = 20.0`）。先寫 `*.__comfy_tmp*` 暫存檔再 rename，失敗／取消時只允許把暫存音訊移入 `out/trash/`。
+- 用 `replace_workflow_fields()` 把 workflow 裡的 `text`（=audition_text）、`filename_prefix`、`voice_instruction`/`voice_design_prompt`（=prompt）、`seed`、`max_new_tokens`（v1.5 L2 起依試音句逐句推算，見 §12.1）遞迴替換後送 ComfyUI。
+- 下載結果：取 history 第一個 audio 輸出，若非 wav 用 `soundfile` 轉檔；**超過時長上限視為生成雜音直接報錯**（v1.5 L2 起依試音句推算，底線 20 秒；`AUTO_DURATION_FLOOR_SECONDS`）。先寫 `*.__comfy_tmp*` 暫存檔再 rename，失敗／取消時只允許把暫存音訊移入 `out/trash/`。
 
 ### 5.3 `src/batch_generate_from_profile.py` — 階段②
 
 - 讀 `script.csv` + `voice_profiles.csv`；每句台詞用 `find_profile()` 找同 character_id 的第一筆 profile，找不到記 error 跳下一句。
 - **reference 音檔上傳方式**（v1.2 P2 起雙模式，依 `comfy.ref_upload_mode`）：檔名規則統一為 `{profile_id}_{sha256(路徑)前10碼}{副檔名}`；**`http`（預設）**＝先以 `GET /view?type=input` 檢查同名檔（同大小→沿用不重傳、不同大小→報錯不覆蓋），再以 `POST /upload/image` 上傳進 input 目錄，本機與遠端 ComfyUI 一體適用（上傳後驗證回傳檔名一致，防 ComfyUI 重名自動改名）；**`copy`**＝複製到 `comfy.input_dir`（防呆語意相同），供離線或特殊安裝。
-- workflow 替換：`text`/`target_text`（台詞）、`ref_text`/`reference_text`/`prompt_text`（多欄位名相容不同 workflow）、`language`/`target_language`、`instruct`（=emotion 欄位）、`seed`（`sha256(line_id|character_id|profile_id|take)`）、`max_new_tokens=64`。另用 `replace_load_audio_filename()` 只改 **LoadAudio 節點**的 `audio` 欄位（避免破壞節點連線）。
-- 音長上限 **30 秒**（`DEFAULT_MAX_DURATION_SECONDS = 30.0`），其餘下載/防覆蓋邏輯同階段①。
+- workflow 替換：`text`/`target_text`（台詞）、`ref_text`/`reference_text`/`prompt_text`（多欄位名相容不同 workflow）、`language`/`target_language`、`instruct`（=emotion 欄位）、`seed`（`sha256(line_id|character_id|profile_id|take)`）、`max_new_tokens`（v1.5 L2 起依台詞逐句推算，見 §12.1）。另用 `replace_load_audio_filename()` 只改 **LoadAudio 節點**的 `audio` 欄位（避免破壞節點連線）。
+- 音長上限 v1.5 L2 起依台詞推算、底線 **30 秒**（`AUTO_DURATION_FLOOR_SECONDS`），其餘下載/防覆蓋邏輯同階段①。
+- workflow 的 `output_mode` 為 `"Concatenate (Merge)"`：節點會依換行與 `[pause:N]` 標記切段、逐段生成後串接成單一 wav。**這是長台詞的正確寫法**——分行寫可讓 token 上限逐句而非整段生效。（v1.5 L2 前為 `"Batch (Separate)"`，含換行的台詞只會保留第一行且不報錯。）
 - 三支生成程式共用 `generation_runner.py` 的 item lifecycle／計數／取消／summary、`progress_events.py` 的事件協議、`output_writer.py` 的暫存與不覆蓋落地、`manifest_writer.py` 的 BOM／欄位相容 append，以及 `audio_validation.py` 的 header／長度檢查。各階段 workflow replacement、request 組裝、parser、上限與 preview 隔離仍留在原程式。
 
 ### 5.4 `src/comfy_client.py` — ComfyUI API 客戶端（約 245 行）
@@ -431,6 +433,7 @@ v1.1 依 `docs/archive/WEBUI_UX_TASKS.md` 完成 UX 簡化：角色為中心、�
 - `src/output_writer.py`：Comfy 輸出下載、轉檔、暫存、原子 rename、skip-exists 與暫存音訊移入回收站。
 - `src/manifest_writer.py`：保留既有欄位順序與 BOM 的 manifest／errors CSV append。
 - `src/audio_validation.py`：WAV／音訊 header、格式、時長與可讀性驗證。
+- `src/speech_budget.py`：依台詞長度推算 `max_new_tokens`（逐段）與時長上限（整檔）；`"auto"` 哨兵值的唯一事實來源，三支生成程式與 app_config 共用（見 §12.1）。
 
 任務 API 支援 `voice_design`、`production`、`clone_preview`、`test_one_line`、`review`（`v1`／`v2` 已於 v1.2 Phase C 退役）；同時間只執行一個任務。生成任務以 `@@PROGRESS` 協議回報 generated／skipped／failed；取消會中斷 ComfyUI、停止子行程並把 `__comfy_tmp` 移入回收站。`test_one_line.wav` 已存在時拒絕覆蓋。
 
@@ -477,9 +480,31 @@ v1.2 平台化 C／P／E 與 v1.1.1 試聽 UX G1～G5 已合併為 v1.3 基線�
 | `comfy.timeout_seconds` | `30` | ComfyUI HTTP JSON 呼叫逾時 |
 | `comfy.ref_upload_mode` | `http` | 階段② ref 音檔進 input 的方式：`http`＝走 ComfyUI `POST /upload/image` 上傳端點（本機與遠端一體適用）；`copy`＝直接複製到本機 input 目錄（離線或特殊安裝用） |
 | `comfy.input_dir` | `~\Documents\ComfyUI\input` | `copy` 模式的 ComfyUI input 目錄 |
-| `generation.max_new_tokens` | `64` | 兩階段 workflow 的 max_new_tokens |
-| `generation.max_duration_stage1` | `20` | 階段① 時長上限（秒），超過視為雜音報錯 |
-| `generation.max_duration_stage2` | `30` | 階段② 時長上限（秒） |
+| `generation.max_new_tokens` | `auto` | 兩階段 workflow 的 max_new_tokens；`auto`＝依台詞逐句推算（見 §12.1），或填明確正整數固定 |
+| `generation.max_duration_stage1` | `auto` | 階段① 時長上限（秒），超過視為雜音報錯；`auto` 不低於 20 秒 |
+| `generation.max_duration_stage2` | `auto` | 階段② 時長上限（秒）；`auto` 不低於 30 秒 |
+
+### 12.1 生成上限的自動推算（v1.5 L2）
+
+三個 `generation.*` 上限的內建預設是 **`"auto"`**——依該句台詞長度逐句推算，實作在 `src/speech_budget.py`。填明確數字即回到 v1.4 的固定上限行為（舊值 64／20／30），兩種模式都受測試保護。
+
+**背景**：舊預設 `max_new_tokens = 64` 是節點允許的**最小值**（節點自身預設 2048、上限 8192）。模型為 12Hz codec，`64 ÷ 12 ≈ 5.3 秒`——任何台詞都被硬截斷在約 5 秒。同時階段② workflow 的 `output_mode` 曾是 `"Batch (Separate)"`，會使含換行的台詞只保留第一行且不報錯；已改為 `"Concatenate (Merge)"`（單段輸出等價，既有行為不變）。
+
+**兩個上限的作用域不同，因此分開推算**：
+
+| | 作用域 | 用途 | 推算基準 |
+|---|---|---|---|
+| `max_new_tokens` | **逐段**（節點依換行與 `[pause:]` 切段，每段各自生成） | 生成天花板，太低會**靜默截斷** | **最長一段**估算秒數 × 2 × 12，clamp `[512, 8192]` 且取 64 倍數 |
+| `max_duration_stage1/2` | **整個合併 wav** | 雜音偵測，太高會放行胡言亂語 | **全部段落加總 ＋ `[pause:]` 秒數** × 2 ＋ 3 秒，且不低於階段底線（① 20 秒、② 30 秒） |
+
+語速基準：中日韓 4.5 字/秒、拉丁語系 2.8 詞/秒，連續標點各計 0.25 秒換氣。
+
+**兩個設計約束**（改動係數前務必理解）：
+
+- 兩者係數同為 2.0。token 已允許每段跑到估算的 2 倍，時長就不能更嚴，否則會出現「每段都在 token 預算內、合起來卻被判定為雜音」的假陽性。2 倍同時涵蓋語速誤差（慢速情緒演出約 3 字/秒＝基準的 1.5 倍）；真正的跑飛生成是數十倍，雜音偵測能力並未實質削弱。
+- token 底線取 **512**（≈42 秒）而非節點最小值 64，是因為它必須高於任何階段的時長底線——確保異常生成「先被時長檢查擋下」而不是「被靜默截斷」。
+
+時長底線＝v1.4 的固定上限，因此**短文本的嚴格度完全不變**，只有長文本才會把上限往上帶；這個改動對既有內容是純粹加法。長篇幅寫作方式與多人對話規劃見 [`LONGFORM_DIALOGUE_TASKS.md`](LONGFORM_DIALOGUE_TASKS.md)。
 
 `run_pipeline.bat check`（與 webui 完整檢查報告）的「設定」分區會列出每一鍵的生效值與來源層（CLI 參數／環境變數／config 檔／內建預設），供排查「為什麼連到這台」。批次腳本 `--server` 未指定時依 env→config 解析，設定為 `auto` 時沿用舊預設 `127.0.0.1:8188`（批次腳本不做探測）。
 

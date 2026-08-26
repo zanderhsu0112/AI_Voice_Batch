@@ -183,6 +183,18 @@
     display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;
   }
   .line-regenerate-button { padding: 3px 7px; font-size: 11px; }
+  /* 待辦標記：讓「已決定但尚未執行」在整頁掃視時一眼可辨，並可就地撤銷。 */
+  .queue-staged-chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 4px 2px 7px; border: 1px dashed var(--accent); border-radius: 10px;
+    background: rgba(240,166,60,.08); color: var(--accent);
+    font: 11px var(--font-mono); white-space: nowrap;
+  }
+  .queue-staged-chip > button {
+    padding: 0 4px; min-width: 0; line-height: 1.4;
+    border: 0; background: none; color: inherit; font-size: 11px; cursor: pointer;
+  }
+  .queue-staged-chip > button:hover { color: var(--danger, #d9534f); }
   .inline-takes-toolbar { display: flex; justify-content: space-between; width: 100%; }
   .regenerate-preview {
     margin: 12px 0; padding: 10px 12px; border-left: 3px solid var(--accent);

@@ -11,7 +11,8 @@ pytest-cache-files-*/
 coverage.xml
 htmlcov/
 
-# 本機測試工作區；忽略不代表允許刪除其中音訊
+# 本機測試工作區；內容為 pytest tmp_path 合成素材，保留最近 N 份、其餘由
+# storage.py 的 prune_test_workspace() 輪替回收（見 AGENTS.md 紅線例外）
 .tmp/
 
 # 編輯器與作業系統機器專屬檔案

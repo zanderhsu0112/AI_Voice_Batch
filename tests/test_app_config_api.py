@@ -55,7 +55,7 @@ def test_put_writes_file_and_reloads(client: TestClient, tmp_path: Path) -> None
     assert entries['comfy.server'] == {'key': 'comfy.server', 'value': '192.168.1.9:8188', 'source': 'config'}
     assert entries['comfy.ref_upload_mode']['value'] == 'copy'
     # null 值 fallback 回內建預設。
-    assert entries['generation.max_new_tokens'] == {'key': 'generation.max_new_tokens', 'value': 64, 'source': 'default'}
+    assert entries['generation.max_new_tokens'] == {'key': 'generation.max_new_tokens', 'value': 'auto', 'source': 'default'}
     # 檔案確實落盤且為合法 JSON。
     saved = json.loads((tmp_path / 'config' / 'app_config.json').read_text(encoding='utf-8'))
     assert saved['comfy']['server'] == '192.168.1.9:8188'

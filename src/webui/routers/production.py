@@ -16,6 +16,10 @@ from webui.services.production_batches import (
     ProductionBatchService,
 )
 from webui.services.production_plan import build_production_plan
+from webui.services.production_queue import (
+    ProductionQueueRequestError,
+    ProductionQueueService,
+)
 
 
 def register_production_routes(
@@ -221,3 +225,71 @@ def register_production_routes(
             manager.write_webui_error(f'復原 production replacement 舊 takes 失敗：{error}')
             return JSONResponse(status_code=500, content={'message': str(error)})
         return JSONResponse(result)
+
+    def build_queue_service() -> ProductionQueueService:
+        '''以目前 store／manager 建立待辦佇列服務。'''
+        return ProductionQueueService(
+            store=store or csv_store,
+            manager=dependencies.active_job_manager(),
+            trash_manager=dependencies.active_trash_manager(),
+        )
+
+    @router.get('/api/production/queue')
+    def api_production_queue() -> JSONResponse:
+        '''回傳待辦佇列現況，供台詞頁逐句顯示暫存標記。'''
+        try:
+            return JSONResponse(build_queue_service().state())
+        except ProductionQueueRequestError as error:
+            return JSONResponse(
+                status_code=error.status_code, content={'message': str(error)}
+            )
+
+    @router.post('/api/production/queue')
+    def api_stage_production_queue(payload: dict[str, Any] | None = None) -> JSONResponse:
+        '''排入一筆待辦；只暫存意圖，絕不啟動任何生成。'''
+        try:
+            entry = build_queue_service().stage(payload or {})
+        except ProductionQueueRequestError as error:
+            return JSONResponse(
+                status_code=error.status_code, content={'message': str(error)}
+            )
+        return JSONResponse(status_code=201, content={'entry': entry})
+
+    @router.delete('/api/production/queue')
+    def api_clear_production_queue() -> JSONResponse:
+        '''清空所有尚未執行的待辦。'''
+        try:
+            removed = build_queue_service().clear()
+        except ProductionQueueRequestError as error:
+            return JSONResponse(
+                status_code=error.status_code, content={'message': str(error)}
+            )
+        return JSONResponse({'removed': removed})
+
+    @router.delete('/api/production/queue/{entry_id}')
+    def api_remove_production_queue_entry(entry_id: str) -> JSONResponse:
+        '''移除單筆尚未執行的待辦。'''
+        try:
+            entry = build_queue_service().remove(entry_id)
+        except ProductionQueueRequestError as error:
+            return JSONResponse(
+                status_code=error.status_code, content={'message': str(error)}
+            )
+        return JSONResponse({'entry': entry})
+
+    @router.post('/api/production/queue/run')
+    async def api_run_production_queue(payload: dict[str, Any] | None = None) -> JSONResponse:
+        '''依序執行待辦，跑完後視需要接普通補缺生成。'''
+        manager = dependencies.active_job_manager()
+        try:
+            result = await build_queue_service().run(payload or {})
+        except ProductionQueueRequestError as error:
+            return JSONResponse(
+                status_code=error.status_code, content={'message': str(error)}
+            )
+        except (JobConflictError, JobPayloadError) as error:
+            return JSONResponse(status_code=409, content={'message': str(error)})
+        except Exception as error:
+            manager.write_webui_error(f'執行待辦佇列失敗：{error}')
+            return JSONResponse(status_code=500, content={'message': str(error)})
+        return JSONResponse(status_code=202, content=result)

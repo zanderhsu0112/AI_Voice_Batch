@@ -58,7 +58,7 @@
     "inputs": {
       "target_text": "我想用这个声音说这句话，效果不错。\n",
       "target_language": "Chinese",
-      "output_mode": "Batch (Separate)",
+      "output_mode": "Concatenate (Merge)",
       "seed": 318111163214531,
       "ref_text": "",
       "instruct": false,

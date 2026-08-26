@@ -18,6 +18,8 @@ import os
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
+from speech_budget import AUTO
+
 ROOT_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_CONFIG_PATH = ROOT_DIR / 'config' / 'app_config.json'
 
@@ -38,9 +40,11 @@ def _builtin_defaults() -> dict[str, Any]:
         # P2 起預設 http（走 ComfyUI 上傳端點，本機與遠端一體適用）；copy 供離線或特殊安裝。
         'comfy.ref_upload_mode': 'http',
         'comfy.input_dir': str(Path.home() / 'Documents' / 'ComfyUI' / 'input'),
-        'generation.max_new_tokens': 64,
-        'generation.max_duration_stage1': 20.0,
-        'generation.max_duration_stage2': 30.0,
+        # v1.5 L2 起三個生成上限預設為 "auto"：依台詞長度逐句推算（見 speech_budget）。
+        # 填明確數字即回到 v1.4 的固定上限行為（舊值分別為 64／20／30）。
+        'generation.max_new_tokens': AUTO,
+        'generation.max_duration_stage1': AUTO,
+        'generation.max_duration_stage2': AUTO,
     }
 
 
@@ -112,6 +116,20 @@ def _parse_positive_int(raw: Any, key: str) -> int:
     return value
 
 
+def _parse_auto_or_positive_float(raw: Any, key: str) -> Any:
+    '''時長上限：`"auto"`（依台詞長度推算）或正浮點數（固定上限）。'''
+    if isinstance(raw, str) and raw.strip().lower() == AUTO:
+        return AUTO
+    return _parse_positive_float(raw, key)
+
+
+def _parse_auto_or_positive_int(raw: Any, key: str) -> Any:
+    '''token 上限：`"auto"`（依台詞長度推算）或正整數（固定上限）。'''
+    if isinstance(raw, str) and raw.strip().lower() == AUTO:
+        return AUTO
+    return _parse_positive_int(raw, key)
+
+
 def _parse_upload_mode(raw: Any, key: str) -> str:
     '''reference 上傳模式白名單。'''
     if not isinstance(raw, str) or raw.strip() not in {'http', 'copy'}:
@@ -133,9 +151,9 @@ _PARSERS: dict[str, Callable[[Any, str], Any]] = {
     'comfy.timeout_seconds': _parse_positive_float,
     'comfy.ref_upload_mode': _parse_upload_mode,
     'comfy.input_dir': _parse_directory,
-    'generation.max_new_tokens': _parse_positive_int,
-    'generation.max_duration_stage1': _parse_positive_float,
-    'generation.max_duration_stage2': _parse_positive_float,
+    'generation.max_new_tokens': _parse_auto_or_positive_int,
+    'generation.max_duration_stage1': _parse_auto_or_positive_float,
+    'generation.max_duration_stage2': _parse_auto_or_positive_float,
 }
 
 

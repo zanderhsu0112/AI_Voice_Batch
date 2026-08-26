@@ -388,10 +388,12 @@ Web 任務 payload 只接受後端驗證過的 `character_ids`，JobManager 轉�
 正式測試入口使用：
 
 ```powershell
-python -m pytest tests --basetemp=.tmp\<唯一目錄>
+python -m pytest tests
 ```
 
-不能直接由 repo root 做全域 pytest collection，因工作區有兩個工具建立但目前無權讀取的 `pytest-cache-files-*` 目錄，且 `src/test_one_line.py` 的本機冒煙模組需要目前環境未安裝的 `qwen_tts`。這兩項不是本任務造成。
+> **2026-08-12 更新**：原先要求每次指定 `--basetemp=.tmp\<唯一目錄>`。明確指定 basetemp 會**停用** pytest 內建的 tmp_path 三份輪替，導致 `.tmp/` 累積到 112 份快照、34,630 個檔案（佔全專案 97.1%），全樹掃描一度需 22.4 秒。現改由根目錄 `pytest.ini` 設定 `tmp_path_retention_count = 3` 自動輪替，日常回歸**不要**再加 `--basetemp`。僅在需要保留 QA 證據時才指定，且事後於 WebUI「儲存空間 → 測試工作區」輪替回收。
+>
+> 同次更新已在 `pytest.ini` 加入 `testpaths = tests`，故上述「不能直接由 repo root 做全域 collection」的限制已解除：`pytest-cache-files-*` 空目錄已移除，且收集範圍限定 `tests/`，不再觸及需要 `qwen_tts` 的 `src/test_one_line.py`。
 
 Phase 6 另確認：
 

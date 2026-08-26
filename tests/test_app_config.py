@@ -32,9 +32,10 @@ def test_defaults_match_v11_behavior(tmp_path: Path) -> None:
     # P2 起 ref 上傳預設走 http（規格指定的新預設）；其餘鍵仍與 v1.1 常數一致。
     assert config.get('comfy.ref_upload_mode') == 'http'
     assert config.get('comfy.input_dir') == str(Path.home() / 'Documents' / 'ComfyUI' / 'input')
-    assert config.get('generation.max_new_tokens') == 64
-    assert config.get('generation.max_duration_stage1') == 20.0
-    assert config.get('generation.max_duration_stage2') == 30.0
+    # v1.5 L2：三個生成上限改為依台詞長度推算（見 speech_budget），內建預設為 "auto"。
+    assert config.get('generation.max_new_tokens') == 'auto'
+    assert config.get('generation.max_duration_stage1') == 'auto'
+    assert config.get('generation.max_duration_stage2') == 'auto'
     assert all(entry['source'] == 'default' for entry in config.report())
 
 
@@ -118,6 +119,9 @@ def test_invalid_values_raise_chinese_config_error(tmp_path: Path) -> None:
         {'comfy': {'ref_upload_mode': 'ftp'}},
         {'comfy': {'timeout_seconds': -1}},
         {'generation': {'max_new_tokens': 0}},
+        # "auto" 以外的字串仍必須被擋下，不能因為新增哨兵值就放行任意字串。
+        {'generation': {'max_new_tokens': 'automatic'}},
+        {'generation': {'max_duration_stage2': 'auto2'}},
         {'comfy': {'probe_hosts': []}},
         {'comfy': {'unknown_key': 1}},
     ]
@@ -125,6 +129,23 @@ def test_invalid_values_raise_chinese_config_error(tmp_path: Path) -> None:
         path = _write_config(tmp_path, payload)
         with pytest.raises(ConfigError):
             load_app_config(path, environ={})
+
+
+def test_generation_limits_accept_auto_and_explicit_numbers(tmp_path: Path) -> None:
+    '''v1.5 L2：三個生成上限接受 "auto" 或明確數字，明確數字＝沿用 v1.4 固定上限。'''
+    path = _write_config(tmp_path, {
+        'generation': {
+            'max_new_tokens': 'auto',
+            'max_duration_stage1': 20,
+            'max_duration_stage2': 45.5,
+        },
+    })
+
+    config = load_app_config(path, environ={})
+
+    assert config.get('generation.max_new_tokens') == 'auto'
+    assert config.get('generation.max_duration_stage1') == 20.0
+    assert config.get('generation.max_duration_stage2') == 45.5
 
 
 def test_check_report_contains_settings_section(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

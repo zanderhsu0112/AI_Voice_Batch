@@ -2,12 +2,12 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Callable
+from typing import Any, Callable
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from webui.csv_store import CsvStore
+from webui.csv_store import CsvStore, csv_store
 from webui.dependencies import (
     INDEX_HTML,
     ROOT_DIR,
@@ -23,6 +23,7 @@ from webui.scan import AudioScanner
 from webui.security import PathSecurity
 from webui.services.audio import parse_byte_range
 from webui.services.production_plan import build_production_plan
+from webui.services.production_queue import ProductionQueueService
 from webui.services.project_summary import (
     character_flow_status as _character_flow_status,
 )
@@ -68,6 +69,19 @@ def create_app(
         ref_audio_store_override=ref_audio_store,
         projects_store_override=projects_store,
     )
+
+    async def drain_production_queue(settled: dict[str, Any]) -> None:
+        """任務收斂後接續待辦佇列；只在該輪執行中才動作，其餘任務型別不受影響。"""
+        active_manager = dependencies.active_job_manager()
+        service = ProductionQueueService(
+            store=store or csv_store,
+            manager=active_manager,
+            trash_manager=dependencies.active_trash_manager(),
+        )
+        await service.advance(settled)
+
+    # 單任務 JobManager 本身不排隊；掛勾讓「一次全部生成」得以依序排空待辦。
+    dependencies.active_job_manager().on_settled = drain_production_queue
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):

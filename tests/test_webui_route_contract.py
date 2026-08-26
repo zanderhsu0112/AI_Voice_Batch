@@ -16,8 +16,8 @@ sys.path.insert(0, str(ROOT_DIR / 'src'))
 from webui.app import create_app
 
 
-# AudioSelect-P2：新增共用批次音訊回收端點後重新凍結。
-OPENAPI_SHA256 = '770d1b3130a0051aa044e4a17e3eaf968d7920bc7b634913e521797c404c2896'
+# Queue-Q3：新增待辦佇列端點（暫存決定、一次執行）後重新凍結。
+OPENAPI_SHA256 = 'e011a23b0ba7e2516da6c0721f4a93113fa883ebdc03ce8fcd79b8d1249adfe0'
 
 ROUTE_CONTRACT = (
     ('GET', '/', 'index'),
@@ -53,6 +53,15 @@ ROUTE_CONTRACT = (
         '/api/production/batches/{batch_id}/undo',
         'api_undo_production_replacement',
     ),
+    ('GET', '/api/production/queue', 'api_production_queue'),
+    ('POST', '/api/production/queue', 'api_stage_production_queue'),
+    ('DELETE', '/api/production/queue', 'api_clear_production_queue'),
+    (
+        'DELETE',
+        '/api/production/queue/{entry_id}',
+        'api_remove_production_queue_entry',
+    ),
+    ('POST', '/api/production/queue/run', 'api_run_production_queue'),
     ('GET', '/api/character/{name}/impact', 'api_character_impact'),
     ('POST', '/api/character/{name}/delete', 'api_character_delete'),
     ('POST', '/api/trash/{batch_id}/restore', 'api_trash_restore'),
@@ -81,6 +90,11 @@ ROUTE_CONTRACT = (
     ('GET', '/api/scan/production', 'api_scan_production'),
     ('GET', '/api/storage/report', 'api_storage_report'),
     ('POST', '/api/storage/reclaim/caches', 'api_storage_reclaim_caches'),
+    (
+        'POST',
+        '/api/storage/reclaim/test-workspace',
+        'api_storage_reclaim_test_workspace',
+    ),
     ('POST', '/api/storage/reclaim/candidates', 'api_storage_reclaim_candidates'),
     (
         'POST',
@@ -133,5 +147,5 @@ def test_openapi_schema_is_byte_stable_under_sorted_json() -> None:
         separators=(',', ':'),
     )
 
-    assert len(schema['paths']) == 47
+    assert len(schema['paths']) == 51
     assert hashlib.sha256(serialized.encode('utf-8')).hexdigest() == OPENAPI_SHA256

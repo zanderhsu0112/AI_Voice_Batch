@@ -16,11 +16,12 @@
     "input_dir": null
   },
   "generation": {
-    "_max_new_tokens": "兩階段 workflow 的 max_new_tokens。內建預設 64。",
+    "_說明": "以下三個上限的內建預設皆為 \"auto\"＝依台詞長度逐句推算（v1.5 L2）；填明確數字即改回固定上限（v1.4 之前的行為，舊值分別為 64／20／30）。",
+    "_max_new_tokens": "兩階段 workflow 的 max_new_tokens。\"auto\" 依「最長一段」推算（節點是逐段生成，段＝換行或 [pause:] 標記切開）。內建預設 auto。",
     "max_new_tokens": null,
-    "_max_duration_stage1": "階段① 候選音色時長上限（秒），超過視為生成雜音直接報錯。內建預設 20。",
+    "_max_duration_stage1": "階段① 候選音色時長上限（秒），超過視為生成雜音直接報錯。\"auto\" 依試音句總長推算，且不低於 20 秒。內建預設 auto。",
     "max_duration_stage1": null,
-    "_max_duration_stage2": "階段② 正式台詞時長上限（秒）。內建預設 30。",
+    "_max_duration_stage2": "階段② 正式台詞時長上限（秒）。\"auto\" 依台詞總長（含 [pause:] 秒數）推算，且不低於 30 秒。內建預設 auto。",
     "max_duration_stage2": null
   }
 }

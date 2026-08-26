@@ -167,6 +167,86 @@ const productionPlanState = {
 const productionBatchState = {
   batches: [], replacementByLine: new Map(),
 };
+// 待辦佇列：逐句暫存的再生成／取代意圖，按右上「生成」才一次依序執行。
+const productionQueueState = {
+  entries: [], pendingByLine: new Map(), pendingCount: 0, pendingTakeCount: 0, run: {},
+};
+
+function acceptProductionQueue(payload) {
+  productionQueueState.entries = Array.isArray(payload?.entries) ? payload.entries : [];
+  productionQueueState.pendingByLine = new Map();
+  productionQueueState.entries.forEach(entry => {
+    if (String(entry.status || "") === "pending") {
+      productionQueueState.pendingByLine.set(String(entry.line_id || ""), entry);
+    }
+  });
+  productionQueueState.pendingCount = Number(payload?.pending_count || 0);
+  productionQueueState.pendingTakeCount = Number(payload?.pending_take_count || 0);
+  productionQueueState.run = payload?.run || {};
+  renderQueueSummary();
+}
+
+// 右上「生成」按鈕同時承擔兩件事，文案要讓使用者看得出這次會做什麼。
+function renderQueueSummary() {
+  const button = $("#btn-production-generate");
+  if (!button) return;
+  const {pendingCount, pendingTakeCount} = productionQueueState;
+  button.textContent = pendingCount ? `生成（含 ${pendingCount} 句待辦）` : "生成";
+  button.title = pendingCount
+    ? `先依序執行 ${pendingCount} 句待辦（共 ${pendingTakeCount} 個 take），再補齊其餘尚缺的 take`
+    : "生成尚缺的 take；可先在各句排入再生成／取代待辦";
+  const clearButton = $("#btn-clear-production-queue");
+  if (clearButton) clearButton.hidden = pendingCount === 0;
+}
+
+async function loadProductionQueue() {
+  try {
+    const response = await fetch("/api/production/queue");
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+    acceptProductionQueue(payload);
+  } catch (error) {
+    toast(`載入待辦佇列失敗：${error.message}`, "err", 6000);
+  }
+}
+
+// 排入待辦＝只記意圖，不啟動任何生成；成功後重繪該句狀態。
+async function stageProductionQueueEntry({lineId, characterId, mode, count, errorTarget}) {
+  const response = await fetch("/api/production/queue", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      line_id: lineId,
+      character_id: characterId,
+      mode,
+      requested_count: count,
+    }),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message = payload.message || payload.errors?.[0]?.message || `HTTP ${response.status}`;
+    if (errorTarget) $(errorTarget).textContent = message;
+    throw new Error(message);
+  }
+  await loadProductionQueue();
+  if (scriptEditor.columns.length) scriptEditor.refreshDerived();
+  return payload.entry;
+}
+
+async function removeProductionQueueEntry(entryId) {
+  try {
+    const response = await fetch(`/api/production/queue/${encodeURIComponent(entryId)}`, {
+      method: "DELETE",
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+    await loadProductionQueue();
+    if (scriptEditor.columns.length) scriptEditor.refreshDerived();
+    toast("已移除這句的待辦。", "ok", 4000);
+  } catch (error) {
+    toast(`移除待辦失敗：${error.message}`, "err", 6000);
+  }
+}
 
 function acceptProductionBatches(payload) {
   productionBatchState.batches = Array.isArray(payload?.batches) ? payload.batches : [];
@@ -285,17 +365,26 @@ function renderScriptStatus(row) {
     ? `<button type="button" class="line-regenerate-button" data-line-regenerate="${escapeAttr(lineId)}"
         title="保持正式音色與既有 takes，新增一批表演版本">再生成</button>`
     : "";
+  // 已排入待辦的句子顯示可撤銷的標記；再按「再生成」會覆寫同一句的待辦。
+  const staged = productionQueueState.pendingByLine.get(lineId);
+  const stagedBadge = staged
+    ? `<span class="queue-staged-chip" title="按右上「生成」才會執行；再按「再生成」可改這一句的決定">
+        ${staged.mode === "replace" ? "取代" : "再生成"} ×${Number(staged.requested_count || 0)}
+        <button type="button" data-queue-remove="${escapeAttr(staged.entry_id)}" aria-label="移除這句的待辦">✕</button>
+      </span>`
+    : "";
+  const actions = `${stagedBadge}${regenerateButton}`;
   if (plan.missing_profile && missing > 0) return '<span class="profile-badge warn">角色未定音</span>';
   if (target > 0 && active >= target) {
     const extra = Math.max(0, active - target);
     return `<span class="line-status-actions"><button type="button" class="line-takes-button" data-line-takes="${escapeAttr(lineId)}"
-      title="目前 ${active} 個有效 take、目標 ${target}${extra ? `，多 ${extra} 個表演版本` : ""}；點擊行內試聽">✓ ${active}${extra ? ` / ${target}` : " takes"}</button>${regenerateButton}</span>`;
+      title="目前 ${active} 個有效 take、目標 ${target}${extra ? `，多 ${extra} 個表演版本` : ""}；點擊行內試聽">✓ ${active}${extra ? ` / ${target}` : " takes"}</button>${actions}</span>`;
   }
   if (productionPlanState.errorIds.has(lineId)) {
     return `<span class="line-status-actions"><button type="button" class="line-error-button" data-line-error="${escapeAttr(lineId)}"
-      title="目前 ${active}/${target}，曾有失敗紀錄；點擊查看最近一筆錯誤">⚠ ${active}/${target}</button>${regenerateButton}</span>`;
+      title="目前 ${active}/${target}，曾有失敗紀錄；點擊查看最近一筆錯誤">⚠ ${active}/${target}</button>${actions}</span>`;
   }
-  return `<span class="line-status-actions"><span class="profile-badge">${active} / ${target}・尚缺 ${missing}</span>${regenerateButton}</span>`;
+  return `<span class="line-status-actions"><span class="profile-badge">${active} / ${target}・尚缺 ${missing}</span>${actions}</span>`;
 }
 
 /* ===== 行內 takes 展開（U2.4）===== */
@@ -514,6 +603,7 @@ async function loadProductionPlan() {
       fetch("/api/production/batches"),
       loadRecentErrorIds(),
       loadUsedLineIds(),
+      loadProductionQueue(),
     ]);
     const payload = await response.json().catch(() => ({}));
     const batchesPayload = await batchesResponse.json().catch(() => ({}));
@@ -652,6 +742,11 @@ $("#script-editor").addEventListener("click", event => {
     openProductionReplaceDialog(replaceButton.dataset.lineReplace);
     return;
   }
+  const queueRemoveButton = event.target.closest("[data-queue-remove]");
+  if (queueRemoveButton) {
+    removeProductionQueueEntry(queueRemoveButton.dataset.queueRemove);
+    return;
+  }
   const regenerateButton = event.target.closest("[data-line-regenerate]");
   if (regenerateButton) {
     openProductionRegenerateDialog(regenerateButton.dataset.lineRegenerate);
@@ -775,33 +870,18 @@ $("#production-regenerate-form").addEventListener("submit", async event => {
   submit.disabled = true;
   $("#production-regenerate-error").textContent = "";
   try {
-    const response = await fetch("/api/production/batches", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({
-        mode: "append_batch",
-        line_id: dialog.dataset.lineId,
-        character_id: dialog.dataset.characterId,
-        requested_count: count,
-        server: configuredComfyServer || detectedComfyServer,
-      }),
+    // 只排入待辦；實際生成統一由右上「生成」依序觸發。
+    await stageProductionQueueEntry({
+      lineId: dialog.dataset.lineId,
+      characterId: dialog.dataset.characterId,
+      mode: "append",
+      count,
+      errorTarget: "#production-regenerate-error",
     });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      throw new Error(payload.message || payload.errors?.[0]?.message || `HTTP ${response.status}`);
-    }
-    const numbers = payload.batch?.reserved_take_numbers || [];
     dialog.close();
-    acceptJobState(payload.job);
-    openJobDrawer();
-    toast(
-      numbers.length
-        ? `已啟動再生成：Take ${numbers[0]}${numbers.length > 1 ? ` ～ Take ${numbers.at(-1)}` : ""}。`
-        : "已啟動再生成批次。",
-      "ok",
-    );
-  } catch (error) {
-    $("#production-regenerate-error").textContent = error.message;
+    toast(`已排入待辦：這一句再生成 ${count} 個。按右上「生成」開始執行。`, "ok", 6000);
+  } catch {
+    // 錯誤訊息已寫入 dialog 內的錯誤區塊。
     submit.disabled = false;
   }
 });
@@ -821,26 +901,23 @@ $("#production-replace-form").addEventListener("submit", async event => {
   submit.disabled = true;
   $("#production-replace-error").textContent = "";
   try {
-    const response = await fetch("/api/production/batches", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({
-        mode: "replace_batch",
-        line_id: dialog.dataset.lineId,
-        character_id: dialog.dataset.characterId,
-        requested_count: count,
-        server: configuredComfyServer || detectedComfyServer,
-      }),
+    // 同樣只排入待辦；舊 takes 的安全回收仍由執行時建立的取代 batch 負責。
+    await stageProductionQueueEntry({
+      lineId: dialog.dataset.lineId,
+      characterId: dialog.dataset.characterId,
+      mode: "replace",
+      count,
+      errorTarget: "#production-replace-error",
     });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
     dialog.close();
-    acceptJobState(payload.job);
-    openJobDrawer();
-    toast("已開始取代批次；舊 takes 會保留到所有新版本完整成功。", "ok", 6500);
-    await loadProductionPlan();
-  } catch (error) {
-    $("#production-replace-error").textContent = error.message;
+    toast(
+      `已排入待辦：這一句以 ${count} 個新版本取代。按右上「生成」開始執行；`
+      + "舊 takes 會保留到新版本完整成功。",
+      "ok",
+      7000,
+    );
+  } catch {
+    // 錯誤訊息已寫入 dialog 內的錯誤區塊。
     submit.disabled = false;
   }
 });
@@ -935,7 +1012,49 @@ async function runProductionJob() {
     emotions: Array.from(new Set([...usedEmotions, ...uiDefaults.emotions])),
   });
   $("#btn-production-generate-anyway").hidden = true;
+  // 有待辦時走佇列：先依序跑完每一句的再生成／取代，再由後端接一個補缺 job。
+  // 沒有待辦時維持原本單一 production job 的語意，行為不變。
+  if (productionQueueState.pendingCount > 0) {
+    await runProductionQueue();
+    return;
+  }
   await startWebJob("production", {character_ids: workspaceActiveCharacterIds()});
+}
+
+async function runProductionQueue() {
+  const pending = productionQueueState.pendingCount;
+  try {
+    const response = await fetch("/api/production/queue/run", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        server: configuredComfyServer || detectedComfyServer,
+        character_ids: workspaceActiveCharacterIds(),
+        include_backfill: true,
+      }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+    if (payload.job) acceptJobState(payload.job);
+    openJobDrawer();
+    toast(`已開始執行 ${pending} 句待辦，完成後會自動補齊其餘尚缺的 take。`, "ok", 7000);
+    await loadProductionQueue();
+  } catch (error) {
+    toast(`執行待辦失敗：${error.message}`, "err", 7000);
+  }
+}
+
+async function clearProductionQueue() {
+  try {
+    const response = await fetch("/api/production/queue", {method: "DELETE"});
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
+    await loadProductionQueue();
+    if (scriptEditor.columns.length) scriptEditor.refreshDerived();
+    toast(`已清空 ${Number(payload.removed || 0)} 句待辦。`, "ok", 5000);
+  } catch (error) {
+    toast(`清空待辦失敗：${error.message}`, "err", 6000);
+  }
 }
 
 $("#btn-production-generate").addEventListener("click", async () => {
@@ -944,6 +1063,8 @@ $("#btn-production-generate").addEventListener("click", async () => {
   if (blockOnMissingProfiles(plan)) return;
   await runProductionJob();
 });
+
+$("#btn-clear-production-queue").addEventListener("click", clearProductionQueue);
 
 // UX2.1：使用者已看過缺音色警告後的明確讓步——缺音色的句子照舊由 skip／失敗處理，其餘正常生成。
 $("#btn-production-generate-anyway").addEventListener("click", async () => {

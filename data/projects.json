@@ -1,4 +1,55 @@
 {
   "version": 1,
-  "projects": []
+  "projects": [
+    {
+      "project_id": "proj_6338eed57dad",
+      "name": "神話魚機Boss",
+      "archived": false,
+      "sort_order": 10,
+      "character_ids": [
+        "雙魚座人魚女神",
+        "雙魚座人魚女神受擊表情(輕)",
+        "雙魚座人魚女神受擊表情(中)",
+        "雙魚座人魚女神受擊表情(重)",
+        "黑蒂斯",
+        "雷神索爾",
+        "賽特"
+      ]
+    },
+    {
+      "project_id": "proj_ff578f74a882",
+      "name": "凡赫辛",
+      "archived": false,
+      "sort_order": 30,
+      "character_ids": [
+        "美人魚夏日賽蓮",
+        "啤酒仙子"
+      ]
+    },
+    {
+      "project_id": "proj_c8d3a407bec2",
+      "name": "神話魚機一般怪",
+      "archived": false,
+      "sort_order": 40,
+      "character_ids": [
+        "黃金龍",
+        "阿努比斯",
+        "獅鷲獸",
+        "山羊戰車",
+        "冰霜女巫",
+        "海馬騎兵",
+        "冥界巨蛇",
+        "冥界巨蛇死亡受擊",
+        "泰坦巨人",
+        "鷹人",
+        "貓女神",
+        "天使士兵",
+        "人馬弓手",
+        "魚人士兵",
+        "怨靈士兵",
+        "幽靈馬",
+        "幽靈馬吼叫"
+      ]
+    }
+  ]
 }

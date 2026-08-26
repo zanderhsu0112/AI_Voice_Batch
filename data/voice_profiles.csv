@@ -1,5 +1,28 @@
-﻿character_id,profile_id,ref_audio_path,ref_text,language
-AKI,AKI_PROFILE_001,out/voice_design_candidates/AKI/VD_AKI_001_AKI_candidate01.wav,我們已經沒有退路了。,Chinese
-LUNA,LUNA_PROFILE_001,out/voice_design_candidates/LUNA/VD_LUNA_001_LUNA_candidate01.wav,等一下，你真的要進去嗎？,Chinese
-BOSS,BOSS_PROFILE_001,out/voice_design_candidates/BOSS/VD_BOSS_001_BOSS_candidate01.wav,終於來到這裡了嗎。,Chinese
-獅鷲獸,獅鷲獸_PROFILE_001,out/voice_design_candidates/獅鷲獸/1_獅鷲獸_sample05_candidate01.wav,這是一段端對端驗收測試,Chinese
+﻿character_id,profile_id,ref_audio_path,ref_text,language,engine,ref_source
+美人魚夏日賽蓮,美人魚夏日賽蓮_PROFILE_001,out/voice_design_candidates/美人魚夏日賽蓮/7_美人魚夏日賽蓮_sample02_candidate09.wav,Hehe!,Chinese,qwen3_comfy,candidate
+黑蒂斯,黑蒂斯_PROFILE_001,data/ref_audio/黑蒂斯_df274b71.wav,Thou hast proven thy worth.,Chinese,qwen3_comfy,upload
+雷神索爾,雷神索爾_PROFILE_001,data/ref_audio/雷神索爾_13dca46b.wav,Kneel before strength you cannot comprehend!,Chinese,qwen3_comfy,upload
+賽特,賽特_PROFILE_001,data/ref_audio/賽特_47fa2f2f.wav,"Lord, I am the chosen of the heavens!",Chinese,qwen3_comfy,upload
+雙魚座人魚女神,雙魚座人魚女神_PROFILE_001,data/ref_audio/雙魚座人魚女神_c18a7bbd.wav,The sea rewards courage.,Chinese,qwen3_comfy,upload
+雙魚座人魚女神受擊表情(輕),雙魚座人魚女神受擊表情(輕)_PROFILE_001,out/voice_design_candidates/雙魚座人魚女神受擊表情(輕)/9_雙魚座人魚女神受擊表情(輕)_sample01_candidate12.wav,Ah!,Chinese,qwen3_comfy,candidate
+雙魚座人魚女神受擊表情(中),雙魚座人魚女神受擊表情(中)_PROFILE_001,out/voice_design_candidates/雙魚座人魚女神受擊表情(中)/10_雙魚座人魚女神受擊表情(中)_sample02_candidate05.wav,Aih!,Chinese,qwen3_comfy,candidate
+雙魚座人魚女神受擊表情(重),雙魚座人魚女神受擊表情(重)_PROFILE_001,out/voice_design_candidates/雙魚座人魚女神受擊表情(重)/14_雙魚座人魚女神受擊表情(重)_sample01_candidate03.wav,Aah!,Chinese,qwen3_comfy,candidate
+黃金龍,黃金龍_PROFILE_001,out/voice_design_candidates/黃金龍/15_黃金龍_sample01_candidate17.wav,khh.,Chinese,qwen3_comfy,candidate
+阿努比斯,阿努比斯_PROFILE_001,out/voice_design_candidates/阿努比斯/16_阿努比斯_sample01_candidate03.wav,Thieves deserve no mercy !,Chinese,qwen3_comfy,candidate
+獅鷲獸,獅鷲獸_PROFILE_001,out/voice_design_candidates/獅鷲獸/17_獅鷲獸_sample01_candidate11.wav,My wings have been brought down !,English,qwen3_comfy,candidate
+山羊戰車,山羊戰車_PROFILE_001,out/voice_design_candidates/山羊戰車/18_山羊戰車_sample01_candidate13.wav,You cracked my armor !,Chinese,qwen3_comfy,candidate
+冰霜女巫,冰霜女巫_PROFILE_001,out/voice_design_candidates/冰霜女巫/19_冰霜女巫_sample01_candidate12.wav,Feel winter’s bite !,Chinese,qwen3_comfy,candidate
+海馬騎兵,海馬騎兵_PROFILE_001,data/ref_audio/海馬騎兵_b5aeb294.wav,"A noble duel, and I am bested!",English,qwen3_comfy,upload
+冥界巨蛇,冥界巨蛇_PROFILE_001,out/voice_design_candidates/冥界巨蛇/21_冥界巨蛇_sample01_candidate19.wav,Face my gaze !!,Chinese,qwen3_comfy,candidate
+冥界巨蛇死亡受擊,冥界巨蛇死亡受擊_PROFILE_001,out/voice_design_candidates/冥界巨蛇死亡受擊/22_冥界巨蛇死亡受擊_sample01_candidate18.wav,HSSK!,Chinese,qwen3_comfy,candidate
+泰坦巨人,泰坦巨人_PROFILE_001,data/ref_audio/泰坦巨人_d0beebd4.wav,"Claim this fragment of primordial, might...",English,qwen3_comfy,upload
+鷹人,鷹人_PROFILE_001,data/ref_audio/鷹人_0514cf51.wav,Don’t even think about ambushing me !,Chinese,qwen3_comfy,upload
+貓女神,貓女神_PROFILE_001,data/ref_audio/貓女神_92298201.wav,He won't take what's mine,Chinese,qwen3_comfy,upload
+天使士兵,天使士兵_PROFILE_001,data/ref_audio/天使士兵_02d11015.wav,I have fallen from grace.,Chinese,qwen3_comfy,upload
+人馬弓手,人馬弓手_PROFILE_001,data/ref_audio/人馬弓手_c11d4603.wav,You have earned this prize!,Chinese,qwen3_comfy,upload
+魚人士兵,魚人士兵_PROFILE_001,data/ref_audio/魚人士兵_f61fe4f7.wav,has abandoned them… me.,Chinese,qwen3_comfy,upload
+怨靈士兵,怨靈士兵_PROFILE_001,data/ref_audio/怨靈士兵_d6e689b2.wav,Take this fragment !,Chinese,qwen3_comfy,upload
+幽靈馬,幽靈馬_PROFILE_001,out/voice_design_candidates/幽靈馬/27_幽靈馬_sample02_candidate18.wav,he riches of the underworld are yours !,Chinese,qwen3_comfy,candidate
+幽靈馬吼叫,幽靈馬吼叫_PROFILE_001,out/voice_design_candidates/幽靈馬吼叫/28_幽靈馬吼叫_sample01_candidate14.wav,SKRRAIGH!,Chinese,qwen3_comfy,candidate
+啤酒仙子,啤酒仙子_PROFILE_001,out/voice_design_candidates/啤酒仙子/29_啤酒仙子_sample01_candidate04.wav,Drink to victory!,Chinese,qwen3_comfy,candidate
+少女,少女_PROFILE_001,data/ref_audio/少女_cb98e4a8.wav,他還不清楚這裡是哪裡,Chinese,qwen3_comfy,upload

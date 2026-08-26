@@ -20,7 +20,13 @@ from typing import Any, Callable, Sequence
 from webui.scan import AudioScanner
 
 # 掃描時當作「快取根目錄」略過的目錄名稱，避免深入巨量外部依賴。
-_PRUNE_DIR_NAMES = {'.venv', '.git', 'node_modules', '.pytest_cache'}
+# `.tmp` 是 pytest 測試工作區，單獨由 _test_workspace_breakdown() 量測；不剪枝的話
+# _cache_targets() 會走進數萬個測試檔，並把測試刻意植入的音訊防呆素材誤報成錯誤。
+_PRUNE_DIR_NAMES = {'.venv', '.git', 'node_modules', '.pytest_cache', '.tmp'}
+
+# 測試工作區目錄名與預設保留份數（保留最近幾次快照供比對，其餘輪替回收）。
+_TEST_WORKSPACE_DIR_NAME = '.tmp'
+_TEST_WORKSPACE_DEFAULT_KEEP = 3
 
 # 音訊副檔名（與 security.AUDIO_SUFFIXES 對齊，用於孤兒 ref 與候選判定）。
 _AUDIO_SUFFIXES = {'.wav', '.flac', '.mp3', '.ogg', '.m4a', '.aac'}
@@ -39,6 +45,7 @@ class StorageReporter:
         self.trash_dir = self.root_dir / 'out' / 'trash'
         self.final_dir = self.root_dir / 'out' / 'final'
         self.ref_audio_dir = self.root_dir / 'data' / 'ref_audio'
+        self.test_workspace_dir = self.root_dir / _TEST_WORKSPACE_DIR_NAME
 
     # ---- 基礎量測工具（純 stat／walk）----
 
@@ -107,6 +114,65 @@ class StorageReporter:
                 total += self._file_size(file_path)
                 count += 1
         return (targets, total, count)
+
+    # ---- 測試工作區（.tmp）盤點 ----
+
+    def _test_workspace_snapshots(self) -> list[dict[str, Any]]:
+        '''列出 .tmp 第一層的快照目錄，依 mtime 由新到舊排序。
+
+        每次以 `--basetemp=.tmp/<name>` 跑 pytest 就留下一份快照；不輪替會無限累積，
+        拖慢所有走檔案樹的工具（ripgrep／編輯器索引／防毒掃描）。
+        '''
+        if not self.test_workspace_dir.is_dir():
+            return []
+        snapshots: list[dict[str, Any]] = []
+        for child in self.test_workspace_dir.iterdir():
+            if not child.is_dir():
+                continue
+            size, count = self._dir_stats(child)
+            try:
+                mtime = child.stat().st_mtime
+            except OSError:
+                mtime = 0.0
+            snapshots.append({
+                'name': child.name,
+                'mtime': datetime.fromtimestamp(mtime, tz=timezone.utc).isoformat(),
+                'mtime_epoch': mtime,
+                'size_bytes': size,
+                'file_count': count,
+            })
+        snapshots.sort(key=lambda item: item['mtime_epoch'], reverse=True)
+        return snapshots
+
+    def _test_workspace_breakdown(
+        self, keep: int = _TEST_WORKSPACE_DEFAULT_KEEP
+    ) -> dict[str, Any]:
+        '''量測 .tmp 總占用，並依保留份數切出可回收部分（唯讀）。'''
+        keep = max(int(keep), 0)
+        snapshots = self._test_workspace_snapshots()
+        for index, snapshot in enumerate(snapshots):
+            snapshot['retained'] = index < keep
+        retained = [item for item in snapshots if item['retained']]
+        reclaimable = [item for item in snapshots if not item['retained']]
+        # 第一層散落檔案（如 webui 測試的 stdout/stderr log）只計入總量，不回收。
+        loose_bytes = loose_count = 0
+        if self.test_workspace_dir.is_dir():
+            for child in self.test_workspace_dir.iterdir():
+                if child.is_file():
+                    loose_bytes += self._file_size(child)
+                    loose_count += 1
+        return {
+            'keep': keep,
+            'snapshot_count': len(snapshots),
+            'snapshots': snapshots,
+            'retained_count': len(retained),
+            'retained_bytes': sum(item['size_bytes'] for item in retained),
+            'reclaimable_count': len(reclaimable),
+            'reclaimable_bytes': sum(item['size_bytes'] for item in reclaimable),
+            'reclaimable_file_count': sum(item['file_count'] for item in reclaimable),
+            'total_bytes': sum(item['size_bytes'] for item in snapshots) + loose_bytes,
+            'total_count': sum(item['file_count'] for item in snapshots) + loose_count,
+        }
 
     # ---- CSV 交叉比對：使用中 vs 未選用 ----
 
@@ -450,6 +516,21 @@ class StorageReporter:
             '非音訊、可再生；清理後下次掃描自動重建',
         ))
 
+        # 可回收：測試工作區 .tmp（直接刪，AGENTS.md 紅線的唯一例外）
+        workspace = self._test_workspace_breakdown()
+        if workspace['total_count']:
+            categories.append(self._category(
+                'test_workspace', '測試工作區 .tmp', '.tmp',
+                workspace['total_bytes'], workspace['total_count'],
+                workspace['reclaimable_bytes'], 'cache_clear',
+                (
+                    f"pytest 快照共 {workspace['snapshot_count']} 份，保留最近 "
+                    f"{workspace['retained_count']} 份；其餘 {workspace['reclaimable_count']} 份"
+                    f"（{workspace['reclaimable_file_count']} 檔）可直接刪除、不經回收站"
+                ),
+                detail=workspace,
+            ))
+
         # 資訊：CSV 備份（自動輪替，僅報告）
         backups_bytes, backups_count = self._dir_stats(self.root_dir / 'data' / 'backups')
         if backups_count:
@@ -487,7 +568,9 @@ class StorageReporter:
 
         external = self._external_caches()
 
-        immediate_release_bytes = trash_bytes + cache_bytes
+        immediate_release_bytes = (
+            trash_bytes + cache_bytes + workspace['reclaimable_bytes']
+        )
         reclaimable_to_trash_bytes = (
             candidate['reclaimable_bytes'] + preview_wav_bytes + orphan['orphan_bytes']
         )
@@ -539,6 +622,57 @@ class StorageReporter:
             except OSError as error:
                 errors.append(f'{target}: {error}')
         return {'removed_files': removed_files, 'freed_bytes': freed_bytes, 'errors': errors}
+
+    # ---- 測試工作區輪替（直接刪；AGENTS.md 紅線的唯一例外，嚴格限於 .tmp 第一層）----
+
+    def prune_test_workspace(
+        self, keep: int = _TEST_WORKSPACE_DEFAULT_KEEP
+    ) -> dict[str, Any]:
+        '''保留最近 keep 份 .tmp 快照，其餘整個目錄移除。
+
+        刻意不複用 clear_caches()：那裡的音訊防呆（含音訊即跳過）對 out/／data/ 必須
+        維持原樣，不得為了本功能放寬。此處改以「路徑必須位於 .tmp 第一層」當守門——
+        範圍比副檔名判斷更硬，且與 AGENTS.md 的例外條文逐字對應。
+        '''
+        keep = max(int(keep), 0)
+        base = self.test_workspace_dir
+        if not base.is_dir():
+            return {'removed_dirs': 0, 'removed_files': 0, 'freed_bytes': 0, 'errors': []}
+        base_resolved = base.resolve()
+        # 守門：測試工作區必須真的在專案根目錄底下，避免 root_dir 被指到別處時誤刪。
+        if not base_resolved.is_relative_to(self.root_dir):
+            raise ValueError(f'測試工作區不在專案根目錄下，拒絕執行：{base_resolved}')
+
+        snapshots = self._test_workspace_snapshots()
+        removed_dirs = 0
+        removed_files = 0
+        freed_bytes = 0
+        errors: list[str] = []
+        for snapshot in snapshots[keep:]:
+            target = base / snapshot['name']
+            try:
+                target_resolved = target.resolve()
+            except OSError as error:
+                errors.append(f'{target}: {error}')
+                continue
+            # 守門：解析後仍須是 .tmp 的直接子目錄（擋掉 symlink 指向範圍外）。
+            if target_resolved.parent != base_resolved:
+                errors.append(f'{target}: 不是 .tmp 的直接子目錄，已跳過')
+                continue
+            try:
+                shutil.rmtree(target_resolved)
+                removed_dirs += 1
+                removed_files += snapshot['file_count']
+                freed_bytes += snapshot['size_bytes']
+            except OSError as error:
+                errors.append(f'{target}: {error}')
+        return {
+            'removed_dirs': removed_dirs,
+            'removed_files': removed_files,
+            'freed_bytes': freed_bytes,
+            'kept_dirs': min(keep, len(snapshots)),
+            'errors': errors,
+        }
 
     # ---- B2：未選用候選移入回收站（呼叫 trash.py）----
 

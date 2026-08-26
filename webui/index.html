@@ -248,6 +248,8 @@
         <span class="dim" id="plan-inline">預估載入中…</span>
         <button type="button" id="btn-retry-failed" data-job-type="production" hidden
           title="重跑整批：已存在的成品自動略過，只補失敗與缺漏">重試失敗</button>
+        <button type="button" id="btn-clear-production-queue" hidden
+          title="清掉所有已排入但尚未執行的待辦">清空待辦</button>
         <button type="button" class="line-error-button warn" id="btn-production-generate-anyway" data-job-type="production" hidden
           title="略過未定音角色的台詞，先生成其餘句子">仍要生成其餘台詞</button>
         <button type="button" class="primary" id="btn-production-generate" data-job-type="production">生成</button>
@@ -332,10 +334,11 @@
     </div>
     <div class="regenerate-preview" id="production-regenerate-preview">將新增：—</div>
     <p class="dim">✓ 保持目前正式音色<br>✓ 產生新的表演版本<br>舊音檔不會移動或覆寫。</p>
+    <p class="dim"><b>這一步只記下決定，不會開始生成。</b>你可以繼續調整其他句子，最後按右上「生成」一次全部執行。</p>
     <div id="production-regenerate-error" class="why" role="alert"></div>
     <div class="dialog-actions">
       <button type="button" id="btn-production-regenerate-cancel">取消</button>
-      <button type="submit" class="primary" id="btn-production-regenerate-submit">再生成一批</button>
+      <button type="submit" class="primary" id="btn-production-regenerate-submit">排入待辦</button>
     </div>
   </form>
 </dialog>
@@ -350,10 +353,11 @@
       </label>
     </div>
     <p class="replacement-safety-note">舊音檔不會被覆蓋。只有新批次完整成功後，目前的舊 takes 才會一起移入回收站。</p>
+    <p class="dim"><b>這一步只記下決定，不會開始生成。</b>你可以繼續調整其他句子，最後按右上「生成」一次全部執行。</p>
     <div id="production-replace-error" class="why" role="alert"></div>
     <div class="dialog-actions">
       <button type="button" id="btn-production-replace-cancel">取消</button>
-      <button type="submit" class="primary" id="btn-production-replace-submit">開始取代</button>
+      <button type="submit" class="primary" id="btn-production-replace-submit">排入待辦</button>
     </div>
   </form>
 </dialog>

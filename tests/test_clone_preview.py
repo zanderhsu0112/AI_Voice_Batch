@@ -181,7 +181,7 @@ def test_overlong_preview_moves_temporary_wav_to_trash(
 ) -> None:
     '''超過階段② 30 秒上限時不留成品，暫存 wav 只移入回收站。'''
     _configure_paths(monkeypatch, tmp_path)
-    monkeypatch.setattr(clone_preview, 'MAX_DURATION_SECONDS', 30.0)
+    monkeypatch.setattr(clone_preview, 'MAX_DURATION_SETTING', 30.0)
 
     with pytest.raises(AudioTooLongError):
         clone_preview.generate_preview(MockEngine(seconds=30.1), _profile(), '過長測試')

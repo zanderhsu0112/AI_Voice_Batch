@@ -32,6 +32,7 @@ from progress_events import (
 )
 from production_batches import ProductionBatchStateError, ProductionBatchStore
 from production_takes import ProductionTakeIndex
+from speech_budget import resolve_max_duration_seconds, resolve_max_new_tokens
 from webui.services.production_replacement import finalize_replacement
 
 
@@ -43,10 +44,14 @@ OUT_DIR = ROOT_DIR / "out" / "production"
 LOG_DIR = ROOT_DIR / "logs"
 MANIFEST_CSV = LOG_DIR / "production_manifest.csv"
 ERRORS_CSV = LOG_DIR / "errors.csv"
-# 生成參數改由 app_config 提供（v1.2 P1），內建預設與舊常數完全相同；
-# ref 上傳模式與 copy 模式的 input 目錄同樣走 app_config（v1.2 P2），於呼叫時讀取。
-DEFAULT_MAX_NEW_TOKENS = get_app_config().get("generation.max_new_tokens")
-DEFAULT_MAX_DURATION_SECONDS = get_app_config().get("generation.max_duration_stage2")
+# 生成參數改由 app_config 提供（v1.2 P1）；ref 上傳模式與 copy 模式的 input 目錄
+# 同樣走 app_config（v1.2 P2），於呼叫時讀取。
+# v1.5 L2 起這兩個上限預設為 "auto"，實際值在 generate_take() 內依該句台詞逐句推算；
+# 填明確數字時 resolve_* 會原樣沿用，行為與 v1.4 完全相同。
+MAX_NEW_TOKENS_SETTING = get_app_config().get("generation.max_new_tokens")
+MAX_DURATION_SETTING = get_app_config().get("generation.max_duration_stage2")
+# auto 模式的時長底線＝v1.4 的固定上限，確保短台詞的雜音偵測嚴格度不變。
+AUTO_DURATION_FLOOR_SECONDS = 30.0
 
 
 def emit_progress(enabled: bool, event: str, **payload: Any) -> None:
@@ -254,21 +259,30 @@ def generate_take(
         write_manifest(line, profile, take_number, output_path, "", "skipped_exists", engine_name)
         return "skipped_exists"
 
+    text = str(line["text"]).strip()
     result = engine.synthesize(
         SynthesizeRequest(
-            text=str(line["text"]).strip(),
+            text=text,
             ref_audio_path=resolve_ref_audio_path(str(profile["ref_audio_path"])),
             ref_text=str(profile["ref_text"]).strip(),
             language=str(profile["language"]).strip(),
             instruct=str(line.get("emotion", "")).strip(),
             seed=seed if seed is not None else build_take_seed(line, profile, take_number),
-            max_new_tokens=DEFAULT_MAX_NEW_TOKENS,
+            max_new_tokens=resolve_max_new_tokens(text, MAX_NEW_TOKENS_SETTING),
             filename_prefix=output_path.stem,
             output_path=output_path,
             profile_id=str(profile["profile_id"]),
         )
     )
-    finalize_engine_wav(result.temp_wav_path, output_path, DEFAULT_MAX_DURATION_SECONDS)
+    finalize_engine_wav(
+        result.temp_wav_path,
+        output_path,
+        resolve_max_duration_seconds(
+            text,
+            MAX_DURATION_SETTING,
+            minimum_seconds=AUTO_DURATION_FLOOR_SECONDS,
+        ),
+    )
     print(f"完成正式 take：{output_path}")
     write_manifest(line, profile, take_number, output_path, result.source_output or result.prompt_id, "generated_comfy", engine_name)
     return "generated"

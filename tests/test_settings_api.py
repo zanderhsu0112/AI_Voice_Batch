@@ -32,7 +32,10 @@ def test_settings_first_read_and_update_are_persistent(tmp_path: Path) -> None:
     initial = client.get('/api/settings')
     assert initial.status_code == 200
     assert initial.json()['server'] == ''
-    assert initial.json()['info']['max_new_tokens'] == 64
+    # v1.5 L2：唯讀常數改為 "auto"（依台詞長度逐句推算），前端負責顯示文案。
+    assert initial.json()['info']['max_new_tokens'] == 'auto'
+    assert initial.json()['info']['voice_design_max_seconds'] == 'auto'
+    assert initial.json()['info']['production_max_seconds'] == 'auto'
     config_path = tmp_path / 'webui_config.json'
     assert json.loads(config_path.read_text(encoding='utf-8')) == {
         'server': '',

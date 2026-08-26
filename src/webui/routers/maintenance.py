@@ -184,6 +184,40 @@ def register_storage_routes(
             )
         return JSONResponse(result)
 
+    @router.post('/api/storage/reclaim/test-workspace')
+    def api_storage_reclaim_test_workspace(
+        payload: dict[str, Any] | None = None,
+    ) -> JSONResponse:
+        '''輪替 .tmp 測試工作區：保留最近 keep 份快照，其餘直接刪（不經回收站）。
+
+        直接刪除的依據見 AGENTS.md 紅線例外——.tmp 內音訊是 pytest 合成素材，
+        不進 manifest、不屬生成史；範圍守門由 storage.prune_test_workspace() 負責。
+        '''
+        keep = 3
+        if payload is not None and payload.get('keep') is not None:
+            raw = payload.get('keep')
+            if not isinstance(raw, int) or isinstance(raw, bool) or raw < 0:
+                return JSONResponse(
+                    status_code=422, content={'message': 'keep 必須是 0 以上的整數'}
+                )
+            keep = raw
+        try:
+            result = active_storage_reporter().prune_test_workspace(keep=keep)
+        except (ValueError, OSError) as error:
+            return storage_error_response('輪替測試工作區失敗', error)
+        if result.get('errors'):
+            target_store = store or csv_store
+            target_manager = manager or (
+                job_manager
+                if target_store.root_dir == ROOT_DIR
+                else JobManager(target_store.root_dir)
+            )
+            target_manager.write_webui_error(
+                '輪替測試工作區部分失敗：'
+                + '；'.join(str(item) for item in result['errors'])
+            )
+        return JSONResponse(result)
+
     @router.post('/api/storage/reclaim/candidates')
     def api_storage_reclaim_candidates(payload: dict[str, Any] | None = None) -> JSONResponse:
         '''B2：把未選用候選逐角色移入回收站；使用中候選保護、未定音角色略過、忙碌角色跳過。'''

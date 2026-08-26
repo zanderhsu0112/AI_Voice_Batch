@@ -21,8 +21,9 @@
 | [角色生命週期任務書](../CHARACTER_LIFECYCLE_TASKS.md) | 角色 rename／delete／restore、參考音檔克隆與 UX |
 | [儲存空間任務書](../STORAGE_TASKS.md) | 唯讀盤點、安全回收與回收站整合 |
 | [UX 全流程任務書](../UX_AUDIT_TASKS.md) | 現行 WebUI 流程、人工走查與優化規格 |
+| [長篇幅與多人對話任務書](../LONGFORM_DIALOGUE_TASKS.md) | 5 秒截斷根因、生成上限自動推算（L1／L2 **已完成**）與多角色對話方案（**未實作**） |
 
-上述四份仍由 `AGENTS.md` 指定為有效規格，因此保留在 repository 根目錄，不因文件整理任務搬入 archive。
+上述五份仍由 `AGENTS.md` 指定為有效規格，因此保留在 repository 根目錄，不因文件整理任務搬入 archive。
 
 ## 架構與 API
 

@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 
 import run_pipeline
 from app_config import ConfigError, get_app_config, save_machine_config
+from speech_budget import is_auto
 from webui.csv_store import csv_store
 from webui.dependencies import WebUIDependencies
 from webui.security import UnsafePathError, path_security
@@ -35,8 +36,14 @@ def register_settings_read_routes(
             return JSONResponse(status_code=500, content={'message': str(error)})
         app_config = get_app_config()
 
-        def _as_display_number(value: float) -> int | float:
-            '''整數值不帶小數點顯示（維持 v1.1 的 20／30 呈現）。'''
+        def _as_display_number(value: Any) -> Any:
+            '''整數值不帶小數點顯示（維持 v1.1 的 20／30 呈現）。
+
+            v1.5 L2 起這些鍵可能是 "auto"（依台詞長度逐句推算），此時原樣回傳字串，
+            由前端決定顯示文案。
+            '''
+            if is_auto(value):
+                return value
             return int(value) if float(value).is_integer() else value
 
         payload['info'] = {

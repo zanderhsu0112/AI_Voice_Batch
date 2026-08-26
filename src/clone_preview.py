@@ -24,6 +24,7 @@ from progress_events import (
     PROGRESS_PREFIX,
     emit_progress as emit_progress_event,
 )
+from speech_budget import resolve_max_duration_seconds, resolve_max_new_tokens
 from webui.security import PathSecurity
 
 
@@ -32,8 +33,12 @@ PROFILES_CSV = ROOT_DIR / 'data' / 'voice_profiles.csv'
 OUT_DIR = ROOT_DIR / 'out' / 'clone_preview'
 PREVIEW_LOG_CSV = OUT_DIR / 'preview_log.csv'
 ERRORS_CSV = ROOT_DIR / 'logs' / 'errors.csv'
-MAX_NEW_TOKENS = get_app_config().get('generation.max_new_tokens')
-MAX_DURATION_SECONDS = get_app_config().get('generation.max_duration_stage2')
+# v1.5 L2 起兩個上限預設為 "auto"，實際值在 generate_preview() 內依試聽句推算；
+# 填明確數字時 resolve_* 會原樣沿用，行為與 v1.4 完全相同。
+MAX_NEW_TOKENS_SETTING = get_app_config().get('generation.max_new_tokens')
+MAX_DURATION_SETTING = get_app_config().get('generation.max_duration_stage2')
+# auto 模式的時長底線＝v1.4 的固定上限，確保短試聽句的雜音偵測嚴格度不變。
+AUTO_DURATION_FLOOR_SECONDS = 30.0
 
 
 def emit_progress(enabled: bool, event: str, **payload: Any) -> None:
@@ -193,13 +198,21 @@ def generate_preview(
             language=str(profile.get('language') or '').strip() or 'Chinese',
             instruct='',
             seed=effective_seed,
-            max_new_tokens=MAX_NEW_TOKENS,
+            max_new_tokens=resolve_max_new_tokens(clean_text, MAX_NEW_TOKENS_SETTING),
             filename_prefix=output_path.stem,
             output_path=output_path,
             profile_id=profile_id,
         )
     )
-    finalize_engine_wav(result.temp_wav_path, output_path, MAX_DURATION_SECONDS)
+    finalize_engine_wav(
+        result.temp_wav_path,
+        output_path,
+        resolve_max_duration_seconds(
+            clean_text,
+            MAX_DURATION_SETTING,
+            minimum_seconds=AUTO_DURATION_FLOOR_SECONDS,
+        ),
+    )
     engine_name = getattr(engine, 'name', '') or 'qwen3_comfy'
     source_output = result.source_output or result.prompt_id
     write_preview_log(

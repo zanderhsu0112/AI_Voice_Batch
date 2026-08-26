@@ -17,7 +17,7 @@ import uuid
 from collections import deque
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Awaitable, Callable
 from urllib.request import Request, urlopen
 
 from production_batches import ProductionBatchStateError, ProductionBatchStore
@@ -48,6 +48,8 @@ class JobPayloadError(ValueError):
 
 CommandBuilder = Callable[..., list[str]]
 InterruptCallback = Callable[[str], None]
+# 任務收斂後的回呼；接受剛結束任務的快照，用於待辦佇列自動接續下一筆。
+SettledCallback = Callable[[dict[str, Any]], Awaitable[None]]
 
 
 class JobManager:
@@ -75,6 +77,8 @@ class JobManager:
         self._cancel_requested = False
         self._logs: deque[str] = deque(maxlen=max_logs)
         self._job: dict[str, Any] = self._idle_job()
+        # 任務收斂後的排空掛勾（由 app 接上待辦佇列）；預設 None 代表沿用單發語意。
+        self.on_settled: SettledCallback | None = None
 
     @staticmethod
     def _idle_job() -> dict[str, Any]:
@@ -443,7 +447,22 @@ class JobManager:
                     self._write_webui_error(f'收斂 generation batch 失敗：{error}')
             self._job['ended_at'] = datetime.now().isoformat(timespec='seconds')
             self._process = None
-            self._publish({'type': 'state', 'job': self.current()})
+            settled = self.current()
+            self._publish({'type': 'state', 'job': settled})
+            # 排空掛勾另起 task：本 task 的 finally 尚未結束，若在此直接啟動下一個任務
+            # 會覆寫 self._task 並讓兩者交纏；先讓本任務收工再接續。
+            if self.on_settled is not None:
+                asyncio.create_task(self._notify_settled(settled))
+
+    async def _notify_settled(self, settled: dict[str, Any]) -> None:
+        '''通知排空掛勾；掛勾失敗只留痕，不得影響已收斂的任務狀態。'''
+        callback = self.on_settled
+        if callback is None:
+            return
+        try:
+            await callback(settled)
+        except Exception as error:  # noqa: BLE001 - 掛勾任何失敗都不該讓任務狀態出錯
+            self._write_webui_error(f'任務結束後接續待辦失敗：{error}')
 
     def _consume_line(self, line: str) -> None:
         '''合法進度行轉為 progress；解析失敗或普通行都留在日誌。'''

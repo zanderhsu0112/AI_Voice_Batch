@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "line_id": "S01_0572",
+      "character_id": "啤酒仙子",
+      "mode": "replace",
+      "requested_count": 5,
+      "entry_id": "PQ_20260812T005812171283Z_1a6d296be8",
+      "created_at": "2026-08-12T00:58:12.171283+00:00",
+      "updated_at": "2026-08-12T00:59:24.491599+00:00",
+      "status": "done",
+      "batch_id": "PB_20260812T005851849598Z_b3f60d7194",
+      "error": ""
+    },
+    {
+      "line_id": "S01_0583",
+      "character_id": "啤酒仙子",
+      "mode": "replace",
+      "requested_count": 5,
+      "entry_id": "PQ_20260812T005821486320Z_f7ab8697e8",
+      "created_at": "2026-08-12T00:58:21.486320+00:00",
+      "updated_at": "2026-08-12T00:59:56.249007+00:00",
+      "status": "done",
+      "batch_id": "PB_20260812T005924891251Z_fa92611234",
+      "error": ""
+    },
+    {
+      "line_id": "S01_0594",
+      "character_id": "啤酒仙子",
+      "mode": "replace",
+      "requested_count": 5,
+      "entry_id": "PQ_20260812T005828199262Z_24e1c719d2",
+      "created_at": "2026-08-12T00:58:28.199262+00:00",
+      "updated_at": "2026-08-12T01:00:21.132402+00:00",
+      "status": "done",
+      "batch_id": "PB_20260812T005956479057Z_b26b81ad1f",
+      "error": ""
+    },
+    {
+      "line_id": "S01_0605",
+      "character_id": "啤酒仙子",
+      "mode": "replace",
+      "requested_count": 5,
+      "entry_id": "PQ_20260812T005832615334Z_93cc86569a",
+      "created_at": "2026-08-12T00:58:32.615334+00:00",
+      "updated_at": "2026-08-12T01:00:45.933048+00:00",
+      "status": "done",
+      "batch_id": "PB_20260812T010021321520Z_19f207d340",
+      "error": ""
+    },
+    {
+      "line_id": "S01_0561",
+      "character_id": "啤酒仙子",
+      "mode": "replace",
+      "requested_count": 5,
+      "entry_id": "PQ_20260812T005843827368Z_2498b65829",
+      "created_at": "2026-08-12T00:58:43.827368+00:00",
+      "updated_at": "2026-08-12T01:01:14.820661+00:00",
+      "status": "done",
+      "batch_id": "PB_20260812T010046289289Z_22ef3cc5c8",
+      "error": ""
+    }
+  ],
+  "run": {
+    "active": false,
+    "include_backfill": true,
+    "backfill_started": true,
+    "started_at": "2026-08-12T00:58:51.465757+00:00",
+    "ended_at": "2026-08-12T01:01:16.166642+00:00",
+    "server": "127.0.0.1:8000",
+    "character_ids": [
+      "啤酒仙子"
+    ]
+  }
+}
