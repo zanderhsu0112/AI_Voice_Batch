@@ -18,5 +18,13 @@ def test_run_webui_finds_common_conda_locations_and_stops_on_failure() -> None:
     assert '%ProgramData%\\anaconda3\\Scripts\\activate.bat' in script
     assert 'if not defined ENV_READY' in script
     assert 'exit /b 1' in script
-    assert 'python -c "import fastapi, uvicorn"' in script
+    # `websockets` 不是多打的：`requirements.txt` 宣告的是 `uvicorn[standard]`，
+    # 而 websockets 正是那個 extra 會裝進來的東西。探測它等於在驗
+    # 「裝的是 uvicorn[standard] 而不是裸 uvicorn」。
+    #
+    # 這條斷言原本寫成 `import fastapi, uvicorn`，2026-08-26 的 218aaa0 把啟動器的
+    # 探測、pip 提示與錯誤訊息三行一起加上了 websockets，測試沒有跟著更新，
+    # 從此紅到 2026-08-30。更新它是讓測試去斷言那個**更強**的真實行為，
+    # 不是為了讓 CI 綠燈而放寬檢查。
+    assert 'python -c "import fastapi, uvicorn, websockets"' in script
     assert script.index('cd /d "%~dp0"') < script.index('python src\\webui_app.py')

@@ -1,0 +1,88 @@
+name: CI
+
+# 這個 workflow 只做一件事：證明 AI_Voice_Batch 在一台乾淨的機器上匯入得起來、
+# 既有測試通過，而且「不覆寫既有輸出」那條紅線還在。
+#
+# 它不生成任何 audio、不呼叫任何付費 API、不下載任何模型，也不把任何東西寫回 repo。
+
+on:
+  pull_request:
+  push:
+    branches:
+      - master
+
+# 最小權限：只讀 repo。
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: pytest
+    # Windows，不是 ubuntu。這不是為了省事，是因為這個專案就是一支 Windows 桌面應用：
+    # 啟動器是 `run_webui.bat`，走 conda 的 `activate.bat`，測試守的也是那個現實
+    # （`test_run_webui_bat.py` 直接斷言 `%LOCALAPPDATA%\anaconda3\Scripts\activate.bat`）。
+    #
+    # 還有一個具體差別：三個 symlink 測試在 Windows 上會 skip，因為建立 symlink
+    # 需要特權（`[WinError 1314]`）——那正是使用者實機的狀況。在 Linux 上它們會真的跑，
+    # 綠或紅都不代表 Windows 上的行為。守 Windows 就在 Windows 上驗。
+    #
+    # `代價` Windows runner 在私有 repo 是 2 倍分鐘計費。跑一次約 1 分鐘。
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    env:
+      # runner 的主控台預設編碼是 cp1252，一個中文字都表示不了。
+      #
+      # `tests/test_clone_preview.py` 會 spawn `python src/run_pipeline.py <cmd> --help`，
+      # 而那些指令的 help 是中文。子行程一印出去就 UnicodeEncodeError 然後 exit 1，
+      # 七個測試因此全紅——本機不會，因為這台的 codepage 是 950（Big5），中文印得出來。
+      #
+      # 所以這一行修的是 **runner 表示不了那些字**，不是測試或程式有問題。
+      # 沒有放寬任何檢查：七個測試在 UTF-8 runner 上照原樣執行、照原樣斷言 exit 0。
+      #
+      # `留下的真問題` 反過來說，這代表 `run_pipeline.py --help` 在一台
+      # 非中文 codepage 的 Windows 上會直接爆掉。那是程式的健壯性缺口，
+      # 不是 CI 的問題，修不修是產品決定——本 PR 沒有動它。
+      PYTHONUTF8: '1'
+
+    steps:
+      # 第三方 action 釘到 commit SHA，不用浮動 tag。
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      # actions/setup-python v7.0.0
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          # 對齊工作機的版本。
+          python-version: '3.10'
+
+      - name: 安裝測試真正需要的相依
+        # `不要改成 -r requirements.txt`
+        #
+        # requirements.txt 裡有 `torch`（數 GB）與 `qwen-tts`。它們只被
+        # `src/test_one_line.py` import，而 pytest.ini 是 `testpaths = tests`，
+        # 那個檔根本不在收集範圍內——裝它們純粹是浪費好幾分鐘的 CI 時間。
+        #
+        # 下面這串是實際掃過 `tests/` 的 import 得出來的：
+        #   fastapi soundfile numpy pytest  ← tests/ 直接 import
+        #   httpx                           ← starlette TestClient 需要
+        #   uvicorn                         ← src/webui_app.py 匯入時需要
+        #
+        # `已知風險` 這裡沒有 pin 版本，也沒有 lockfile——這個 repo 本來就沒有。
+        # 上游一改，CI 可能在與本次改動無關的地方紅。這是現況記錄，不是本次引入的。
+        run: python -m pip install --upgrade pip pytest fastapi httpx numpy soundfile uvicorn
+
+      - name: pytest
+        # `不要加 --basetemp`
+        #
+        # pytest.ini 內文明文禁止：明確指定 basetemp 會停用 tmp_path 輪替，
+        # 那正是 `.tmp/` 一度累積到 112 份快照、34,630 個檔案的原因。
+        # 這裡就用 pytest 內建的系統暫存區＋輪替。
+        #
+        # 這一步不需要任何 secret：測試全部走 mock 與 fixture，
+        # 不呼叫付費 API、不下載模型、不生成完整 audio。
+        run: python -m pytest tests

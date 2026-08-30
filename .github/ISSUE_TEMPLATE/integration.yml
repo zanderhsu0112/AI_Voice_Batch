@@ -1,0 +1,86 @@
+name: Integration Task｜兩個系統要接起來
+description: 這個 repo 與 OMEGA／ComfyUI／TTS 引擎／WebUI 之間的交接。
+title: "[integration] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        接縫壞掉的時候通常**兩邊都不會報錯**——資料照樣流過去，只是意思變了。
+
+  - type: input
+    id: source
+    attributes:
+      label: Source system
+      placeholder: 例：OMEGA
+    validations:
+      required: true
+
+  - type: input
+    id: target
+    attributes:
+      label: Target system
+      placeholder: 例：AI_Voice_Batch（webui）
+    validations:
+      required: true
+
+  - type: textarea
+    id: input-contract
+    attributes:
+      label: Input contract
+      description: 送進去的是什麼形狀。檔名、欄位、單位、誰產生的。
+    validations:
+      required: true
+
+  - type: textarea
+    id: output-contract
+    attributes:
+      label: Output contract
+      description: 出來的是什麼形狀，以及怎麼判斷它是對的。
+    validations:
+      required: true
+
+  - type: textarea
+    id: authority
+    attributes:
+      label: Authority boundary
+      description: "**兩邊對同一件事有不同答案時，誰說了算。**"
+    validations:
+      required: true
+
+  - type: textarea
+    id: overwrite
+    attributes:
+      label: 這次交接會寫檔嗎？寫到哪、會不會蓋到既有的？
+      description: |
+        這一欄是這個 repo 特有的。**不覆寫既有輸出**是紅線，
+        任何會寫檔的交接都要先說明它怎麼避免覆蓋，以及蓋到了怎麼還原。
+    validations:
+      required: true
+
+  - type: textarea
+    id: secrets
+    attributes:
+      label: 有沒有牽涉到金鑰、付費 API 或私密素材？
+      description: |
+        參考音檔、角色音色樣本都算私密素材。
+        **不得進 CI、不得進 repo、不得貼進 issue。**
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      placeholder: |
+        - [ ] …
+        - [ ] …
+    validations:
+      required: true
+
+  - type: textarea
+    id: rollback
+    attributes:
+      label: Rollback plan
+      description: "接壞了怎麼退回去。**若退不回去，在這裡講明白。**"
+    validations:
+      required: true

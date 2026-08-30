@@ -1,0 +1,64 @@
+name: Bug｜壞掉了
+description: 本來會動的東西現在不會動，或動得不對。
+title: "[bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        照著填就好，不必懂工程。**填不出來的欄位寫「不知道」比空著好**。
+
+  - type: textarea
+    id: what
+    attributes:
+      label: 問題是什麼？
+      placeholder: 例：批次搬到回收桶之後，有兩個檔沒有回來。
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 原本應該怎樣？
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: 實際發生什麼？
+      description: 有錯誤訊息就整段貼上來，不要只寫「壞了」。
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: 如何重現？
+      description: 一步一行。做不出穩定重現就寫「試了 N 次中了 M 次」——間歇性本身是線索。
+    validations:
+      required: true
+
+  - type: dropdown
+    id: data-loss
+    attributes:
+      label: 有檔案不見或被蓋掉嗎？
+      description: |
+        **這一欄最優先。** 這個專案的紅線是「不覆寫既有輸出」；
+        只要沾到檔案消失或被覆蓋，這張票的處理順序就要往前排。
+      options:
+        - 沒有
+        - 有檔案不見
+        - 有檔案被蓋掉
+        - 不確定
+    validations:
+      required: true
+
+  - type: textarea
+    id: paths
+    attributes:
+      label: 牽涉到哪些路徑？
+      description: |
+        **不要貼參考音檔或任何私密素材本身**，只寫路徑與檔名。
+      placeholder: 例：out/production/A/ 底下的兩個 take。
+    validations:
+      required: true
