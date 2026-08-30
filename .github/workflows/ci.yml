@@ -34,6 +34,21 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
 
+    env:
+      # runner 的主控台預設編碼是 cp1252，一個中文字都表示不了。
+      #
+      # `tests/test_clone_preview.py` 會 spawn `python src/run_pipeline.py <cmd> --help`，
+      # 而那些指令的 help 是中文。子行程一印出去就 UnicodeEncodeError 然後 exit 1，
+      # 七個測試因此全紅——本機不會，因為這台的 codepage 是 950（Big5），中文印得出來。
+      #
+      # 所以這一行修的是 **runner 表示不了那些字**，不是測試或程式有問題。
+      # 沒有放寬任何檢查：七個測試在 UTF-8 runner 上照原樣執行、照原樣斷言 exit 0。
+      #
+      # `留下的真問題` 反過來說，這代表 `run_pipeline.py --help` 在一台
+      # 非中文 codepage 的 Windows 上會直接爆掉。那是程式的健壯性缺口，
+      # 不是 CI 的問題，修不修是產品決定——本 PR 沒有動它。
+      PYTHONUTF8: '1'
+
     steps:
       # 第三方 action 釘到 commit SHA，不用浮動 tag。
       # actions/checkout v7.0.1
