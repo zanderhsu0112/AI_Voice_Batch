@@ -1,0 +1,14 @@
+# 空白 issue 保持開著。
+#
+# 三份表單是給「知道自己要開哪一種票」的時候用的；還沒想清楚的時候，
+# 強迫填表只會讓人不開票。agent 建票走 `gh issue create --body-file`，
+# 本來就不經過表單——關掉空白 issue 只會擋到人，擋不到機器。
+blank_issues_enabled: true
+
+contact_links:
+  - name: 這個專案現在做到哪
+    url: https://github.com/zanderhsu0112/AI_Voice_Batch/blob/master/PROGRESS.md
+    about: 現況與下一步寫在這裡。
+  - name: 看板
+    url: https://github.com/users/zanderhsu0112/projects/1
+    about: 這個 repo 的工程票排在 OMEGA Creative System 看板上，看 Status 欄。

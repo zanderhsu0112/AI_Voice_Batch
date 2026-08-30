@@ -1,0 +1,66 @@
+name: Feature｜想要它變成什麼樣
+description: 現在沒壞，但你想要它不一樣。
+title: "[feat] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        這張票的重點是**想改善什麼**，不是**要怎麼做**。
+
+  - type: textarea
+    id: improve
+    attributes:
+      label: 想改善什麼？
+    validations:
+      required: true
+
+  - type: textarea
+    id: why
+    attributes:
+      label: 為什麼需要？
+      description: 現在不做會怎樣。講得出代價，這張票才排得進順序。
+    validations:
+      required: true
+
+  - type: textarea
+    id: success
+    attributes:
+      label: 成功時看到什麼？
+      description: 寫成**看得到的畫面或動作**，不要寫成形容詞。
+    validations:
+      required: true
+
+  - type: textarea
+    id: must-not-break
+    attributes:
+      label: 不能破壞什麼？
+      description: |
+        現有哪些行為必須原封不動。
+        **「不覆寫既有輸出」與回收桶的可還原性預設就在這一欄裡**，
+        除非你明確說要改它。
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 完成條件？
+      description: 一條一行，每條都要能被檢查。
+      placeholder: |
+        - [ ] …
+        - [ ] …
+    validations:
+      required: true
+
+  - type: dropdown
+    id: human-review
+    attributes:
+      label: 這張票的結論只有創作者能給嗎？
+      description: |
+        `Required` 不是「請幫我看一下」，是**結論在客觀證據之外**——
+        音色、聽感、rights、release。自動檢查全綠不會讓它變成 `Not required`。
+      options:
+        - Not required（有客觀標準可以判斷）
+        - Required（只有創作者能拍板）
+    validations:
+      required: true
