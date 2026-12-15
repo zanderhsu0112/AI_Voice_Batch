@@ -34,3 +34,5 @@ webui_test.log
 # 獨立子專案的可重建依賴
 omega-control-room/node_modules/
 .venv/
+
+config/local_env.bat

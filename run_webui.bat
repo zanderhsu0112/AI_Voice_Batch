@@ -59,6 +59,13 @@ if errorlevel 1 (
     exit /b 1
 )
 
+rem Optional local settings; this file is excluded from Git.
+if exist "%~dp0config\local_env.bat" call "%~dp0config\local_env.bat"
+
+python src\ensure_qwen_server.py
+if errorlevel 1 (
+    echo [WARNING] Qwen3-TTS startup failed. See logs\errors.csv for details.
+)
 python src\webui_app.py %*
 set "EXIT_CODE=%errorlevel%"
 if not "%EXIT_CODE%"=="0" (

@@ -281,3 +281,20 @@
 | 日期 | 從 → 到 | 基線 commit |
 |---|---|---|
 | 2026-07-15 | Claude Code → Codex | `95de081` |
+
+## 本機環境修復（2026-11-17）
+
+### GEN-SAMPLING：production 短句生成跑滿上限
+
+- 使用者回報 `S01_001_法師_Effervescent_take05.wav` 超時（40.88s > 30s）。實際台詞為 `Hah!`，從回收站保留的 WAV 重跑 `validate_wav_duration(..., 30)` 可重現相同錯誤，故保留原時長保護。
+- 根因：production 工作流把整數欄 `top_k` 誤填為 `1.05`；ComfyUI history 證實實際執行時被截為 `1`，導致取樣退化。修正 `workflows/qwen_tts_reference_voice_api.json` 為節點與模型預設的 `50`，未變更 seed、語言、參考音訊或時長上限。
+- 新增 `tests/test_workflow_sampling.py` 防止兩份出貨工作流的 top-k 欄位遭 INT 有損轉換：修正前 1 failed／1 passed，修正後連同 speech budget 與引擎測試共 28 passed。
+- 實機對照：take05 相同 seed `580404667307730225` 從 40.88s 變成 1.04s；該批次另一筆同症狀的 take06 以原 seed `728583428359902359` 補回，結果 0.64s。兩筆均使用既有 production 管線排他落地並追加 manifest，未覆寫已成功 takes，原失敗音訊仍保留於回收站。證據：`logs/comfyui_repair_20261117/repair_take05_result.json` 與 `repair_take06_result.json`。原批次已結束；後續新批次會讀取修正後工作流，舊 job 的失敗摘要仍為歷史紀錄。
+
+| 項目 | 狀態 | 執行者 | 驗證與交接 |
+|---|---|---|---|
+| ENV-QWEN | ✅ Qwen3-TTS 獨立環境與連線完成 | Codex | 原 ComfyUI 的 `qwen-tts 0.1.1` 需要 `transformers==4.57.3`，但原環境因 OmniVoice 使用 `5.17.0`，造成 `check_model_inputs()` TypeError，連帶未註冊 `Qwen3TTSLoader`。依使用者同意建立 `???????? ComfyUI-Qwen3TTS\.venv`，使用 Python 3.12.9、CUDA PyTorch 2.11.0+cu130、Qwen-TTS 0.1.1、Transformers 4.57.3；共用既有 ComfyUI 核心，僅載入複製的 `qwen3-tts` 節點，服務綁定 `127.0.0.1:8189`。模型以 Junction 共用：1.7B VoiceDesign／Base／CustomVoice 取自 Documents\ComfyUI，0.6B Base 取自 ComfyUI-Shared；輸入、輸出、暫存與 user 目錄各自獨立。WebUI 與機器層設定已透過既有 API 更新，CLI `detect_server()` 實測指向 8189。節點註冊檢查通過，兩階段 API 實測成功產生 4.48 秒 VoiceDesign 與 2.88 秒 production（24 kHz），依既有管線寫入兩份 manifest，證據在 `logs/comfyui_repair_20261117/smoke_result_20261117_165908.json`。第一次 production 驗證曾觸發缺少的 0.6B 重複下載；找到既有完整共用模型後停止本次專用服務並改用 Junction，該次連線中斷已寫入 errors.csv，未刪除未完成下載檔或任何音訊。`uv pip check` 通過全部 132 個套件；原環境 Transformers 5.17.0／OmniVoice 0.2.1 已確認未變。開機後先雙擊專用目錄的 `start_qwen3tts.bat`，再啟動原 `run_webui.bat`；目前服務已在背景執行，既有瀏覽器頁面需重新整理以載入新連線。專用目錄 README 與 requirements.lock.txt 保存啟動／重建資訊，WebUI 原設定備份位於診斷目錄。未修改應用程式碼、角色設定或覆寫既有音訊。 |
+### 2026-11-30 本機語音服務啟動
+
+WebUI 啟動時檢查已設定的本機 8189 服務；離線時呼叫 Qwen3-TTS 專用啟動腳本並等待 API 就緒。
+
