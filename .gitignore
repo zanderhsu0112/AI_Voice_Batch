@@ -36,3 +36,5 @@ omega-control-room/node_modules/
 .venv/
 
 config/local_env.bat
+
+/index-tts/

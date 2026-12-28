@@ -94,6 +94,9 @@ def build_production_plan(
     for profile_row in profile_rows:
         character_id = str(profile_row.get('character_id') or '').strip()
         profile_engine = str(profile_row.get('engine') or '').strip() or 'qwen3_comfy'
+        # 兩個工作流都能直接使用同一份參考音檔。
+        if {profile_engine, active_engine} == {'qwen3_comfy', 'indextts_25'}:
+            continue
         if character_id and character_id in used_characters and profile_engine != active_engine:
             engine_mismatches.append(
                 {'character_id': character_id, 'profile_engine': profile_engine, 'active_engine': active_engine}

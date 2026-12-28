@@ -669,7 +669,7 @@ function renderEnginesList() {
   host.innerHTML = engineState.engines.map(entry => `
     <div class="panel" style="margin-top:10px">
       <div class="page-action-bar">
-        <b class="mono">${escapeHtml(entry.name)}</b>
+        <b class="mono">${escapeHtml(entry.name === "indextts_25" ? "IndexTTS-2.5（Qwen3 音色設計）" : entry.name)}</b>
         <span class="dim">${escapeHtml(entry.type)}</span>
         ${entry.active ? `<span class="mono">（active）</span>` : `<button type="button" data-engine-activate="${escapeAttr(entry.name)}">設為 active</button>`}
       </div>

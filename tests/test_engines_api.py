@@ -86,7 +86,6 @@ def test_plan_reports_engine_mismatch(tmp_path: Path) -> None:
     assert plan['active_engine'] == 'indextts_25'
     assert plan['engine_mismatches'] == [
         {'character_id': 'A', 'profile_engine': 'other_tts', 'active_engine': 'indextts_25'},
-        {'character_id': 'B', 'profile_engine': 'qwen3_comfy', 'active_engine': 'indextts_25'},
     ]
 
 

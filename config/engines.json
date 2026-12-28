@@ -37,7 +37,7 @@
       "capabilities": {
         "voice_design": true,
         "ref_clone": true,
-        "emotion_instruct": false
+        "emotion_instruct": true
       },
       "stages": {
         "voice_design": {
@@ -48,7 +48,6 @@
               "seed": "seed",
               "filename_prefix": "filename_prefix",
               "voice_prompt": "voice_instruction",
-              "language": "language",
               "max_new_tokens": "max_new_tokens"
             }
           },
@@ -60,7 +59,9 @@
             "by_key": {
               "text": "text",
               "seed": "seed",
-              "filename_prefix": "filename_prefix"
+              "filename_prefix": "filename_prefix",
+              "language": "language",
+              "instruct": "instruct"
             }
           },
           "output_format": "flac"
