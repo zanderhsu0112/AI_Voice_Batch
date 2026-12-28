@@ -298,3 +298,6 @@
 
 WebUI 啟動時檢查已設定的本機 8189 服務；離線時呼叫 Qwen3-TTS 專用啟動腳本並等待 API 就緒。
 
+
+## T-Index25 2026-12-28
+預設引擎 indextts_25，沿用 Qwen3 音色設計，批次合成使用 IndexTTS-2.5 參考音克隆。兩階段 mapping 通過。網路阻擋下載，尚待實機驗證。安裝 uv 後執行 .\start_indextts.ps1 -Install，後續省略 -Install。
