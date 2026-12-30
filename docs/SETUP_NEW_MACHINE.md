@@ -7,24 +7,22 @@
 | 內容 | 位置 | 如何取得 |
 |---|---|---|
 | 專案程式、Web 控制台、工作流 JSON、文件 | 版本庫 | `git clone` |
-| 依賴清單、設定範本（`*.example.*`） | 版本庫 | `git clone` |
-| 安裝與下載腳本 | `scripts/setup_machine.ps1`、`scripts/download_models.py` | `git clone` |
-| 模型權重（約 12.5 GB 必要） | `index-tts/checkpoints`、ComfyUI 的 `models/TTS/Qwen` | 腳本從 Hugging Face 下載 |
-| IndexTTS 程式（`index-tts/`） | 不在版本庫內 | 腳本從上游 GitHub 取得 |
-| ComfyUI 本體與 Qwen3-TTS 節點 | 不在版本庫內 | 見第 2 節 |
+| 安裝腳本、依賴鎖定清單、外部元件版本 | `scripts/setup_machine.ps1`、`config/comfy_qwen3tts.lock.txt`、`config/external_versions.json` | `git clone` |
+| 專案 `.venv`（WebUI） | 專案根目錄 | 腳本建立 |
+| ComfyUI 本體 | `%USERPROFILE%\ComfyUI-Installs\ComfyUI\ComfyUI` | 腳本依固定版本 clone |
+| Qwen3-TTS 環境與節點 | `%USERPROFILE%\ComfyUI-Qwen3TTS` | 腳本建立 `.venv`，並依固定版本 clone 節點 |
+| IndexTTS 程式（`index-tts/`） | 專案根目錄 | 腳本依固定版本 clone |
+| 模型權重（約 12.5 GB 必要） | `index-tts\checkpoints`、`ComfyUI-Qwen3TTS\models\TTS\Qwen` | 腳本從 Hugging Face 下載 |
 | 本機設定（`config/app_config.json`、`config/local_env.bat`） | 不進版本庫 | 腳本從範本產生 |
 | 語音參考音檔、製作資料、產出音訊（`data/`、`out/`、`logs/`） | 不在此流程內 | 需從原機器另行備份，見第 6 節 |
 
 ## 2. 前置工具
 
-1. **NVIDIA 顯示卡與驅動程式**：IndexTTS 與 Qwen3-TTS 都需要 CUDA。
+1. **NVIDIA 顯示卡與驅動程式**：需支援 CUDA 13.0（torch 使用 cu130 版本）。
 2. **Git**：`winget install Git.Git`
-3. **Python 3.10 以上**：用於專案依賴與下載腳本。
-4. **uv**：`winget install astral-sh.uv`。IndexTTS 會用 uv 建立 Python 3.10 環境。
-5. **ComfyUI 與 Qwen3-TTS 節點**（需手動）：
-   - ComfyUI 本體：預期路徑為 `%USERPROFILE%\ComfyUI-Installs\ComfyUI\ComfyUI\main.py`。`start_indextts.ps1` 目前寫死此路徑。
-   - Qwen3-TTS 獨立環境：預期目錄為 `%USERPROFILE%\ComfyUI-Qwen3TTS`，內含 `.venv`（Python 3.12）、`custom_nodes\qwen3-tts`、`models\TTS\Qwen`。可以從原機器複製 `custom_nodes\qwen3-tts` 目錄，並用 `requirements.lock.txt` 建立 `.venv`。
-   - 原機器上的 `start_qwen3tts.ps1` 也寫死了 `C:/Users/<使用者>/...` 的 ComfyUI 路徑。複製到新電腦後，要把那一行改成新電腦的實際路徑。
+3. **Python 3.12**：Qwen3-TTS 環境需要（`py -3.12` 必須可用）。
+4. **Python 3.10 以上**：專案 `.venv` 使用。
+5. **uv**：`winget install astral-sh.uv`。IndexTTS 會用 uv 建立 Python 3.10 環境。
 
 ## 3. 一鍵準備
 
@@ -36,30 +34,36 @@ powershell -ExecutionPolicy Bypass -File scripts\setup_machine.ps1
 
 腳本依序做：
 
-1. 檢查 python、git、uv 是否可用。
-2. `pip install -r requirements.txt`。
+1. 檢查 python、git、uv、Python 3.12。
+2. 建立專案 `.venv`，安裝 CUDA 版 torch 2.11.0 與 `requirements.txt`。
 3. 從範本建立 `config/app_config.json` 與 `config/local_env.bat`（已存在則不覆蓋）。
-4. 若沒有 `index-tts/`，從上游 clone 並執行 `uv sync`。
-5. 呼叫 `scripts/download_models.py` 下載模型，已完整的檔案會略過。
+4. 依 `config/external_versions.json` 的固定版本 clone ComfyUI 本體（已存在則略過）。
+5. 建立 `ComfyUI-Qwen3TTS\.venv`（Python 3.12），依 `config/comfy_qwen3tts.lock.txt` 安裝套件，並 clone Qwen3-TTS 節點至 `custom_nodes\qwen3-tts`。
+6. 依固定版本 clone IndexTTS 並執行 `uv sync`。
+7. 呼叫 `scripts/download_models.py` 下載模型，已完整的檔案會略過。
+
+最後會列出各項是否就緒。未完成的項目修正後，重新執行腳本即可；已完成的步驟會自動略過。
 
 常用參數：
 
+- `-DryRun`：只列出計畫，不做任何變更。建議第一次先用這個參數看一遍。
 - `-IncludeOptional`：連 1.7B Base、1.7B CustomVoice 一起下載（各約 4.5 GB，目前工作流未使用）。
-- `-ComfyRoot "D:\ComfyUI-Qwen3TTS"`：Qwen3-TTS 目錄不在預設位置時指定。
-- `-SkipIndexTTS`、`-SkipModels`：略過對應步驟。
+- `-InstallRoot "D:\AI"`：把 ComfyUI 與 Qwen3-TTS 環境安裝到其他目錄（預設為使用者目錄）。注意：`start_indextts.ps1` 目前仍假設使用者目錄，改用其他位置時要同步修改該腳本。
+- `-TorchIndexUrl`：torch 的索引網址，預設為 cu130。
+- `-SkipComfy`、`-SkipIndexTTS`、`-SkipModels`：略過對應步驟。
 
 ## 4. 檢查
 
 ```powershell
-python scripts\download_models.py --check
+python scripts\download_models.py --check --include-optional
 ```
 
-每個模型都應顯示「完整」。若顯示不完整，直接重新執行 `download_models.py` 即可補齊。
+每個模型都應顯示「完整」。若顯示不完整，直接重新執行腳本即可補齊。
 
 ## 5. 啟動
 
 1. IndexTTS 與 ComfyUI 節點：`start_indextts.ps1`。第一次執行會建立 `avb_index` 節點的 Junction。
-2. Web 控制台：雙擊 `run_webui.bat`，預設位址 `http://127.0.0.1:8189`。
+2. Web 控制台：雙擊 `run_webui.bat`，預設位址 `http://127.0.0.1:8189`。`run_webui.bat` 會優先使用 conda 的 `qwen3-tts` 環境，找不到時改用專案 `.venv`。
 
 第一次推論時，IndexTTS 會自動下載 `hf_cache` 內的輔助模型（w2v-bert、bigvgan、semantic codec、campplus），需要網路。
 
@@ -73,6 +77,6 @@ python scripts\download_models.py --check
 
 ## 7. 已知限制
 
-- 腳本在目前這台電腦上只跑過模型檢查，沒有在乾淨的電腦上做完整安裝測試。
-- ComfyUI 本體與 Qwen3-TTS 節點的來源未寫入版本庫，仍需人工搬移。
-- `start_indextts.ps1` 與 `start_qwen3tts.ps1` 的 ComfyUI 路徑寫死，換機器時需要修改。
+- 目前只完成「計畫模式」（`-DryRun`）的實測與腳本語法檢查，**完整安裝尚未在乾淨電腦上跑過**。
+- 外部元件的版本是經驗證過的固定提交。升級時要修改 `config/external_versions.json` 並重新測試。
+- `start_indextts.ps1` 的 ComfyUI 路徑仍是使用者目錄下的固定位置。

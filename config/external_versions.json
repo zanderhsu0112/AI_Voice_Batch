@@ -1,0 +1,18 @@
+{
+  "_說明": "安裝時要 clone 的外部元件與固定版本。commit 為已在本機驗證過的完整雜湊；更新版本時需重新測試。",
+  "index_tts": {
+    "repo": "https://github.com/index-tts/index-tts.git",
+    "commit": "d9e41aac89fd00b3d71497fddb287b7f24613712",
+    "dir": "index-tts"
+  },
+  "comfyui": {
+    "repo": "https://github.com/comfyanonymous/ComfyUI.git",
+    "commit": "e049311f586a06a0a3f620559ec4d12885b22ccc",
+    "dir": "ComfyUI-Installs/ComfyUI/ComfyUI"
+  },
+  "qwen3_tts_node": {
+    "repo": "https://github.com/wanaigc/ComfyUI-Qwen3-TTS.git",
+    "commit": "2ee113177b1bef6cd1efde98fabd336ff0e8d504",
+    "dir": "ComfyUI-Qwen3TTS/custom_nodes/qwen3-tts"
+  }
+}
