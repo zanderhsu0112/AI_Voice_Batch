@@ -309,3 +309,12 @@ WebUI 啟動時檢查已設定的本機 8189 服務；離線時呼叫 Qwen3-TTS 
 - 回歸測試 393 項通過、3 項跳過。
 
 預設引擎 indextts_25，沿用 Qwen3 音色設計，批次合成使用 IndexTTS-2.5 參考音克隆。兩階段 mapping 通過。網路阻擋下載，尚待實機驗證。安裝 uv 後執行 .\start_indextts.ps1 -Install，後續省略 -Install。
+
+## T-Portable 2026-12-30
+### 新電腦安裝準備
+
+- 新增 `config/models.json` 模型清單與 `scripts/download_models.py`：必要模型為 IndexTTS-2.5、Qwen3-TTS 0.6B Base、1.7B VoiceDesign，合計約 12.5 GB；1.7B Base 與 CustomVoice 為選用。`--check` 逐檔比對遠端清單與本機大小，本機實測全部完整。
+- 新增 `scripts/setup_machine.ps1`：檢查前置工具、安裝依賴、從範本建立本機設定、clone IndexTTS 並 `uv sync`、呼叫下載腳本。尚未在乾淨電腦上端對端執行。
+- 新增 `docs/SETUP_NEW_MACHINE.md`：說明哪些內容在版本庫、哪些需另行取得。語音參考音檔與產出不在此流程內。
+- `.gitignore` 補上模型權重副檔名；`requirements.txt` 加入 `huggingface-hub`。
+- 未解決：ComfyUI 本體與 Qwen3-TTS 節點來源未進版本庫；`start_indextts.ps1` 與 `start_qwen3tts.ps1` 的 ComfyUI 路徑寫死。

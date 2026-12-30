@@ -38,3 +38,9 @@ omega-control-room/node_modules/
 config/local_env.bat
 
 /index-tts/
+
+# 模型權重一律由 scripts/download_models.py 下載，不進版本庫
+*.safetensors
+*.pth
+*.ckpt
+*.gguf

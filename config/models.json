@@ -1,0 +1,46 @@
+{
+  "_說明": "模型清單，由 scripts/download_models.py 讀取。base 只能是 index-tts 或 comfy；subdir 為相對於該基底目錄的路徑。required=false 的為選用模型，只有加 --include-optional 才會下載。approx_gb 為約略大小，僅供參考。",
+  "models": [
+    {
+      "name": "IndexTTS-2.5（主模型與情緒模型）",
+      "repo": "IndexTeam/IndexTTS-2.5",
+      "base": "index-tts",
+      "subdir": "checkpoints",
+      "required": true,
+      "approx_gb": 5.5,
+      "note": "hf_cache 內的輔助模型（w2v-bert、bigvgan、semantic codec、campplus）由 IndexTTS 程式第一次執行時自動下載，需要網路。"
+    },
+    {
+      "name": "Qwen3-TTS 0.6B Base（參考音克隆）",
+      "repo": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+      "base": "comfy",
+      "subdir": "models/TTS/Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+      "required": true,
+      "approx_gb": 2.5
+    },
+    {
+      "name": "Qwen3-TTS 1.7B VoiceDesign（音色設計）",
+      "repo": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "base": "comfy",
+      "subdir": "models/TTS/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "required": true,
+      "approx_gb": 4.5
+    },
+    {
+      "name": "Qwen3-TTS 1.7B Base（選用）",
+      "repo": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+      "base": "comfy",
+      "subdir": "models/TTS/Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+      "required": false,
+      "approx_gb": 4.5
+    },
+    {
+      "name": "Qwen3-TTS 1.7B CustomVoice（選用）",
+      "repo": "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice",
+      "base": "comfy",
+      "subdir": "models/TTS/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice",
+      "required": false,
+      "approx_gb": 4.5
+    }
+  ]
+}
