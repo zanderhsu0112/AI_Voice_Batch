@@ -48,17 +48,24 @@ powershell -ExecutionPolicy Bypass -File scripts\setup_machine.ps1
 
 - `-DryRun`：只列出計畫，不做任何變更。建議第一次先用這個參數看一遍。
 - `-IncludeOptional`：連 1.7B Base、1.7B CustomVoice 一起下載（各約 4.5 GB，目前工作流未使用）。
-- `-InstallRoot "D:\AI"`：把 ComfyUI 與 Qwen3-TTS 環境安裝到其他目錄（預設為使用者目錄）。注意：`start_indextts.ps1` 目前仍假設使用者目錄，改用其他位置時要同步修改該腳本。
+- `-InstallRoot "D:\AI"`：把新安裝的 ComfyUI 與 Qwen3-TTS 環境放到其他目錄（預設為使用者目錄）。
+- `-ComfyCoreDir "D:\ComfyUI\ComfyUI"`：**已經裝好 ComfyUI 的機器用這個**。指定含 `main.py` 的目錄後不會再 clone，路徑會寫入 `config\local_env.bat` 的 `AVB_COMFY_CORE`。
+- `-QwenRoot "D:\ComfyUI-Qwen3TTS"`：指定既有的 Qwen3-TTS 目錄（含 `.venv`、`custom_nodes`、`models`），寫入 `AVB_QWEN_ROOT`。
+
+路徑設定的規則：
+- 腳本只更新它負責的鍵（`AVB_COMFY_CORE`、`AVB_QWEN_ROOT`），`config\local_env.bat` 裡手動加的其他設定會保留。
+- 已經寫入的鍵不會被覆蓋，除非再次執行時明確帶了對應參數。
+- `start_indextts.ps1` 會讀取這兩個環境變數，沒有設定時使用預設位置。
 - `-TorchIndexUrl`：torch 的索引網址，預設為 cu130。
 - `-SkipComfy`、`-SkipIndexTTS`、`-SkipModels`：略過對應步驟。
 
 ## 4. 檢查
 
 ```powershell
-python scripts\download_models.py --check --include-optional
+python scripts\download_models.py --check
 ```
 
-每個模型都應顯示「完整」。若顯示不完整，直接重新執行腳本即可補齊。
+三個必要模型都應顯示「完整」。若要連選用模型一起檢查，加上 `--include-optional`；選用模型預設不會下載，所以那時會顯示未完成，屬正常情況。
 
 ## 5. 啟動
 

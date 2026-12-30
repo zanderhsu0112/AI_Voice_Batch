@@ -318,3 +318,9 @@ WebUI 啟動時檢查已設定的本機 8189 服務；離線時呼叫 Qwen3-TTS 
 - 新增 `docs/SETUP_NEW_MACHINE.md`：說明哪些內容在版本庫、哪些需另行取得。語音參考音檔與產出不在此流程內。
 - `.gitignore` 補上模型權重副檔名；`requirements.txt` 加入 `huggingface-hub`。
 - 未解決：ComfyUI 本體與 Qwen3-TTS 節點來源未進版本庫；`start_indextts.ps1` 與 `start_qwen3tts.ps1` 的 ComfyUI 路徑寫死。
+### 乾淨目錄實機測試
+
+- 以 `git worktree` 建立乾淨副本（只含已提交內容），於測試目錄執行 `setup_machine.ps1 -InstallRoot <測試目錄>`，退出碼 0。
+- ComfyUI 核心、Qwen3-TTS 節點、IndexTTS 皆依 `config/external_versions.json` 的固定提交取得；專案 `.venv`、Qwen 環境、IndexTTS 環境的 torch 均為 CUDA 版，CUDA 可用。
+- 模型三個必要檔案比對完整。ComfyUI 經 `start_indextts.ps1`（由 `AVB_COMFY_CORE`、`AVB_QWEN_ROOT` 指定路徑）啟動後，`AVBIndexTTS25` 與三個 Qwen3-TTS 節點皆已載入。
+- 未做實際語音生成；測試後已刪除測試目錄與副本。
