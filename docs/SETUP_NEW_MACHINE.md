@@ -24,7 +24,7 @@
 5. **ComfyUI 與 Qwen3-TTS 節點**（需手動）：
    - ComfyUI 本體：預期路徑為 `%USERPROFILE%\ComfyUI-Installs\ComfyUI\ComfyUI\main.py`。`start_indextts.ps1` 目前寫死此路徑。
    - Qwen3-TTS 獨立環境：預期目錄為 `%USERPROFILE%\ComfyUI-Qwen3TTS`，內含 `.venv`（Python 3.12）、`custom_nodes\qwen3-tts`、`models\TTS\Qwen`。可以從原機器複製 `custom_nodes\qwen3-tts` 目錄，並用 `requirements.lock.txt` 建立 `.venv`。
-   - 原機器上的 `start_qwen3tts.ps1` 也寫死了 `C:/Users/zander.hsu/...` 的 ComfyUI 路徑。複製到新電腦後，要把那一行改成新電腦的實際路徑。
+   - 原機器上的 `start_qwen3tts.ps1` 也寫死了 `C:/Users/<使用者>/...` 的 ComfyUI 路徑。複製到新電腦後，要把那一行改成新電腦的實際路徑。
 
 ## 3. 一鍵準備
 
