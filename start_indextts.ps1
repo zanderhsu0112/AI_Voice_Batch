@@ -2,7 +2,9 @@
 param([switch]$Install)
 $ErrorActionPreference = 'Stop'
 $env:AVB_INDEX_ROOT = $PSScriptRoot
-$comfy = Join-Path $HOME 'ComfyUI-Qwen3TTS'
+# 路徑可由 config/local_env.bat 指定（AVB_QWEN_ROOT、AVB_COMFY_CORE）；未指定時用預設位置。
+$comfy = if ($env:AVB_QWEN_ROOT) { $env:AVB_QWEN_ROOT } else { Join-Path $HOME 'ComfyUI-Qwen3TTS' }
+$comfyCore = if ($env:AVB_COMFY_CORE) { $env:AVB_COMFY_CORE } else { Join-Path $HOME 'ComfyUI-Installs/ComfyUI/ComfyUI/main.py' }
 $source = Join-Path $PSScriptRoot 'index-tts'
 if ($Install) {
     if (!(Test-Path $source)) {
@@ -24,4 +26,4 @@ if (!(Test-Path $node)) {
     New-Item -ItemType Junction -Path $node -Target "$PSScriptRoot/tools/avb_index" | Out-Null
 }
 Set-Location $comfy
-& "$comfy/.venv/Scripts/python.exe" -B "$HOME/ComfyUI-Installs/ComfyUI/ComfyUI/main.py" --base-directory $comfy --models-directory "$comfy/models" --listen 127.0.0.1 --port 8189 --disable-all-custom-nodes --whitelist-custom-nodes qwen3-tts avb_index --disable-assets --disable-auto-launch --preview-method none --cache-classic
+& "$comfy/.venv/Scripts/python.exe" -B "$comfyCore" --base-directory $comfy --models-directory "$comfy/models" --listen 127.0.0.1 --port 8189 --disable-all-custom-nodes --whitelist-custom-nodes qwen3-tts avb_index --disable-assets --disable-auto-launch --preview-method none --cache-classic

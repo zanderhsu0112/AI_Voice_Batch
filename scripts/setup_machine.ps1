@@ -7,6 +7,10 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\setup_machine.ps1 -IncludeOptional
 param(
     [string]$InstallRoot = $HOME,
+    # 既有 ComfyUI 核心目錄（內含 main.py）。指定後不再 clone，並寫入 config\local_env.bat
+    [string]$ComfyCoreDir,
+    # 既有 ComfyUI-Qwen3TTS 目錄（含 .venv 與 custom_nodes）。未指定時為 InstallRoot\ComfyUI-Qwen3TTS
+    [string]$QwenRoot,
     [string]$TorchIndexUrl = 'https://download.pytorch.org/whl/cu130',
     [switch]$IncludeOptional,
     [switch]$SkipComfy,
@@ -19,8 +23,8 @@ $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
 
 $versions = Get-Content (Join-Path $root 'config\external_versions.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-$comfyDir = Join-Path $InstallRoot $versions.comfyui.dir
-$comfyQwenRoot = Join-Path $InstallRoot 'ComfyUI-Qwen3TTS'
+$comfyDir = if ($ComfyCoreDir) { $ComfyCoreDir } else { Join-Path $InstallRoot $versions.comfyui.dir }
+$comfyQwenRoot = if ($QwenRoot) { $QwenRoot } else { Join-Path $InstallRoot 'ComfyUI-Qwen3TTS' }
 $qwenNodeDir = Join-Path $comfyQwenRoot 'custom_nodes\qwen3-tts'
 $qwenVenv = Join-Path $comfyQwenRoot '.venv'
 $indexDir = Join-Path $root $versions.index_tts.dir
@@ -67,7 +71,9 @@ if (Get-Command uv -ErrorAction SilentlyContinue) { Write-Host "uv:     $(uv --v
 # 用 cmd 包一層，避免 PowerShell 5.1 把 py 的 stderr 當成錯誤
 cmd /c "py -3.12 --version >nul 2>&1"
 $hasPy312 = ($LASTEXITCODE -eq 0)
-if (-not $hasPy312) { Write-Warning '找不到 Python 3.12（py -3.12）。Qwen3-TTS 環境需要 3.12，請先安裝。' }
+$hasUv = [bool](Get-Command uv -ErrorAction SilentlyContinue)
+# Qwen3-TTS 環境需要 3.12：有 uv 就能自動取得，否則需要 py launcher 已有 3.12
+if (-not $hasPy312 -and -not $hasUv) { throw '找不到 Python 3.12，且沒有 uv 可自動取得。請先安裝 uv（winget install astral-sh.uv）或 Python 3.12。' }
 
 # 2. 專案 .venv 與 CUDA 版 torch ------------------------------------------
 Write-Step '2/7 專案 .venv（WebUI 使用）'
@@ -93,19 +99,30 @@ if (-not (Test-Path $appCfg)) {
     }
 } else { Write-Host '  config\app_config.json 已存在，略過' }
 
-$localEnv = Join-Path $root 'config\local_env.bat'
-if (-not (Test-Path $localEnv)) {
-    Invoke-Action '建立 config\local_env.bat' {
-        $startScript = Join-Path $comfyQwenRoot 'start_qwen3tts.ps1'
-        $lines = @('@echo off', 'rem 由 scripts/setup_machine.ps1 產生；可手動修改。')
-        if (Test-Path $startScript) {
-            $lines += "set `"AVB_QWEN_START_SCRIPT=$startScript`""
-        } else {
-            $lines += 'rem 未找到 start_qwen3tts.ps1；使用 IndexTTS 時不需要此行。'
-        }
-        Set-Content -Path $localEnv -Value $lines -Encoding ascii
-    }
-} else { Write-Host '  config\local_env.bat 已存在，略過' }
+# 寫入機器專屬路徑到 config\local_env.bat。
+# 只更新本腳本負責的鍵；其他手動加的設定原樣保留。
+# 鍵已存在且未指定參數時不覆蓋，讓使用者的手動設定優先。
+function Set-LocalEnvValue {
+    param([string]$key, [string]$value, [bool]$force)
+    $path = Join-Path $root 'config\local_env.bat'
+    $lines = @()
+    if (Test-Path $path) { $lines = @(Get-Content $path -Encoding ascii) }
+    $existing = $lines | Where-Object { $_ -match "^\s*set\s+""?$key=" }
+    if ($existing -and -not $force) { Write-Host "  $key 已設定，保留現有值"; return }
+    if ($DryRun) { Write-Host "  [計畫] 寫入 $key=$value"; return }
+    $kept = @($lines | Where-Object { $_ -notmatch "^\s*set\s+""?$key=" })
+    if (-not $kept) { $kept = @('@echo off', 'rem 由 scripts/setup_machine.ps1 產生；可手動修改。') }
+    Set-Content -Path $path -Value ($kept + "set ""$key=$value""") -Encoding ascii
+    Write-Host "  已寫入 $key"
+}
+
+if (-not $DryRun -and $ComfyCoreDir -and -not (Test-Path (Join-Path $comfyDir 'main.py'))) {
+    throw "-ComfyCoreDir 指定的目錄找不到 main.py：$comfyDir"
+}
+Set-LocalEnvValue -key 'AVB_COMFY_CORE' -value (Join-Path $comfyDir 'main.py') -force ([bool]$ComfyCoreDir)
+Set-LocalEnvValue -key 'AVB_QWEN_ROOT' -value $comfyQwenRoot -force ([bool]$QwenRoot)
+$startScript = Join-Path $comfyQwenRoot 'start_qwen3tts.ps1'
+if (Test-Path $startScript) { Set-LocalEnvValue -key 'AVB_QWEN_START_SCRIPT' -value $startScript -force $false }
 
 # 4. ComfyUI 本體（固定版本）---------------------------------------------
 Write-Step '4/7 ComfyUI 本體'
@@ -123,7 +140,12 @@ if ($SkipComfy) {
     Invoke-Action "建立 $comfyQwenRoot 與 .venv（Python 3.12）" {
         New-Item -ItemType Directory -Force -Path $comfyQwenRoot | Out-Null
         if (-not (Test-Path (Join-Path $qwenVenv 'Scripts\python.exe'))) {
-            py -3.12 -m venv $qwenVenv
+            if ($hasUv) {
+                # uv 會自動取得 Python 3.12（若尚未安裝），並附帶 pip
+                uv venv --seed --python 3.12 $qwenVenv
+            } else {
+                py -3.12 -m venv $qwenVenv
+            }
             if ($LASTEXITCODE) { throw '建立 Qwen3-TTS .venv 失敗（需要 Python 3.12）' }
         }
     }
