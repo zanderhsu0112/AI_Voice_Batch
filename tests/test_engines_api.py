@@ -71,7 +71,7 @@ def test_engines_api_lists_and_switches_active(tmp_path: Path) -> None:
 
 
 def test_plan_reports_engine_mismatch(tmp_path: Path) -> None:
-    '''profile 的 engine 與 active 不符→plan 回報警告（缺欄視為預設不警告）。'''
+    '''profile 的 engine 與 active 不符→plan 回報警告（缺欄視為舊版 Qwen3）。'''
     script_rows = [
         {'line_id': 'L1', 'character_id': 'A', 'text': 'x', 'emotion': 'calm', 'take_count': '1'},
         {'line_id': 'L2', 'character_id': 'B', 'text': 'y', 'emotion': 'calm', 'take_count': '1'},
@@ -83,9 +83,9 @@ def test_plan_reports_engine_mismatch(tmp_path: Path) -> None:
 
     plan = build_production_plan(tmp_path, script_rows, profile_rows)
 
-    assert plan['active_engine'] == 'qwen3_comfy'
+    assert plan['active_engine'] == 'indextts_25'
     assert plan['engine_mismatches'] == [
-        {'character_id': 'A', 'profile_engine': 'other_tts', 'active_engine': 'qwen3_comfy'},
+        {'character_id': 'A', 'profile_engine': 'other_tts', 'active_engine': 'indextts_25'},
     ]
 
 

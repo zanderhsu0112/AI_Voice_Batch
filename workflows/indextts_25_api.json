@@ -1,0 +1,31 @@
+{
+  "1": {
+    "class_type": "LoadAudio",
+    "inputs": {
+      "audio": "reference.wav"
+    }
+  },
+  "2": {
+    "class_type": "AVBIndexTTS25",
+    "inputs": {
+      "reference": [
+        "1",
+        0
+      ],
+      "text": "",
+      "seed": 0,
+      "language": "Chinese",
+      "instruct": ""
+    }
+  },
+  "3": {
+    "class_type": "SaveAudio",
+    "inputs": {
+      "audio": [
+        "2",
+        0
+      ],
+      "filename_prefix": "IndexTTS"
+    }
+  }
+}

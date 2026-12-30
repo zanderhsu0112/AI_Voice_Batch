@@ -4,3 +4,4 @@ torch
 websocket-client
 fastapi
 uvicorn[standard]
+huggingface-hub

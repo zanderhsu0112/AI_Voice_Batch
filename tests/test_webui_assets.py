@@ -49,7 +49,7 @@ JS_ASSETS = (
 )
 # v1.5 L2＋Regen-P4＋AudioSelect-F01＋TakeResolve-F01＋TmpPrune-S5＋Queue-Q4：
 # 保留自動時長、角色阻擋、pointer 多選、台詞回溯、測試工作區輪替與待辦佇列。
-JS_BUNDLE_SHA256 = '9f309528e1356dacc84092adfd200385e3a70379d979d3e569d37a51ad04b006'
+JS_BUNDLE_SHA256 = '57e3b0b9c48878e862c5aa87b6e2cbbc3527015dd497e25acacb5501cb49e76d'
 
 
 def test_static_mount_is_local_and_rejects_parent_traversal() -> None:

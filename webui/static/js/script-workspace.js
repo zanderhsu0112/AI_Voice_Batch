@@ -12,6 +12,7 @@ function engineSwitchImpactMessage(activeEngine) {
   profileDetails.forEach((row, character) => {
     const engine = String(row.engine || "").trim() || "qwen3_comfy";
     if (!activeEngine || engine === activeEngine) return;
+    if ([engine, activeEngine].every(name => ["qwen3_comfy", "indextts_25"].includes(name))) return;
     if (!byEngine.has(engine)) byEngine.set(engine, []);
     byEngine.get(engine).push(character);
   });

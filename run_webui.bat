@@ -62,6 +62,7 @@ if errorlevel 1 (
 rem Optional local settings; this file is excluded from Git.
 if exist "%~dp0config\local_env.bat" call "%~dp0config\local_env.bat"
 
+if exist "%~dp0index-tts\.venv\Scripts\python.exe" set "AVB_QWEN_START_SCRIPT=%~dp0start_indextts.ps1"
 python src\ensure_qwen_server.py
 if errorlevel 1 (
     echo [WARNING] Qwen3-TTS startup failed. See logs\errors.csv for details.

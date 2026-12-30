@@ -298,3 +298,29 @@
 
 WebUI 啟動時檢查已設定的本機 8189 服務；離線時呼叫 Qwen3-TTS 專用啟動腳本並等待 API 就緒。
 
+
+## T-Index25 2026-12-28
+### 混合工作流實機驗證
+
+- 本機已安裝 IndexTTS-2.5 與 125 個套件，模型透過 `index-tts/checkpoints` 目錄連結使用 `D:/dev/temp/IndexTTS-2.5`。已補齊情緒模型及四組輔助模型，依賴與模型排除於版本庫。
+- `run_webui.bat` 偵測獨立環境後自動啟動雙節點 ComfyUI。沿用設定頁切換引擎，單一批次使用同一引擎。兩個工作流共用角色音檔，仍保留其他引擎的差異提示。
+- 已驗證黑蒂斯中文試聽、獅鷲獸英文 serious 正式 take02，以及 Qwen3 新候選音色接 IndexTTS 中文試聽。三份 WAV 皆為 22050 Hz 且有非零訊號。舊版 CSV 表頭沿用既有欄位，試聽紀錄含引擎名稱。
+- 初次推論因參考音訊重讀失敗，已補上記憶體串流定位並重試成功。批次重用模型，閒置 20 秒後釋放。混合測試時顯存接近上限，後續啟動改用 ComfyUI `--cache-classic`，此啟動選項尚未實測。
+- 回歸測試 393 項通過、3 項跳過。
+
+預設引擎 indextts_25，沿用 Qwen3 音色設計，批次合成使用 IndexTTS-2.5 參考音克隆。兩階段 mapping 通過。網路阻擋下載，尚待實機驗證。安裝 uv 後執行 .\start_indextts.ps1 -Install，後續省略 -Install。
+
+## T-Portable 2026-12-30
+### 新電腦安裝準備
+
+- 新增 `config/models.json` 模型清單與 `scripts/download_models.py`：必要模型為 IndexTTS-2.5、Qwen3-TTS 0.6B Base、1.7B VoiceDesign，合計約 12.5 GB；1.7B Base 與 CustomVoice 為選用。`--check` 逐檔比對遠端清單與本機大小，本機實測全部完整。
+- 新增 `scripts/setup_machine.ps1`：檢查前置工具、安裝依賴、從範本建立本機設定、clone IndexTTS 並 `uv sync`、呼叫下載腳本。尚未在乾淨電腦上端對端執行。
+- 新增 `docs/SETUP_NEW_MACHINE.md`：說明哪些內容在版本庫、哪些需另行取得。語音參考音檔與產出不在此流程內。
+- `.gitignore` 補上模型權重副檔名；`requirements.txt` 加入 `huggingface-hub`。
+- 未解決：ComfyUI 本體與 Qwen3-TTS 節點來源未進版本庫；`start_indextts.ps1` 與 `start_qwen3tts.ps1` 的 ComfyUI 路徑寫死。
+### 乾淨目錄實機測試
+
+- 以 `git worktree` 建立乾淨副本（只含已提交內容），於測試目錄執行 `setup_machine.ps1 -InstallRoot <測試目錄>`，退出碼 0。
+- ComfyUI 核心、Qwen3-TTS 節點、IndexTTS 皆依 `config/external_versions.json` 的固定提交取得；專案 `.venv`、Qwen 環境、IndexTTS 環境的 torch 均為 CUDA 版，CUDA 可用。
+- 模型三個必要檔案比對完整。ComfyUI 經 `start_indextts.ps1`（由 `AVB_COMFY_CORE`、`AVB_QWEN_ROOT` 指定路徑）啟動後，`AVBIndexTTS25` 與三個 Qwen3-TTS 節點皆已載入。
+- 未做實際語音生成；測試後已刪除測試目錄與副本。
